@@ -1,0 +1,47 @@
+{
+  "name": "Oyo State Election Monitoring & Verification Platform",
+  "short_name": "OyoMonitor",
+  "description": "Independent, evidence-backed election observation and verification infrastructure for Oyo State.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#FAF8F2",
+  "theme_color": "#2A1C16",
+  "icons": [
+    {
+      "src": "/favicon.ico",
+      "sizes": "64x64 32x32 24x24 16x16",
+      "type": "image/x-icon"
+    },
+    {
+      "src": "/oyo-state-lg-map.png",
+      "sizes": "192x192 512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Live Verified Results",
+      "short_name": "Results",
+      "description": "View live certified Form EC8A results across 33 LGAs",
+      "url": "/results",
+      "icons": [{ "src": "/favicon.ico", "sizes": "64x64" }]
+    },
+    {
+      "name": "Situation Room Portal",
+      "short_name": "Portal",
+      "description": "Supervisor & Reviewer verification desks",
+      "url": "/portal",
+      "icons": [{ "src": "/favicon.ico", "sizes": "64x64" }]
+    },
+    {
+      "name": "PU Field Agent Desk",
+      "short_name": "Agent",
+      "description": "Offline-resilient Form EC8A reporting terminal",
+      "url": "/field-agent",
+      "icons": [{ "src": "/favicon.ico", "sizes": "64x64" }]
+    }
+  ]
+}

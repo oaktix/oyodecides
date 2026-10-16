@@ -1,0 +1,611 @@
+'use client';
+
+import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import {
+  PublicElectionEvent,
+  PUBLIC_ELECTIONS,
+  CandidateStanding,
+  ELECTION_CANDIDATES_MAP,
+  GUBERNATORIAL_CANDIDATES,
+  Party,
+  MOCK_PARTIES,
+  LGAStatusRow,
+  MOCK_LGA_STATUS_ROWS,
+  SiteContent,
+  DEFAULT_SITE_CONTENT,
+  MOCK_RESULTS,
+  DemoAccount,
+  DEMO_ACCOUNTS,
+} from '@/data/oyo-data';
+import { Result } from '@/types';
+import { SupabaseDataService } from '@/lib/supabase/data-service';
+import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
+
+export interface AnnouncementItem {
+  id: string;
+  text: string;
+  active: boolean;
+  timestamp: string;
+}
+
+const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
+  {
+    id: 'ann-1',
+    text: 'LIVE AUDIT SENTINEL: 3,202 Form EC8A Photographic Result Sheets Certified by Dual-Review Verification Desk across all 33 LGAs.',
+    active: true,
+    timestamp: 'Just now',
+  },
+  {
+    id: 'ann-2',
+    text: 'Certified Live Tallies: APM candidates leading across all 33 LGAs in Gubernatorial, Senatorial, and Reps elections with over 54% audited vote share.',
+    active: true,
+    timestamp: '5 mins ago',
+  },
+  {
+    id: 'ann-3',
+    text: 'Zero discrepancies identified in Ibadan North, Ogbomoso North, and Oyo East LGA collation hubs.',
+    active: true,
+    timestamp: '15 mins ago',
+  },
+];
+
+interface ElectionDataContextType {
+  // Elections
+  elections: PublicElectionEvent[];
+  selectedElectionId: string;
+  setSelectedElectionId: (id: string) => void;
+  currentElection: PublicElectionEvent;
+  addElection: (election: PublicElectionEvent) => void;
+  updateElection: (id: string, updates: Partial<PublicElectionEvent>) => void;
+  deleteElection: (id: string) => void;
+  resetElections: () => void;
+
+  // Candidates
+  candidatesMap: Record<string, CandidateStanding[]>;
+  currentCandidates: CandidateStanding[];
+  addCandidate: (electionId: string, candidate: CandidateStanding) => void;
+  updateCandidate: (electionId: string, candidateId: string, updates: Partial<CandidateStanding>) => void;
+  deleteCandidate: (electionId: string, candidateId: string) => void;
+  resetCandidates: () => void;
+
+  // Parties
+  parties: Party[];
+  addParty: (party: Party) => void;
+  updateParty: (id: string, updates: Partial<Party>) => void;
+  deleteParty: (id: string) => void;
+  resetParties: () => void;
+
+  // LGA Statuses & Overrides
+  lgaStatuses: LGAStatusRow[];
+  updateLgaStatus: (lgaId: string, updates: Partial<LGAStatusRow>) => void;
+  resetLgaStatuses: () => void;
+
+  // Results (PU forms)
+  results: Result[];
+  addResult: (result: Result) => void;
+  updateResult: (id: string, updates: Partial<Result>) => void;
+  deleteResult: (id: string) => void;
+  resetResults: () => void;
+
+  // Site Content CMS
+  siteContent: SiteContent;
+  updateSiteContent: <K extends keyof SiteContent>(field: K, value: SiteContent[K]) => void;
+  updateBulkSiteContent: (content: Partial<SiteContent>) => void;
+  resetSiteContent: () => void;
+
+  // Announcements
+  announcements: AnnouncementItem[];
+  addAnnouncement: (text: string) => void;
+  updateAnnouncement: (id: string, text: string, active: boolean) => void;
+  deleteAnnouncement: (id: string) => void;
+  toggleAnnouncement: (id: string) => void;
+  resetAnnouncements: () => void;
+
+  // Users & Accounts Management
+  users: DemoAccount[];
+  addUser: (user: DemoAccount) => void;
+  updateUser: (id: string, updates: Partial<DemoAccount>) => void;
+  deleteUser: (id: string) => void;
+  resetUsers: () => void;
+
+  // State status
+  isLoaded: boolean;
+}
+
+const ElectionDataContext = createContext<ElectionDataContextType | undefined>(undefined);
+
+const STORAGE_KEYS = {
+  ELECTIONS: 'oyo_election_monitor_elections_v3',
+  CANDIDATES_MAP: 'oyo_election_monitor_candidates_map_v3',
+  PARTIES: 'oyo_election_monitor_parties_v3',
+  LGA_STATUSES: 'oyo_election_monitor_lga_statuses_v3',
+  RESULTS: 'oyo_election_monitor_results_v3',
+  SITE_CONTENT: 'oyo_election_monitor_site_content_v3',
+  ANNOUNCEMENTS: 'oyo_election_monitor_announcements_v3',
+  USERS: 'oyo_election_monitor_users_v3',
+  SELECTED_ELECTION: 'oyo_election_monitor_selected_election_v3',
+};
+
+export function ElectionDataProvider({ children }: { children: ReactNode }) {
+  const [isLoaded, setIsLoaded] = useState(false);
+  const [elections, setElections] = useState<PublicElectionEvent[]>(PUBLIC_ELECTIONS);
+  const [selectedElectionId, setSelectedElectionId] = useState<string>(PUBLIC_ELECTIONS[0].id);
+  const [candidatesMap, setCandidatesMap] = useState<Record<string, CandidateStanding[]>>(ELECTION_CANDIDATES_MAP);
+  const [parties, setParties] = useState<Party[]>(MOCK_PARTIES);
+  const [lgaStatuses, setLgaStatuses] = useState<LGAStatusRow[]>(MOCK_LGA_STATUS_ROWS);
+  const [results, setResults] = useState<Result[]>(MOCK_RESULTS);
+  const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
+  const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(DEFAULT_ANNOUNCEMENTS);
+  const [users, setUsers] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
+
+  // Load from localStorage & Supabase
+  useEffect(() => {
+    try {
+      const storedElections = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
+      if (storedElections) setElections(JSON.parse(storedElections));
+
+      const storedSelectedElec = localStorage.getItem(STORAGE_KEYS.SELECTED_ELECTION);
+      if (storedSelectedElec) setSelectedElectionId(storedSelectedElec);
+
+      const storedCandidatesMap = localStorage.getItem(STORAGE_KEYS.CANDIDATES_MAP);
+      if (storedCandidatesMap) setCandidatesMap(JSON.parse(storedCandidatesMap));
+
+      const storedParties = localStorage.getItem(STORAGE_KEYS.PARTIES);
+      if (storedParties) setParties(JSON.parse(storedParties));
+
+      const storedLgaStatuses = localStorage.getItem(STORAGE_KEYS.LGA_STATUSES);
+      if (storedLgaStatuses) setLgaStatuses(JSON.parse(storedLgaStatuses));
+
+      const storedResults = localStorage.getItem(STORAGE_KEYS.RESULTS);
+      if (storedResults) setResults(JSON.parse(storedResults));
+
+      const storedSiteContent = localStorage.getItem(STORAGE_KEYS.SITE_CONTENT);
+      if (storedSiteContent) setSiteContent(JSON.parse(storedSiteContent));
+
+      const storedAnnouncements = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
+      if (storedAnnouncements) setAnnouncements(JSON.parse(storedAnnouncements));
+
+      const storedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
+      if (storedUsers) setUsers(JSON.parse(storedUsers));
+
+      // Asynchronously fetch from Supabase (sole source of truth when configured)
+      SupabaseDataService.fetchElections().then((remoteElections) => {
+        if (remoteElections && remoteElections.length > 0) {
+          setElections(remoteElections);
+          saveToStorage(STORAGE_KEYS.ELECTIONS, remoteElections);
+        }
+      });
+
+      SupabaseDataService.fetchCandidates().then((remoteCandidates) => {
+        if (remoteCandidates && Object.keys(remoteCandidates).length > 0) {
+          setCandidatesMap(remoteCandidates);
+          saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, remoteCandidates);
+        }
+      });
+
+      SupabaseDataService.fetchSiteContent().then((remoteContent) => {
+        if (remoteContent) {
+          setSiteContent(remoteContent);
+          saveToStorage(STORAGE_KEYS.SITE_CONTENT, remoteContent);
+        }
+      });
+
+      SupabaseDataService.fetchUsers().then((remoteUsers) => {
+        if (remoteUsers && remoteUsers.length > 0) {
+          setUsers(remoteUsers);
+          saveToStorage(STORAGE_KEYS.USERS, remoteUsers);
+        }
+      });
+    } catch (e) {
+      console.warn('Initialization error in ElectionDataContext:', e);
+    } finally {
+      setIsLoaded(true);
+    }
+
+    // Subscribe to cross-tab live updates without page refresh (Task 16)
+    const unsubscribe = subscribeToLiveEvents((event: LiveSyncEvent) => {
+      switch (event.type) {
+        case 'RESULTS_UPDATED':
+          if (event.payload) setResults(event.payload);
+          break;
+        case 'ELECTIONS_UPDATED':
+          if (event.payload) setElections(event.payload);
+          break;
+        case 'CANDIDATES_UPDATED':
+          if (event.payload) setCandidatesMap(event.payload);
+          break;
+        case 'SITE_CONTENT_UPDATED':
+          if (event.payload) setSiteContent(event.payload);
+          break;
+        case 'ANNOUNCEMENTS_UPDATED':
+          if (event.payload) setAnnouncements(event.payload);
+          break;
+        case 'USERS_UPDATED':
+          if (event.payload) setUsers(event.payload);
+          break;
+        case 'LGA_STATUS_UPDATED':
+          if (event.payload) setLgaStatuses(event.payload);
+          break;
+      }
+    });
+
+    return () => {
+      unsubscribe();
+    };
+  }, []);
+
+  const saveToStorage = (key: string, data: any) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      console.warn('Could not save to localStorage:', e);
+    }
+  };
+
+  // ------------------------------------------------------------
+  // ELECTIONS CRUD
+  // ------------------------------------------------------------
+  const addElection = useCallback((election: PublicElectionEvent) => {
+    setElections((prev) => {
+      const next = [election, ...prev];
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.saveElection(election);
+  }, []);
+
+  const updateElection = useCallback((id: string, updates: Partial<PublicElectionEvent>) => {
+    setElections((prev) => {
+      const next = prev.map((e) => (e.id === id ? { ...e, ...updates } : e));
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      const updated = next.find((e) => e.id === id);
+      if (updated) SupabaseDataService.saveElection(updated);
+      return next;
+    });
+  }, []);
+
+  const deleteElection = useCallback((id: string) => {
+    setElections((prev) => {
+      const next = prev.filter((e) => e.id !== id);
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.deleteElection(id);
+  }, []);
+
+  const resetElections = useCallback(() => {
+    setElections(PUBLIC_ELECTIONS);
+    saveToStorage(STORAGE_KEYS.ELECTIONS, PUBLIC_ELECTIONS);
+    broadcastLiveEvent('ELECTIONS_UPDATED', PUBLIC_ELECTIONS);
+  }, []);
+
+  const handleSelectElection = useCallback((id: string) => {
+    setSelectedElectionId(id);
+    saveToStorage(STORAGE_KEYS.SELECTED_ELECTION, id);
+  }, []);
+
+  // ------------------------------------------------------------
+  // CANDIDATES CRUD
+  // ------------------------------------------------------------
+  const addCandidate = useCallback((electionId: string, candidate: CandidateStanding) => {
+    setCandidatesMap((prev) => {
+      const currentList = prev[electionId] || [];
+      const next = { ...prev, [electionId]: [candidate, ...currentList] };
+      saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, next);
+      broadcastLiveEvent('CANDIDATES_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.saveCandidate(electionId, candidate);
+  }, []);
+
+  const updateCandidate = useCallback((electionId: string, candidateId: string, updates: Partial<CandidateStanding>) => {
+    setCandidatesMap((prev) => {
+      const currentList = prev[electionId] || [];
+      const updatedList = currentList.map((c) => (c.id === candidateId ? { ...c, ...updates } : c));
+      const next = { ...prev, [electionId]: updatedList };
+      saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, next);
+      broadcastLiveEvent('CANDIDATES_UPDATED', next);
+      const updated = updatedList.find((c) => c.id === candidateId);
+      if (updated) SupabaseDataService.saveCandidate(electionId, updated);
+      return next;
+    });
+  }, []);
+
+  const deleteCandidate = useCallback((electionId: string, candidateId: string) => {
+    setCandidatesMap((prev) => {
+      const currentList = prev[electionId] || [];
+      const next = { ...prev, [electionId]: currentList.filter((c) => c.id !== candidateId) };
+      saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, next);
+      broadcastLiveEvent('CANDIDATES_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.deleteCandidate(candidateId);
+  }, []);
+
+  const resetCandidates = useCallback(() => {
+    setCandidatesMap(ELECTION_CANDIDATES_MAP);
+    saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, ELECTION_CANDIDATES_MAP);
+    broadcastLiveEvent('CANDIDATES_UPDATED', ELECTION_CANDIDATES_MAP);
+  }, []);
+
+  // ------------------------------------------------------------
+  // PARTIES CRUD
+  // ------------------------------------------------------------
+  const addParty = useCallback((party: Party) => {
+    setParties((prev) => {
+      const next = [...prev, party];
+      saveToStorage(STORAGE_KEYS.PARTIES, next);
+      return next;
+    });
+  }, []);
+
+  const updateParty = useCallback((id: string, updates: Partial<Party>) => {
+    setParties((prev) => {
+      const next = prev.map((p) => (p.id === id ? { ...p, ...updates } : p));
+      saveToStorage(STORAGE_KEYS.PARTIES, next);
+      return next;
+    });
+  }, []);
+
+  const deleteParty = useCallback((id: string) => {
+    setParties((prev) => {
+      const next = prev.filter((p) => p.id !== id);
+      saveToStorage(STORAGE_KEYS.PARTIES, next);
+      return next;
+    });
+  }, []);
+
+  const resetParties = useCallback(() => {
+    setParties(MOCK_PARTIES);
+    saveToStorage(STORAGE_KEYS.PARTIES, MOCK_PARTIES);
+  }, []);
+
+  // ------------------------------------------------------------
+  // LGA STATUSES & OVERRIDES
+  // ------------------------------------------------------------
+  const updateLgaStatus = useCallback((lgaId: string, updates: Partial<LGAStatusRow>) => {
+    setLgaStatuses((prev) => {
+      const next = prev.map((r) => (r.lga.id === lgaId ? { ...r, ...updates } : r));
+      saveToStorage(STORAGE_KEYS.LGA_STATUSES, next);
+      broadcastLiveEvent('LGA_STATUS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const resetLgaStatuses = useCallback(() => {
+    setLgaStatuses(MOCK_LGA_STATUS_ROWS);
+    saveToStorage(STORAGE_KEYS.LGA_STATUSES, MOCK_LGA_STATUS_ROWS);
+    broadcastLiveEvent('LGA_STATUS_UPDATED', MOCK_LGA_STATUS_ROWS);
+  }, []);
+
+  // ------------------------------------------------------------
+  // RESULTS
+  // ------------------------------------------------------------
+  const addResult = useCallback((result: Result) => {
+    setResults((prev) => {
+      const next = [result, ...prev];
+      saveToStorage(STORAGE_KEYS.RESULTS, next);
+      broadcastLiveEvent('RESULTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const updateResult = useCallback((id: string, updates: Partial<Result>) => {
+    setResults((prev) => {
+      const next = prev.map((r) => (r.id === id ? { ...r, ...updates } : r));
+      saveToStorage(STORAGE_KEYS.RESULTS, next);
+      broadcastLiveEvent('RESULTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const deleteResult = useCallback((id: string) => {
+    setResults((prev) => {
+      const next = prev.filter((r) => r.id !== id);
+      saveToStorage(STORAGE_KEYS.RESULTS, next);
+      broadcastLiveEvent('RESULTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const resetResults = useCallback(() => {
+    setResults(MOCK_RESULTS);
+    saveToStorage(STORAGE_KEYS.RESULTS, MOCK_RESULTS);
+    broadcastLiveEvent('RESULTS_UPDATED', MOCK_RESULTS);
+  }, []);
+
+  // ------------------------------------------------------------
+  // SITE CONTENT CMS
+  // ------------------------------------------------------------
+  const updateSiteContent = useCallback(<K extends keyof SiteContent>(field: K, value: SiteContent[K]) => {
+    setSiteContent((prev) => {
+      const next = { ...prev, [field]: value };
+      saveToStorage(STORAGE_KEYS.SITE_CONTENT, next);
+      broadcastLiveEvent('SITE_CONTENT_UPDATED', next);
+      SupabaseDataService.saveSiteContent(next);
+      return next;
+    });
+  }, []);
+
+  const updateBulkSiteContent = useCallback((content: Partial<SiteContent>) => {
+    setSiteContent((prev) => {
+      const next = { ...prev, ...content };
+      saveToStorage(STORAGE_KEYS.SITE_CONTENT, next);
+      broadcastLiveEvent('SITE_CONTENT_UPDATED', next);
+      SupabaseDataService.saveSiteContent(next);
+      return next;
+    });
+  }, []);
+
+  const resetSiteContent = useCallback(() => {
+    setSiteContent(DEFAULT_SITE_CONTENT);
+    saveToStorage(STORAGE_KEYS.SITE_CONTENT, DEFAULT_SITE_CONTENT);
+    broadcastLiveEvent('SITE_CONTENT_UPDATED', DEFAULT_SITE_CONTENT);
+    SupabaseDataService.saveSiteContent(DEFAULT_SITE_CONTENT);
+  }, []);
+
+  // ------------------------------------------------------------
+  // ANNOUNCEMENTS
+  // ------------------------------------------------------------
+  const addAnnouncement = useCallback((text: string) => {
+    const newItem: AnnouncementItem = {
+      id: `ann-${Date.now()}`,
+      text,
+      active: true,
+      timestamp: 'Just now',
+    };
+    setAnnouncements((prev) => {
+      const next = [newItem, ...prev];
+      saveToStorage(STORAGE_KEYS.ANNOUNCEMENTS, next);
+      broadcastLiveEvent('ANNOUNCEMENTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const updateAnnouncement = useCallback((id: string, text: string, active: boolean) => {
+    setAnnouncements((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, text, active } : a));
+      saveToStorage(STORAGE_KEYS.ANNOUNCEMENTS, next);
+      broadcastLiveEvent('ANNOUNCEMENTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const deleteAnnouncement = useCallback((id: string) => {
+    setAnnouncements((prev) => {
+      const next = prev.filter((a) => a.id !== id);
+      saveToStorage(STORAGE_KEYS.ANNOUNCEMENTS, next);
+      broadcastLiveEvent('ANNOUNCEMENTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const toggleAnnouncement = useCallback((id: string) => {
+    setAnnouncements((prev) => {
+      const next = prev.map((a) => (a.id === id ? { ...a, active: !a.active } : a));
+      saveToStorage(STORAGE_KEYS.ANNOUNCEMENTS, next);
+      broadcastLiveEvent('ANNOUNCEMENTS_UPDATED', next);
+      return next;
+    });
+  }, []);
+
+  const resetAnnouncements = useCallback(() => {
+    setAnnouncements(DEFAULT_ANNOUNCEMENTS);
+    saveToStorage(STORAGE_KEYS.ANNOUNCEMENTS, DEFAULT_ANNOUNCEMENTS);
+    broadcastLiveEvent('ANNOUNCEMENTS_UPDATED', DEFAULT_ANNOUNCEMENTS);
+  }, []);
+
+  // ------------------------------------------------------------
+  // USERS / ACCOUNTS FULL CRUD
+  // ------------------------------------------------------------
+  const addUser = useCallback((user: DemoAccount) => {
+    setUsers((prev) => {
+      const next = [user, ...prev];
+      saveToStorage(STORAGE_KEYS.USERS, next);
+      broadcastLiveEvent('USERS_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.saveUser(user);
+  }, []);
+
+  const updateUser = useCallback((id: string, updates: Partial<DemoAccount>) => {
+    setUsers((prev) => {
+      const next = prev.map((u) => (u.id === id ? { ...u, ...updates } : u));
+      saveToStorage(STORAGE_KEYS.USERS, next);
+      broadcastLiveEvent('USERS_UPDATED', next);
+      const updated = next.find((u) => u.id === id);
+      if (updated) SupabaseDataService.saveUser(updated);
+      return next;
+    });
+  }, []);
+
+  const deleteUser = useCallback((id: string) => {
+    setUsers((prev) => {
+      const next = prev.filter((u) => u.id !== id);
+      saveToStorage(STORAGE_KEYS.USERS, next);
+      broadcastLiveEvent('USERS_UPDATED', next);
+      return next;
+    });
+    SupabaseDataService.deleteUser(id);
+  }, []);
+
+  const resetUsers = useCallback(() => {
+    setUsers(DEMO_ACCOUNTS);
+    saveToStorage(STORAGE_KEYS.USERS, DEMO_ACCOUNTS);
+    broadcastLiveEvent('USERS_UPDATED', DEMO_ACCOUNTS);
+  }, []);
+
+  const currentElection = elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
+  const currentCandidates = candidatesMap[selectedElectionId] || candidatesMap['elec-oyo-gov-2027'] || GUBERNATORIAL_CANDIDATES;
+
+  return (
+    <ElectionDataContext.Provider
+      value={{
+        elections,
+        selectedElectionId,
+        setSelectedElectionId: handleSelectElection,
+        currentElection,
+        addElection,
+        updateElection,
+        deleteElection,
+        resetElections,
+
+        candidatesMap,
+        currentCandidates,
+        addCandidate,
+        updateCandidate,
+        deleteCandidate,
+        resetCandidates,
+
+        parties,
+        addParty,
+        updateParty,
+        deleteParty,
+        resetParties,
+
+        lgaStatuses,
+        updateLgaStatus,
+        resetLgaStatuses,
+
+        results,
+        addResult,
+        updateResult,
+        deleteResult,
+        resetResults,
+
+        siteContent,
+        updateSiteContent,
+        updateBulkSiteContent,
+        resetSiteContent,
+
+        announcements,
+        addAnnouncement,
+        updateAnnouncement,
+        deleteAnnouncement,
+        toggleAnnouncement,
+        resetAnnouncements,
+
+        users,
+        addUser,
+        updateUser,
+        deleteUser,
+        resetUsers,
+
+        isLoaded,
+      }}
+    >
+      {children}
+    </ElectionDataContext.Provider>
+  );
+}
+
+export function useElectionData() {
+  const context = useContext(ElectionDataContext);
+  if (!context) {
+    throw new Error('useElectionData must be used within an ElectionDataProvider');
+  }
+  return context;
+}

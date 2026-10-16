@@ -1,0 +1,1455 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import {
+  IncidentCategory,
+  IncidentSeverity,
+  Message
+} from '@/types';
+import { DEMO_AGENT_ASSIGNMENT, MOCK_MESSAGES, MOCK_USERS, MOCK_PARTIES } from '@/data/oyo-data';
+import { useConnectivity } from '@/contexts/ConnectivityContext';
+import { enqueueSubmission } from '@/lib/offline/db';
+import {
+  IconCheck,
+  IconAlertTriangle,
+  IconAlertOctagon,
+  IconCamera,
+  IconMapPin,
+  IconSend,
+  IconFileText,
+  IconShield,
+  IconClock,
+  IconMessageSquare,
+  IconUsers,
+  IconX,
+  IconCheckCircle,
+  IconChevronRight,
+  IconRefresh
+} from '@/components/common/Icons';
+
+import { CameraUpload } from '@/components/common/CameraUpload';
+import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
+
+type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
+
+export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = {}) {
+  const { isOnline, pendingCount, syncNow, isSyncing } = useConnectivity();
+  const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
+  const [checkedIn, setCheckedIn] = useState(true);
+  const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+
+  useEffect(() => {
+    if (externalTab) {
+      setActiveTab(externalTab);
+    }
+  }, [externalTab]);
+
+  useEffect(() => {
+    const unsub = subscribeToLiveEvents((event) => {
+      if (event.type === 'SUBMISSION_REJECTED') {
+        const payload = event.payload || {};
+        setRejectionNotice({
+          reason: payload.reason || 'Rejection reported by Review Desk',
+          notes: payload.notes,
+        });
+        setActiveTab('results');
+        setEc8aPhotoUploaded(false);
+      }
+    });
+    return () => unsub();
+  }, []);
+
+  // Dual-Selfie State (Task 18)
+  const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(
+    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80'
+  );
+  const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(true);
+  const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
+
+  // Live submission selfie for Form EC8A
+  const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(
+    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'
+  );
+  const [submissionSelfieTaken, setSubmissionSelfieTaken] = useState<boolean>(true);
+  const [showSubmissionSelfieModal, setShowSubmissionSelfieModal] = useState<boolean>(false);
+
+  // Quick report bottom sheet modal & live incident camera (Task 19)
+  const [reportingCategory, setReportingCategory] = useState<string | null>(null);
+  const [reportNote, setReportNote] = useState('');
+  const [incidentPhotoUrl, setIncidentPhotoUrl] = useState<string | null>(null);
+  const [showIncidentCamera, setShowIncidentCamera] = useState<boolean>(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submittedSuccess, setSubmittedSuccess] = useState<string | null>(null);
+
+  // Result sheet entry state - APM Leading
+  const [accreditedVoters, setAccreditedVoters] = useState<number>(420);
+  const [invalidVotes, setInvalidVotes] = useState<number>(6);
+  const [partyVotes, setPartyVotes] = useState<Record<string, number>>({
+    APM: 206,
+    APC: 112,
+    PDP: 64,
+    A: 22,
+    LP: 10,
+    ADC: 4,
+    ADP: 2,
+  });
+  const [ec8aPhotoUploaded, setEc8aPhotoUploaded] = useState<boolean>(true);
+  const [ec8aPhotoUrl, setEc8aPhotoUrl] = useState<string | null>('/oyo-state-lg-map.png');
+  const [ec8aCloudinaryId, setEc8aCloudinaryId] = useState<string | null>('cld_ec8a_init_001');
+  const [showEc8aCameraModal, setShowEc8aCameraModal] = useState<boolean>(false);
+
+  // Emergency SOS modal
+  const [isSosModalOpen, setIsSosModalOpen] = useState(false);
+  const [sosSent, setSosSent] = useState(false);
+
+  // Chat messages
+  const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES);
+  const [chatInput, setChatInput] = useState('');
+
+  // Total votes calculation
+  const totalValidVotes = Object.values(partyVotes).reduce((sum, v) => sum + (Number(v) || 0), 0);
+  const totalVotesCast = totalValidVotes + (Number(invalidVotes) || 0);
+  const hasArithmeticViolation = totalVotesCast > accreditedVoters;
+
+  const handleQuickReport = async (category: string) => {
+    setIsSubmitting(true);
+    const key = `agent-rpt-${Date.now()}`;
+    await enqueueSubmission({
+      id: key,
+      idempotency_key: key,
+      type: 'REPORT',
+      endpoint: '/api/reports',
+      payload: {
+        agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+        polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+        category,
+        notes: reportNote,
+        photo_url: incidentPhotoUrl,
+        latitude: 7.4112,
+        longitude: 3.9059,
+        device_timestamp: new Date().toISOString(),
+      },
+      created_at: new Date().toISOString(),
+    });
+
+    setIsSubmitting(false);
+    broadcastLiveEvent('INCIDENT_RECORDED', { category, notes: reportNote, photo_url: incidentPhotoUrl });
+    setSubmittedSuccess(`Report "${category.replace(/_/g, ' ')}" recorded to offline ledger & queued`);
+    setReportingCategory(null);
+    setReportNote('');
+    setIncidentPhotoUrl(null);
+    setTimeout(() => setSubmittedSuccess(null), 4000);
+  };
+
+  const handleResultSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    const key = `agent-res-${Date.now()}`;
+    await enqueueSubmission({
+      id: key,
+      idempotency_key: key,
+      type: 'RESULT',
+      endpoint: '/api/results',
+      payload: {
+        agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+        polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+        accredited_voters: accreditedVoters,
+        valid_votes: totalValidVotes,
+        invalid_votes: invalidVotes,
+        total_votes_cast: totalVotesCast,
+        party_votes: partyVotes,
+        photo_attached: !!ec8aCloudinaryId || ec8aPhotoUploaded,
+        result_sheet_url: ec8aPhotoUrl,
+        result_sheet_cloudinary_id: ec8aCloudinaryId,
+        morning_selfie_url: morningSelfieUrl,
+        submission_selfie_url: submissionSelfieUrl,
+        device_timestamp: new Date().toISOString(),
+      },
+      created_at: new Date().toISOString(),
+    });
+
+    setIsSubmitting(false);
+    broadcastLiveEvent('RESULTS_UPDATED', {
+      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+      party_votes: partyVotes,
+      valid_votes: totalValidVotes,
+      total_votes_cast: totalVotesCast,
+      result_sheet_url: ec8aPhotoUrl,
+    });
+    setSubmittedSuccess('Form EC8A result submission recorded & queued for supervisor review');
+    setTimeout(() => setSubmittedSuccess(null), 5000);
+  };
+
+  const handleTriggerSOS = async () => {
+    setIsSubmitting(true);
+    const key = `agent-sos-${Date.now()}`;
+    await enqueueSubmission({
+      id: key,
+      idempotency_key: key,
+      type: 'EMERGENCY',
+      endpoint: '/api/emergencies',
+      payload: {
+        agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+        polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+        severity: 'CRITICAL',
+        latitude: 7.4112,
+        longitude: 3.9059,
+        device_timestamp: new Date().toISOString(),
+      },
+      created_at: new Date().toISOString(),
+    });
+
+    setIsSubmitting(false);
+    setIsSosModalOpen(false);
+    setSosSent(true);
+    setSubmittedSuccess('EMERGENCY SOS BROADCAST SENT to Supervisor Mrs. Folake Adesina & Situation Room');
+    setTimeout(() => setSubmittedSuccess(null), 6000);
+  };
+
+  const handleSendChat = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatInput.trim()) return;
+
+    const newMsg: Message = {
+      id: `msg-${Date.now()}`,
+      conversation_id: 'conv-001',
+      sender_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+      content: chatInput.trim(),
+      message_status: isOnline ? 'SENT' : 'QUEUED_OFFLINE',
+      idempotency_key: `msg-idem-${Date.now()}`,
+      is_edited: false,
+      original_content: null,
+      edited_at: null,
+      is_escalated: false,
+      escalated_to: null,
+      escalated_at: null,
+      referenced_report_id: null,
+      referenced_incident_id: null,
+      referenced_result_id: null,
+      reply_to_message_id: null,
+      is_deleted: false,
+      deleted_at: null,
+      deleted_by: null,
+      created_at: new Date().toISOString(),
+      sender: MOCK_USERS[0],
+    };
+
+    setMessages((prev) => [...prev, newMsg]);
+    setChatInput('');
+  };
+
+  return (
+    <div style={{ width: '100%', minHeight: '100dvh', background: 'var(--bg-canvas)', display: 'flex', flexDirection: 'column', paddingBottom: 'calc(80px + env(safe-area-inset-bottom, 16px))' }}>
+      {/* 1. INSTITUTIONAL AGENT STATION BANNER */}
+      <section
+        style={{
+          background: 'var(--color-deep-chocolate)',
+          color: '#FAF8F2',
+          padding: '24px clamp(16px, 2.5vw, 32px)',
+          borderBottom: '2px solid var(--color-mustard)',
+        }}
+      >
+        <div style={{ maxWidth: 1400, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className="flex items-center justify-between flex-wrap gap-4">
+            <div>
+              <div className="flex items-center gap-2">
+                <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+                  PU AGENT CONSOLE
+                </span>
+                <span style={{ fontSize: '12px', color: 'var(--color-muted-mustard)', fontWeight: 600 }}>
+                  Offline-Resilient Reporting Terminal
+                </span>
+              </div>
+              <h1 style={{ fontSize: 'clamp(1.25rem, 2vw, 1.65rem)', fontWeight: 800, marginTop: 4, letterSpacing: '-0.02em', color: '#FAF8F2' }}>
+                Abayomi Balogun <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> PU 001 Agodi Post Office
+              </h1>
+              <div style={{ fontSize: '13px', color: '#B8AFA6', marginTop: 4 }}>
+                Ward 01 (N1 - Agodi/Secretariat) • Ibadan North LGA • Code: <strong style={{ color: '#FAF8F2' }}>30/01/01/001</strong> • Registered Voters: <strong style={{ color: '#FAF8F2' }}>742</strong>
+              </div>
+            </div>
+
+            {/* Quick Actions Strip on Top */}
+            <div className="flex items-center gap-3 flex-wrap">
+              {/* Telemetry pill */}
+              <div
+                style={{
+                  background: 'rgba(255, 255, 255, 0.08)',
+                  padding: '8px 14px',
+                  borderRadius: 'var(--radius-sm)',
+                  border: '1px solid rgba(255, 255, 255, 0.12)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 12,
+                  fontSize: '12px',
+                }}
+              >
+                <div className="flex items-center gap-1.5">
+                  <span style={{ width: 8, height: 8, borderRadius: '50%', background: isOnline ? 'var(--color-status-verified)' : 'var(--color-status-critical)' }} />
+                  <span style={{ fontWeight: 700 }}>{isOnline ? 'Online (Sync Active)' : 'Offline (Local IDB)'}</span>
+                </div>
+                <div style={{ height: 14, width: 1, background: 'rgba(255,255,255,0.2)' }} />
+                <div style={{ color: 'var(--color-muted-mustard)' }}>
+                  Batt: <strong>82%</strong>
+                </div>
+                <div style={{ height: 14, width: 1, background: 'rgba(255,255,255,0.2)' }} />
+                <div style={{ color: '#FAF8F2' }}>
+                  GPS: <strong>Verified ±12m</strong>
+                </div>
+              </div>
+
+              {/* Emergency SOS Button */}
+              <button
+                type="button"
+                onClick={() => setIsSosModalOpen(true)}
+                className="btn btn-danger"
+                style={{
+                  height: 42,
+                  padding: '0 16px',
+                  fontWeight: 800,
+                  fontSize: '12.5px',
+                  letterSpacing: '0.02em',
+                  background: 'var(--color-status-critical)',
+                  color: '#FFFFFF',
+                  borderColor: 'var(--color-status-critical)',
+                  boxShadow: '0 4px 12px rgba(158, 42, 43, 0.35)',
+                }}
+              >
+                <IconAlertOctagon size={16} />
+                <span>1-Tap SOS Emergency</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Success Notification Banner */}
+      {submittedSuccess && (
+        <div
+          className="animate-fade-in"
+          style={{
+            background: 'var(--color-status-verified-bg)',
+            color: 'var(--color-status-verified)',
+            padding: '12px clamp(16px, 2.5vw, 32px)',
+            fontSize: '13.5px',
+            fontWeight: 700,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            borderBottom: '1px solid var(--color-status-verified-border)',
+          }}
+        >
+          <IconCheckCircle size={18} />
+          <span>{submittedSuccess}</span>
+        </div>
+      )}
+
+      {/* 2. RESPONSIVE DESKTOP/TABLET SUB-NAV BAR */}
+      <div
+        style={{
+          background: 'var(--bg-surface)',
+          borderBottom: '1px solid var(--border-default)',
+          padding: '0 clamp(16px, 2.5vw, 32px)',
+        }}
+      >
+        <div style={{ maxWidth: 1400, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 8, overflowX: 'auto' }}>
+          {[
+            { id: 'workspace', label: '1. Field Observation Workspace', icon: IconShield },
+            { id: 'results', label: '2. Form EC8A Result Submission', icon: IconFileText },
+            { id: 'messages', label: '3. Supervisor Direct Comms', icon: IconMessageSquare, badge: messages.length },
+            { id: 'history', label: '4. Local Sync Audit Ledger', icon: IconClock },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id as AgentViewTab)}
+                style={{
+                  height: 48,
+                  padding: '0 16px',
+                  background: 'transparent',
+                  border: 'none',
+                  borderBottom: isActive ? '3px solid var(--color-mustard)' : '3px solid transparent',
+                  color: isActive ? 'var(--color-deep-chocolate)' : 'var(--text-secondary)',
+                  fontWeight: isActive ? 800 : 600,
+                  fontSize: '13px',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Icon size={16} style={{ color: isActive ? 'var(--color-mustard)' : 'var(--color-chocolate)' }} />
+                <span>{tab.label}</span>
+                {tab.badge !== undefined && (
+                  <span className="badge badge-neutral" style={{ fontSize: '10px', height: '18px', padding: '0 6px' }}>
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* 3. MAIN RESPONSIVE CONTENT AREA */}
+      <main style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '24px clamp(16px, 2.5vw, 32px) 80px', flex: 1 }}>
+        {/* Layout Grid: 3 columns on desktop, 1 on mobile */}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24, alignItems: 'start' }}>
+          
+          {/* COLUMN 1: Station Status, Proximity, Supervisor & SOS */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+            {/* PU Verification Box */}
+            <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+              <div className="flex items-center justify-between">
+                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                  STATION DELIMITATION
+                </span>
+                <span className="badge badge-verified">
+                  ✓ Location Verified
+                </span>
+              </div>
+              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
+                PU 001 — Agodi Post Office Open Space
+              </div>
+              <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: 4 }}>
+                Opposite State Secretariat Gate 2, Agodi, Ibadan
+              </div>
+
+              <div style={{ margin: '14px 0', padding: '12px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '12px' }}>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>Registered Voters:</span>
+                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '14px' }}>742</div>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>Delimitation:</span>
+                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '13px' }}>30/01/01/001</div>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>GPS Target:</span>
+                  <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-primary)' }}>7.4112, 3.9059</div>
+                </div>
+                <div>
+                  <span style={{ color: 'var(--text-muted)' }}>Proximity Check:</span>
+                  <div style={{ color: 'var(--color-status-verified)', fontWeight: 700 }}>12m (Within PU)</div>
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                <span>Arrival Check-in:</span>
+                <span className="badge badge-verified" style={{ height: '22px' }}>
+                  ✓ 07:22 AM WAT
+                </span>
+              </div>
+            </div>
+
+            {/* Morning Attendance Biometric Selfie Card (Task 18) */}
+            <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+              <div className="flex items-center justify-between">
+                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                  MORNING ATTENDANCE SELFIE
+                </span>
+                <span className={morningSelfieTaken ? 'badge badge-verified' : 'badge badge-critical'}>
+                  {morningSelfieTaken ? '✓ Verified 07:22 AM' : '⚠️ Action Required'}
+                </span>
+              </div>
+              <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
+                Biometric Agent Check-in
+              </div>
+              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '4px 0 12px' }}>
+                Mandatory before polling operations to certify physical agent deployment at polling unit.
+              </p>
+
+              {morningSelfieUrl ? (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
+                  <img
+                    src={morningSelfieUrl}
+                    alt="Agent Morning Attendance"
+                    style={{ width: 52, height: 52, borderRadius: '50%', objectFit: 'cover', border: '2px solid var(--color-mustard)' }}
+                  />
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                      Biometric Record Attached
+                    </div>
+                    <div className="font-mono text-muted" style={{ fontSize: '11px', marginTop: 2 }}>
+                      SHA-256 Checksum Verified
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMorningSelfieModal(true)}
+                    className="btn btn-secondary btn-sm"
+                    style={{ fontSize: '11.5px', padding: '4px 10px' }}
+                  >
+                    Retake
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowMorningSelfieModal(true)}
+                  className="btn btn-primary btn-sm"
+                  style={{ width: '100%', justifyContent: 'center' }}
+                >
+                  <IconCamera size={14} />
+                  <span>Snap Morning Attendance Selfie</span>
+                </button>
+              )}
+            </div>
+
+            {/* Assigned Supervisor Card */}
+            <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
+                ASSIGNED LGA SUPERVISOR
+              </div>
+              <div className="flex items-center gap-3">
+                <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--color-warm-surface)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--color-chocolate)' }}>
+                  FA
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    Mrs. Folake Adesina
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    Ibadan North LGA Desk Supervisor
+                  </div>
+                  <div className="font-mono" style={{ fontSize: '11.5px', color: 'var(--color-warm-brown)', marginTop: 2 }}>
+                    +234 802 444 5566
+                  </div>
+                </div>
+              </div>
+
+              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8 }}>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('messages')}
+                  className="btn btn-secondary btn-sm"
+                  style={{ flex: 1, justifyContent: 'center' }}
+                >
+                  <IconMessageSquare size={14} />
+                  <span>Direct Message</span>
+                </button>
+              </div>
+            </div>
+
+            {/* Offline Storage & Queue Status */}
+            <div className="card" style={{ padding: '16px 20px', background: 'var(--bg-surface)', border: '1px solid var(--border-default)' }}>
+              <div className="flex items-center justify-between">
+                <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)' }}>
+                  IndexedDB Offline Storage
+                </span>
+                <span className="badge badge-neutral font-mono" style={{ fontSize: '10.5px' }}>
+                  {pendingCount} Queued
+                </span>
+              </div>
+              <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 4 }}>
+                All observations, photos, and tallies are encrypted locally first before network upload.
+              </div>
+              <button
+                type="button"
+                onClick={syncNow}
+                disabled={isSyncing}
+                className="btn btn-ghost btn-sm"
+                style={{ width: '100%', marginTop: 10, justifyContent: 'center', border: '1px solid var(--border-subtle)' }}
+              >
+                <IconRefresh size={13} className={isSyncing ? 'animate-spin' : ''} />
+                <span>{isSyncing ? 'Syncing with Server...' : 'Trigger Local Sync Now'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* COLUMN 2: Active Tab Content (Workspace, Results, Chat, History) */}
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, gridColumn: 'span 2' }}>
+            
+            {/* VIEW 1: OBSERVATION WORKSPACE */}
+            {activeTab === 'workspace' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+                {/* Voting Status Header */}
+                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard)', letterSpacing: '0.06em' }}>
+                        LIVE POLLING STATUS
+                      </div>
+                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                        Accreditation &amp; Voting Ongoing
+                      </div>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: 2 }}>
+                        Ad-hoc staff present • BVAS accreditation functioning normally • Peaceful environment
+                      </div>
+                    </div>
+                    <span className="badge badge-verified" style={{ height: '26px' }}>
+                      Status: Active
+                    </span>
+                  </div>
+                </div>
+
+                {/* Structured Action Triggers */}
+                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 14 }}>
+                    LOG AN OBSERVATION OR REPORT
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                    {/* Action 1: Hourly Queue Assessment */}
+                    <button
+                      type="button"
+                      onClick={() => setReportingCategory('QUEUE_ASSESSMENT')}
+                      className="btn btn-secondary"
+                      style={{
+                        padding: '16px',
+                        height: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        textAlign: 'left',
+                        background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-default)',
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          Hourly Queue Checkpoint
+                        </span>
+                        <IconChevronRight size={16} style={{ color: 'var(--color-chocolate)' }} />
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 4 }}>
+                        Record queue size, voter turnout rate, and ad-hoc efficiency.
+                      </div>
+                    </button>
+
+                    {/* Action 2: Materials & BVAS Checklist */}
+                    <button
+                      type="button"
+                      onClick={() => setReportingCategory('MATERIALS_CHECK')}
+                      className="btn btn-secondary"
+                      style={{
+                        padding: '16px',
+                        height: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        textAlign: 'left',
+                        background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-default)',
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          BVAS &amp; Materials Checklist
+                        </span>
+                        <IconChevronRight size={16} style={{ color: 'var(--color-chocolate)' }} />
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 4 }}>
+                        Verify ballot boxes, stamp, voter registers, and BVAS battery.
+                      </div>
+                    </button>
+
+                    {/* Action 3: Incident Report */}
+                    <button
+                      type="button"
+                      onClick={() => setReportingCategory('INCIDENT')}
+                      className="btn btn-secondary"
+                      style={{
+                        padding: '16px',
+                        height: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        textAlign: 'left',
+                        background: 'var(--color-status-critical-bg)',
+                        border: '1px solid var(--color-status-critical-border)',
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span style={{ fontSize: '14px', fontWeight: 800, color: 'var(--color-status-critical)' }}>
+                          Report Field Incident
+                        </span>
+                        <IconAlertTriangle size={16} style={{ color: 'var(--color-status-critical)' }} />
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--color-status-critical)', marginTop: 4, opacity: 0.9 }}>
+                        Log BVAS failure, disruption, shortage, or security disruption.
+                      </div>
+                    </button>
+
+                    {/* Action 4: Submit Final Results */}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('results')}
+                      className="btn btn-primary"
+                      style={{
+                        padding: '16px',
+                        height: 'auto',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        alignItems: 'flex-start',
+                        textAlign: 'left',
+                        borderRadius: 'var(--radius-md)',
+                      }}
+                    >
+                      <div className="flex items-center justify-between w-full">
+                        <span style={{ fontSize: '14px', fontWeight: 800 }}>
+                          Submit Final Form EC8A
+                        </span>
+                        <IconChevronRight size={16} />
+                      </div>
+                      <div style={{ fontSize: '12px', opacity: 0.85, marginTop: 4 }}>
+                        Upload photo of signed EC8A result sheet &amp; enter party tallies.
+                      </div>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Pre-election & Material Readiness Status Grid */}
+                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
+                    STATION READINESS CHECKLIST (LOGGED 07:55 AM WAT)
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                    {[
+                      { item: 'BVAS Machine', status: 'Working & Authenticated', ok: true },
+                      { item: 'Ballot Box', status: 'Sealed & Empty Before Voting', ok: true },
+                      { item: 'Voter Register', status: '742 Registered Voters Present', ok: true },
+                      { item: 'INEC Ad-hoc Staff', status: '4 Staff Members On-site', ok: true },
+                      { item: 'Security Presence', status: 'Police Personnel Present', ok: true },
+                      { item: 'Form EC8A Sheet', status: 'Official Serialized Sheet Intact', ok: true },
+                    ].map((chk, i) => (
+                      <div key={i} style={{ padding: '12px', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', fontSize: '12px' }}>
+                        <div className="flex items-center gap-1.5" style={{ color: 'var(--color-status-verified)', fontWeight: 800 }}>
+                          <IconCheck size={14} />
+                          <span>{chk.item}</span>
+                        </div>
+                        <div style={{ color: 'var(--text-secondary)', marginTop: 3, fontSize: '11px' }}>
+                          {chk.status}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* VIEW 2: FORM EC8A RESULT SUBMISSION */}
+            {activeTab === 'results' && (
+              <form onSubmit={handleResultSubmit} className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
+                <div className="flex items-center justify-between border-b pb-4 mb-5" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <span className="badge badge-mustard" style={{ fontSize: '11px' }}>
+                      FORM EC8A BALLOT RETURNS
+                    </span>
+                    <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>
+                      Enter Official Polling Unit Tallies
+                    </h2>
+                    <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
+                      Form EC8A: Polling Unit Election Results • Governorship Election 2027
+                    </div>
+                  </div>
+                  <span className="badge badge-neutral font-mono">
+                    PU: 30/01/01/001
+                  </span>
+                </div>
+
+                {/* Urgent Rejection Notice from Reviewer Desk */}
+                {rejectionNotice && (
+                  <div
+                    className="animate-shake"
+                    style={{
+                      background: '#FEF2F2',
+                      border: '2px solid #EF4444',
+                      borderRadius: 'var(--radius-md)',
+                      padding: '16px',
+                      marginBottom: '20px',
+                      boxShadow: '0 4px 12px rgba(239, 68, 68, 0.15)',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#B91C1C', fontWeight: 800, fontSize: '14px' }}>
+                        <IconAlertOctagon size={20} />
+                        <span>RETAKE REQUIRED: Submission Rejected by Review Desk</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setRejectionNotice(null)}
+                        style={{ background: 'none', border: 'none', color: '#991B1B', cursor: 'pointer', fontWeight: 700, fontSize: '16px' }}
+                      >
+                        ✕
+                      </button>
+                    </div>
+
+                    <div style={{ marginTop: 8, fontSize: '13px', color: '#7F1D1D', lineHeight: 1.4 }}>
+                      <strong>Primary Reason:</strong> {rejectionNotice.reason}
+                    </div>
+
+                    {rejectionNotice.notes && (
+                      <div style={{ marginTop: 6, fontSize: '12.5px', color: '#991B1B', background: 'rgba(255,255,255,0.7)', padding: '8px 12px', borderRadius: 6, border: '1px solid #FECACA' }}>
+                        <strong>Reviewer Desk Instructions:</strong> {rejectionNotice.notes}
+                      </div>
+                    )}
+
+                    <div style={{ marginTop: 12 }}>
+                      <button
+                        type="button"
+                        onClick={() => setShowEc8aCameraModal(true)}
+                        className="btn btn-danger"
+                        style={{ borderRadius: 9999, fontSize: '12.5px', padding: '6px 18px', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                      >
+                        <IconCamera size={15} />
+                        <span>Open Live Camera to Retake Form EC8A</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Evidence Photo Upload Section */}
+                <div style={{ marginBottom: 24, padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                        Form EC8A Official Photograph
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        Mandatory physical evidence. Upload clear, glare-free photo of signed sheet.
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setEc8aPhotoUploaded(!ec8aPhotoUploaded)}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      <IconCamera size={14} />
+                      <span>{ec8aPhotoUploaded ? 'Re-take EC8A Photo' : 'Capture Photo'}</span>
+                    </button>
+                  </div>
+
+                  {ec8aPhotoUploaded && (
+                    <div style={{ marginTop: 12, padding: '10px 14px', background: 'var(--color-status-verified-bg)', border: '1px solid var(--color-status-verified-border)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px', color: 'var(--color-status-verified)', fontWeight: 600 }}>
+                      <IconCheck size={16} />
+                      <span>EC8A Sheet Captured • SHA-256 Checksum: e4a7...90b2 • Geotagged 7.4112° N</span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Voter Accreditation Figures */}
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      Registered Voters (Fixed)
+                    </label>
+                    <input
+                      type="number"
+                      disabled
+                      value={742}
+                      className="input"
+                      style={{ background: 'var(--bg-canvas)', fontWeight: 800 }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      Accredited Voters (BVAS Total)
+                    </label>
+                    <input
+                      type="number"
+                      value={accreditedVoters}
+                      onChange={(e) => setAccreditedVoters(Number(e.target.value) || 0)}
+                      className="input"
+                      style={{ fontWeight: 800 }}
+                    />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
+                      Rejected / Spoiled Ballots
+                    </label>
+                    <input
+                      type="number"
+                      value={invalidVotes}
+                      onChange={(e) => setInvalidVotes(Number(e.target.value) || 0)}
+                      className="input"
+                      style={{ fontWeight: 800 }}
+                    />
+                  </div>
+                </div>
+
+                {/* Party Vote Tallies */}
+                <div style={{ marginBottom: 20 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
+                    CONTESTING PARTIES BALLOT TALLY
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
+                    {MOCK_PARTIES.map((party) => {
+                      const count = partyVotes[party.abbreviation] || 0;
+                      return (
+                        <div
+                          key={party.id}
+                          style={{
+                            padding: '12px 14px',
+                            background: 'var(--bg-canvas)',
+                            border: '1px solid var(--border-default)',
+                            borderRadius: 'var(--radius-sm)',
+                          }}
+                        >
+                          <div className="flex items-center justify-between mb-2">
+                            <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                              {party.abbreviation}
+                            </span>
+                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                              {party.name}
+                            </span>
+                          </div>
+                          <input
+                            type="number"
+                            min={0}
+                            value={count}
+                            onChange={(e) => {
+                              const val = Number(e.target.value) || 0;
+                              setPartyVotes((prev) => ({ ...prev, [party.abbreviation]: val }));
+                            }}
+                            className="input"
+                            style={{ fontWeight: 800, fontSize: '15px' }}
+                          />
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Dual Photographic Evidence Attachment (Task 18) */}
+                <div style={{ marginBottom: 24 }}>
+                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
+                    MANDATORY DUAL-VERIFICATION EVIDENCE
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                    <div style={{ padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          1. Form EC8A Result Sheet
+                        </span>
+                        <span className="badge badge-mustard" style={{ fontSize: '10px' }}>Evidence Sheet</span>
+                      </div>
+                      <CameraUpload
+                        label="Result Sheet Camera Snapshot"
+                        helperText="Full-frame photograph of the signed and stamped Form EC8A."
+                        initialImageUrl={ec8aPhotoUrl}
+                        folder="oyo_results_ec8a"
+                        required
+                        onUploadComplete={(url, publicId) => {
+                          setEc8aPhotoUrl(url);
+                          setEc8aCloudinaryId(publicId);
+                          setEc8aPhotoUploaded(true);
+                        }}
+                      />
+                    </div>
+
+                    <div style={{ padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
+                      <div className="flex items-center justify-between mb-2">
+                        <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          2. Live Submission Selfie
+                        </span>
+                        <span className="badge badge-verified" style={{ fontSize: '10px' }}>Biometric Auth</span>
+                      </div>
+                      <CameraUpload
+                        label="Live Agent Face Verification"
+                        helperText="Live front-facing photo holding your accreditation tag alongside the sheet."
+                        initialImageUrl={submissionSelfieUrl || undefined}
+                        folder="oyo_agent_selfies"
+                        required
+                        onUploadComplete={(url) => {
+                          setSubmissionSelfieUrl(url);
+                          setSubmissionSelfieTaken(true);
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Automatic Arithmetic Validation Strip */}
+                <div
+                  style={{
+                    padding: '16px',
+                    borderRadius: 'var(--radius-md)',
+                    background: hasArithmeticViolation ? 'var(--color-status-critical-bg)' : 'var(--bg-canvas)',
+                    border: hasArithmeticViolation ? '1px solid var(--color-status-critical-border)' : '1px solid var(--border-default)',
+                    marginBottom: 20,
+                  }}
+                >
+                  <div className="flex items-center justify-between flex-wrap gap-2">
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 700, color: hasArithmeticViolation ? 'var(--color-status-critical)' : 'var(--text-secondary)' }}>
+                        Mathematical Consistency Check:
+                      </div>
+                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
+                        Valid Votes ({totalValidVotes}) + Rejected ({invalidVotes}) = Total Cast ({totalVotesCast})
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                        Accredited: {accreditedVoters} • Registered: 742
+                      </div>
+                    </div>
+
+                    {hasArithmeticViolation ? (
+                      <span className="badge badge-critical">
+                        ⚠️ Over-Voting Violation Detected
+                      </span>
+                    ) : (
+                      <span className="badge badge-verified">
+                        ✓ Arithmetic Fully Consistent
+                      </span>
+                    )}
+                  </div>
+                </div>
+
+                {/* Submission Actions */}
+                <div className="flex items-center justify-between flex-wrap gap-3">
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    Saved to device IndexedDB first • Instant verification upon network sync
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="btn btn-primary"
+                    style={{ height: 46, padding: '0 24px', fontSize: '13.5px', fontWeight: 800 }}
+                  >
+                    {isSubmitting ? 'Encrypting & Storing...' : 'Submit Certified Form EC8A'}
+                  </button>
+                </div>
+              </form>
+            )}
+
+            {/* VIEW 3: SUPERVISOR DIRECT COMMS */}
+            {activeTab === 'messages' && (
+              <div className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', height: 600 }}>
+                <div className="flex items-center justify-between pb-3 mb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Direct Channel • Mrs. Folake Adesina
+                    </h2>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                      Ibadan North LGA Supervisor Desk • Encrypted Operational Log
+                    </div>
+                  </div>
+                  <span className="badge badge-verified">Channel Active</span>
+                </div>
+
+                {/* Message Stream */}
+                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingRight: 6 }}>
+                  {messages.map((m) => {
+                    const isMe = m.sender_id === DEMO_AGENT_ASSIGNMENT.agent_id;
+                    return (
+                      <div
+                        key={m.id}
+                        style={{
+                          maxWidth: '75%',
+                          alignSelf: isMe ? 'flex-end' : 'flex-start',
+                          padding: '12px 16px',
+                          background: isMe ? 'var(--color-chocolate)' : 'var(--bg-canvas)',
+                          color: isMe ? '#FAF8F2' : 'var(--text-primary)',
+                          border: '1px solid var(--border-default)',
+                          borderRadius: 'var(--radius-sm)',
+                        }}
+                      >
+                        <div style={{ fontSize: '11px', fontWeight: 700, color: isMe ? 'var(--color-muted-mustard)' : 'var(--color-warm-brown)', marginBottom: 3 }}>
+                          {isMe ? 'Abayomi Balogun (You)' : 'Mrs. Folake Adesina (Supervisor)'}
+                        </div>
+                        <div style={{ fontSize: '13.5px', lineHeight: 1.4 }}>{m.content}</div>
+                        <div className="font-mono" style={{ fontSize: '10.5px', opacity: 0.7, marginTop: 4, textAlign: 'right' }}>
+                          {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT • {m.message_status}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Chat Form */}
+                <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 10, marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
+                  <input
+                    type="text"
+                    placeholder="Type urgent operational update or clarification request..."
+                    value={chatInput}
+                    onChange={(e) => setChatInput(e.target.value)}
+                    className="input"
+                    style={{ flex: 1 }}
+                  />
+                  <button type="submit" className="btn btn-primary" style={{ padding: '0 20px', fontWeight: 700 }}>
+                    <IconSend size={16} />
+                    <span>Send</span>
+                  </button>
+                </form>
+              </div>
+            )}
+
+            {/* VIEW 4: LOCAL SYNC AUDIT LEDGER */}
+            {activeTab === 'history' && (
+              <div className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
+                <div className="flex items-center justify-between pb-3 mb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+                  <div>
+                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                      Local Device Submission Ledger
+                    </h2>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                      Tamper-evident record of all transactions logged from this terminal
+                    </div>
+                  </div>
+                  <span className="badge badge-neutral font-mono">PU 001 Agodi</span>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {[
+                    { title: 'Agent Arrival Check-In', time: '07:22 AM WAT', payload: 'GPS: 7.4112, 3.9059 • Verified at PU 001', status: 'SYNCED' },
+                    { title: 'Materials & Setup Checklist', time: '07:55 AM WAT', payload: 'BVAS Functional • Ballot Boxes Sealed', status: 'SYNCED' },
+                    { title: 'Voting Commenced Observation', time: '08:30 AM WAT', payload: 'Queue: 64 voters • Ad-hoc staff prompt', status: 'SYNCED' },
+                    { title: 'Hourly Queue Assessment 01', time: '09:30 AM WAT', payload: 'Queue: 112 voters • 88 accredited', status: 'QUEUED' },
+                  ].map((sub, i) => (
+                    <div
+                      key={i}
+                      style={{
+                        padding: '14px 16px',
+                        background: 'var(--bg-canvas)',
+                        border: '1px solid var(--border-default)',
+                        borderRadius: 'var(--radius-sm)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 16,
+                      }}
+                    >
+                      <div>
+                        <div style={{ fontSize: '13.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                          {sub.title}
+                        </div>
+                        <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                          {sub.payload}
+                        </div>
+                        <div className="font-mono text-muted" style={{ fontSize: '11px', marginTop: 4 }}>
+                          Logged: {sub.time}
+                        </div>
+                      </div>
+                      <span className={sub.status === 'SYNCED' ? 'badge badge-verified' : 'badge badge-neutral'}>
+                        {sub.status === 'SYNCED' ? '✓ Synced' : '⏳ Queued in IDB'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </main>
+
+      {/* QUICK REPORT BOTTOM SHEET MODAL */}
+      {/* QUICK REPORT BOTTOM SHEET MODAL */}
+      {reportingCategory && (
+        <div className="drawer-overlay" style={{ zIndex: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div
+            className="animate-fade-in"
+            style={{
+              width: '100%',
+              maxWidth: 520,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 'var(--radius-xl, 24px)',
+              padding: '28px',
+              border: '1px solid #ECE6DC',
+              boxShadow: '0 12px 32px -8px rgba(42, 28, 22, 0.12)',
+              zIndex: 290,
+            }}
+          >
+            <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+              <div>
+                <span
+                  className="font-mono"
+                  style={{
+                    fontSize: '10.5px',
+                    fontWeight: 700,
+                    padding: '2px 8px',
+                    borderRadius: 9999,
+                    backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                    color: 'var(--color-mustard, #C99A27)',
+                  }}
+                >
+                  FIELD OBSERVATION
+                </span>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 500, color: 'var(--text-primary)', margin: '4px 0 0 0', letterSpacing: '-0.02em' }}>
+                  {reportingCategory.replace(/_/g, ' ')}
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReportingCategory(null)}
+                aria-label="Back and Cancel"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  background: '#FAF8F2',
+                  color: 'var(--text-primary)',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>&larr;</span>
+                <span>Back</span>
+              </button>
+            </div>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Field Observation Notes &amp; Numbers
+              </label>
+              <textarea
+                rows={4}
+                placeholder="Provide accurate, neutral description of situation, queue length, or BVAS message..."
+                value={reportNote}
+                onChange={(e) => setReportNote(e.target.value)}
+                className="input"
+                style={{ height: 'auto', padding: '12px', resize: 'vertical', borderRadius: 14, border: '1px solid #ECE6DC' }}
+              />
+
+              <div style={{ marginTop: 6, marginBottom: 6 }}>
+                <CameraUpload
+                  label="Attach Incident / Situation Evidence Photo (Optional)"
+                  helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
+                  initialImageUrl={incidentPhotoUrl || undefined}
+                  folder="oyo_incidents"
+                  onUploadComplete={(url) => {
+                    setIncidentPhotoUrl(url);
+                  }}
+                />
+              </div>
+
+              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
+              </div>
+
+              <div className="flex justify-end gap-2 mt-2">
+                <button
+                  type="button"
+                  onClick={() => setReportingCategory(null)}
+                  style={{
+                    height: 42,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: '1px solid #ECE6DC',
+                    background: '#FAF8F2',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  &larr; Back
+                </button>
+                <button
+                  type="button"
+                  disabled={isSubmitting}
+                  onClick={() => handleQuickReport(reportingCategory)}
+                  className="coinbase-pill-primary"
+                  style={{ height: 42, padding: '0 20px', fontWeight: 500, fontSize: '13px' }}
+                >
+                  {isSubmitting ? 'Recording...' : 'Submit to Offline Ledger'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 1-TAP EMERGENCY SOS MODAL */}
+      {isSosModalOpen && (
+        <div className="drawer-overlay" style={{ zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div
+            className="animate-fade-in"
+            style={{
+              width: '100%',
+              maxWidth: 480,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 'var(--radius-xl, 24px)',
+              padding: '28px',
+              border: '2px solid var(--color-status-critical)',
+              boxShadow: '0 12px 32px -8px rgba(220, 38, 38, 0.2)',
+              zIndex: 310,
+            }}
+          >
+            <div className="flex items-center justify-between mb-3">
+              <div className="flex items-center gap-3">
+                <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                  <IconAlertOctagon size={24} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--color-status-critical)', margin: 0 }}>
+                    Trigger Emergency SOS?
+                  </h3>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                    Immediate Priority Escalation Broadcast
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsSosModalOpen(false)}
+                aria-label="Back and Cancel"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  background: '#FAF8F2',
+                  color: 'var(--text-primary)',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>&larr;</span>
+                <span>Back</span>
+              </button>
+            </div>
+
+            <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: '14px 0 20px' }}>
+              This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
+            </p>
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setIsSosModalOpen(false)}
+                style={{
+                  height: 42,
+                  padding: '0 18px',
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  background: '#FAF8F2',
+                  color: 'var(--text-primary)',
+                  fontWeight: 600,
+                  fontSize: '13px',
+                  cursor: 'pointer',
+                }}
+              >
+                &larr; Back
+              </button>
+              <button
+                type="button"
+                onClick={handleTriggerSOS}
+                disabled={isSubmitting}
+                className="btn btn-danger"
+                style={{ height: 42, padding: '0 20px', borderRadius: 9999, fontWeight: 700, fontSize: '13px' }}
+              >
+                {isSubmitting ? 'Broadcasting...' : 'CONFIRM & BROADCAST SOS'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* MORNING ATTENDANCE SELFIE MODAL (Task 18) */}
+      {showMorningSelfieModal && (
+        <div className="drawer-overlay" style={{ zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+          <div
+            className="animate-fade-in"
+            style={{
+              width: '100%',
+              maxWidth: 500,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 'var(--radius-xl, 24px)',
+              padding: '24px',
+              border: '1px solid #ECE6DC',
+              boxShadow: '0 12px 32px -8px rgba(42, 28, 22, 0.12)',
+              zIndex: 310,
+            }}
+          >
+            <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+              <div>
+                <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+                  STEP 1 VERIFICATION
+                </span>
+                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
+                  Morning Attendance Biometric Check-In
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowMorningSelfieModal(false)}
+                aria-label="Back and Cancel"
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  height: 36,
+                  padding: '0 12px',
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  background: '#FAF8F2',
+                  color: 'var(--text-primary)',
+                  fontWeight: 600,
+                  fontSize: '12px',
+                  cursor: 'pointer',
+                }}
+              >
+                <span>&larr;</span>
+                <span>Back</span>
+              </button>
+            </div>
+
+            <CameraUpload
+              label="Live Face Capture at Polling Unit"
+              helperText="Position your face clearly in the camera view to verify your identity and morning presence."
+              initialImageUrl={morningSelfieUrl || undefined}
+              folder="oyo_agent_selfies"
+              required
+              onUploadComplete={(url) => {
+                setMorningSelfieUrl(url);
+                setMorningSelfieTaken(true);
+                setShowMorningSelfieModal(false);
+              }}
+            />
+          </div>
+        </div>
+      )}
+
+      {/* Floating 1-Tap Emergency SOS FAB for Mobile Screen Quick-Access */}
+      <div
+        className="hide-desktop"
+        style={{
+          position: 'fixed',
+          bottom: 'calc(70px + env(safe-area-inset-bottom, 8px))',
+          right: 16,
+          zIndex: 890,
+        }}
+      >
+        <button
+          type="button"
+          onClick={() => setIsSosModalOpen(true)}
+          aria-label="1-Tap Emergency SOS"
+          style={{
+            height: 46,
+            padding: '0 16px',
+            borderRadius: 9999,
+            fontWeight: 800,
+            fontSize: '12px',
+            background: 'var(--color-status-critical, #EF4444)',
+            color: '#FFFFFF',
+            border: '2px solid #FFFFFF',
+            boxShadow: '0 6px 18px rgba(239, 68, 68, 0.45)',
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            cursor: 'pointer',
+          }}
+        >
+          <IconAlertOctagon size={16} />
+          <span>SOS ALERT</span>
+        </button>
+      </div>
+    </div>
+  );
+}
