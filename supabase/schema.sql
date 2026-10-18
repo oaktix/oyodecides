@@ -309,15 +309,15 @@ CREATE INDEX IF NOT EXISTS idx_profiles_online ON profiles(is_online);
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS states (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id TEXT PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE TABLE IF NOT EXISTS senatorial_districts (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  state_id UUID NOT NULL REFERENCES states(id),
+  id TEXT PRIMARY KEY,
+  state_id TEXT NOT NULL REFERENCES states(id),
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -327,9 +327,9 @@ CREATE TABLE IF NOT EXISTS senatorial_districts (
 CREATE INDEX IF NOT EXISTS idx_senatorial_districts_state ON senatorial_districts(state_id);
 
 CREATE TABLE IF NOT EXISTS federal_constituencies (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  state_id UUID NOT NULL REFERENCES states(id),
-  senatorial_district_id UUID NOT NULL REFERENCES senatorial_districts(id),
+  id TEXT PRIMARY KEY,
+  state_id TEXT NOT NULL REFERENCES states(id),
+  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id),
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -340,10 +340,10 @@ CREATE INDEX IF NOT EXISTS idx_federal_constituencies_state ON federal_constitue
 CREATE INDEX IF NOT EXISTS idx_federal_constituencies_senatorial ON federal_constituencies(senatorial_district_id);
 
 CREATE TABLE IF NOT EXISTS lgas (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  state_id UUID NOT NULL REFERENCES states(id),
-  senatorial_district_id UUID NOT NULL REFERENCES senatorial_districts(id),
-  federal_constituency_id UUID REFERENCES federal_constituencies(id),
+  id TEXT PRIMARY KEY,
+  state_id TEXT NOT NULL REFERENCES states(id),
+  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id),
+  federal_constituency_id TEXT REFERENCES federal_constituencies(id),
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -355,9 +355,9 @@ CREATE INDEX IF NOT EXISTS idx_lgas_senatorial ON lgas(senatorial_district_id);
 CREATE INDEX IF NOT EXISTS idx_lgas_federal ON lgas(federal_constituency_id);
 
 CREATE TABLE IF NOT EXISTS wards (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  lga_id UUID NOT NULL REFERENCES lgas(id),
-  state_id UUID NOT NULL REFERENCES states(id),
+  id TEXT PRIMARY KEY,
+  lga_id TEXT NOT NULL REFERENCES lgas(id),
+  state_id TEXT NOT NULL REFERENCES states(id),
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -368,12 +368,12 @@ CREATE INDEX IF NOT EXISTS idx_wards_lga ON wards(lga_id);
 CREATE INDEX IF NOT EXISTS idx_wards_state ON wards(state_id);
 
 CREATE TABLE IF NOT EXISTS polling_units (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  ward_id UUID NOT NULL REFERENCES wards(id),
-  lga_id UUID NOT NULL REFERENCES lgas(id),
-  state_id UUID NOT NULL REFERENCES states(id),
-  federal_constituency_id UUID REFERENCES federal_constituencies(id),
-  senatorial_district_id UUID REFERENCES senatorial_districts(id),
+  id TEXT PRIMARY KEY,
+  ward_id TEXT NOT NULL REFERENCES wards(id),
+  lga_id TEXT NOT NULL REFERENCES lgas(id),
+  state_id TEXT NOT NULL REFERENCES states(id),
+  federal_constituency_id TEXT REFERENCES federal_constituencies(id),
+  senatorial_district_id TEXT REFERENCES senatorial_districts(id),
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   delimitation_code TEXT,
@@ -393,11 +393,11 @@ CREATE INDEX IF NOT EXISTS idx_polling_units_state ON polling_units(state_id);
 CREATE INDEX IF NOT EXISTS idx_polling_units_code ON polling_units(code);
 
 CREATE TABLE IF NOT EXISTS collation_centres (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id TEXT PRIMARY KEY,
   name TEXT NOT NULL,
-  lga_id UUID REFERENCES lgas(id),
-  ward_id UUID REFERENCES wards(id),
-  state_id UUID NOT NULL REFERENCES states(id),
+  lga_id TEXT REFERENCES lgas(id),
+  ward_id TEXT REFERENCES wards(id),
+  state_id TEXT NOT NULL REFERENCES states(id),
   level TEXT NOT NULL CHECK (level IN ('WARD', 'LGA', 'STATE', 'FEDERAL_CONSTITUENCY', 'SENATORIAL_DISTRICT')),
   address TEXT,
   latitude DOUBLE PRECISION,
@@ -412,8 +412,8 @@ CREATE INDEX IF NOT EXISTS idx_collation_centres_lga ON collation_centres(lga_id
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS elections (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  organisation_id UUID NOT NULL REFERENCES organisations(id),
+  id TEXT PRIMARY KEY,
+  organisation_id UUID REFERENCES organisations(id),
   name TEXT NOT NULL,
   election_type election_type NOT NULL,
   status election_status NOT NULL DEFAULT 'DRAFT',
@@ -421,9 +421,9 @@ CREATE TABLE IF NOT EXISTS elections (
   opening_time TIME,
   closing_time TIME,
   is_active BOOLEAN NOT NULL DEFAULT false,
-  state_id UUID REFERENCES states(id),
-  senatorial_district_id UUID REFERENCES senatorial_districts(id),
-  federal_constituency_id UUID REFERENCES federal_constituencies(id),
+  state_id TEXT REFERENCES states(id),
+  senatorial_district_id TEXT REFERENCES senatorial_districts(id),
+  federal_constituency_id TEXT REFERENCES federal_constituencies(id),
   configuration JSONB DEFAULT '{}',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -436,7 +436,7 @@ CREATE INDEX IF NOT EXISTS idx_elections_date ON elections(election_date);
 
 CREATE TABLE IF NOT EXISTS reporting_windows (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
+  election_id TEXT NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
   window_type reporting_window NOT NULL,
   start_time TIMESTAMPTZ NOT NULL,
   end_time TIMESTAMPTZ NOT NULL,
@@ -448,7 +448,7 @@ CREATE TABLE IF NOT EXISTS reporting_windows (
 CREATE INDEX IF NOT EXISTS idx_reporting_windows_election ON reporting_windows(election_id);
 
 CREATE TABLE IF NOT EXISTS parties (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  id TEXT PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   abbreviation TEXT NOT NULL UNIQUE,
   logo_url TEXT,
@@ -458,9 +458,9 @@ CREATE TABLE IF NOT EXISTS parties (
 );
 
 CREATE TABLE IF NOT EXISTS candidates (
-  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
-  party_id UUID NOT NULL REFERENCES parties(id),
+  id TEXT PRIMARY KEY,
+  election_id TEXT NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
+  party_id TEXT NOT NULL REFERENCES parties(id),
   full_name TEXT NOT NULL,
   position TEXT,
   photo_url TEXT,
@@ -479,12 +479,12 @@ CREATE INDEX IF NOT EXISTS idx_candidates_party ON candidates(party_id);
 CREATE TABLE IF NOT EXISTS agent_assignments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID NOT NULL REFERENCES polling_units(id),
-  ward_id UUID NOT NULL REFERENCES wards(id),
-  lga_id UUID NOT NULL REFERENCES lgas(id),
-  federal_constituency_id UUID REFERENCES federal_constituencies(id),
-  senatorial_district_id UUID REFERENCES senatorial_districts(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT NOT NULL REFERENCES polling_units(id),
+  ward_id TEXT NOT NULL REFERENCES wards(id),
+  lga_id TEXT NOT NULL REFERENCES lgas(id),
+  federal_constituency_id TEXT REFERENCES federal_constituencies(id),
+  senatorial_district_id TEXT REFERENCES senatorial_districts(id),
   supervisor_id UUID REFERENCES profiles(id),
   is_active BOOLEAN NOT NULL DEFAULT true,
   assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -529,9 +529,9 @@ CREATE TRIGGER trigger_max_agents_per_pu
 CREATE TABLE IF NOT EXISTS supervisor_assignments (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   supervisor_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  lga_id UUID REFERENCES lgas(id),
-  ward_id UUID REFERENCES wards(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  lga_id TEXT REFERENCES lgas(id),
+  ward_id TEXT REFERENCES wards(id),
   is_active BOOLEAN NOT NULL DEFAULT true,
   assigned_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -548,8 +548,8 @@ CREATE INDEX IF NOT EXISTS idx_supervisor_assignments_election ON supervisor_ass
 CREATE TABLE IF NOT EXISTS check_ins (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID NOT NULL REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT NOT NULL REFERENCES polling_units(id),
   assignment_id UUID NOT NULL REFERENCES agent_assignments(id),
   selfie_url TEXT,
   selfie_cloudinary_id TEXT,
@@ -578,8 +578,8 @@ CREATE TABLE IF NOT EXISTS reports (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   idempotency_key TEXT NOT NULL UNIQUE,
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID NOT NULL REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT NOT NULL REFERENCES polling_units(id),
   assignment_id UUID NOT NULL REFERENCES agent_assignments(id),
   report_type report_type NOT NULL,
   status report_status NOT NULL DEFAULT 'SUBMITTED',
@@ -622,8 +622,8 @@ CREATE TABLE IF NOT EXISTS incidents (
   idempotency_key TEXT NOT NULL UNIQUE,
   report_id UUID REFERENCES reports(id),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT REFERENCES polling_units(id),
   category incident_category NOT NULL,
   severity incident_severity NOT NULL DEFAULT 'MEDIUM',
   status incident_status NOT NULL DEFAULT 'REPORTED',
@@ -672,8 +672,8 @@ CREATE TABLE IF NOT EXISTS emergencies (
   idempotency_key TEXT NOT NULL UNIQUE,
   incident_id UUID REFERENCES incidents(id),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT REFERENCES polling_units(id),
   description TEXT NOT NULL,
   selfie_url TEXT,
   selfie_cloudinary_id TEXT,
@@ -704,8 +704,8 @@ CREATE TABLE IF NOT EXISTS results (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   idempotency_key TEXT NOT NULL UNIQUE,
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID NOT NULL REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT NOT NULL REFERENCES polling_units(id),
   assignment_id UUID NOT NULL REFERENCES agent_assignments(id),
   accredited_voters INTEGER,
   total_votes_cast INTEGER,
@@ -749,8 +749,8 @@ CREATE INDEX IF NOT EXISTS idx_results_latest ON results(is_latest_revision) WHE
 CREATE TABLE IF NOT EXISTS result_entries (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   result_id UUID NOT NULL REFERENCES results(id) ON DELETE CASCADE,
-  candidate_id UUID NOT NULL REFERENCES candidates(id),
-  party_id UUID NOT NULL REFERENCES parties(id),
+  candidate_id TEXT NOT NULL REFERENCES candidates(id),
+  party_id TEXT NOT NULL REFERENCES parties(id),
   votes INTEGER NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   UNIQUE(result_id, candidate_id)
@@ -843,7 +843,7 @@ CREATE TABLE IF NOT EXISTS evidence (
   incident_id UUID REFERENCES incidents(id),
   emergency_id UUID REFERENCES emergencies(id),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   evidence_type evidence_type NOT NULL,
   file_url TEXT,
   cloudinary_id TEXT,
@@ -867,7 +867,7 @@ CREATE INDEX IF NOT EXISTS idx_evidence_election ON evidence(election_id);
 CREATE TABLE IF NOT EXISTS selfies (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   agent_id UUID NOT NULL REFERENCES profiles(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   selfie_type selfie_type NOT NULL,
   report_id UUID REFERENCES reports(id),
   result_id UUID REFERENCES results(id),
@@ -896,7 +896,7 @@ CREATE INDEX IF NOT EXISTS idx_selfies_result ON selfies(result_id);
 
 CREATE TABLE IF NOT EXISTS conversations (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   agent_id UUID NOT NULL REFERENCES profiles(id),
   supervisor_id UUID NOT NULL REFERENCES profiles(id),
   is_active BOOLEAN NOT NULL DEFAULT true,
@@ -989,7 +989,7 @@ CREATE TABLE IF NOT EXISTS review_tasks (
   report_id UUID REFERENCES reports(id),
   result_id UUID REFERENCES results(id),
   incident_id UUID REFERENCES incidents(id),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   assigned_to UUID REFERENCES profiles(id),
   status review_status NOT NULL DEFAULT 'NEW',
   priority notification_priority NOT NULL DEFAULT 'NORMAL',
@@ -1006,8 +1006,8 @@ CREATE INDEX IF NOT EXISTS idx_review_tasks_election ON review_tasks(election_id
 
 CREATE TABLE IF NOT EXISTS discrepancies (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id),
-  polling_unit_id UUID NOT NULL REFERENCES polling_units(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
+  polling_unit_id TEXT NOT NULL REFERENCES polling_units(id),
   discrepancy_type TEXT NOT NULL,
   description TEXT NOT NULL,
   result_ids UUID[] NOT NULL DEFAULT '{}',
@@ -1028,7 +1028,7 @@ CREATE INDEX IF NOT EXISTS idx_discrepancies_status ON discrepancies(status);
 
 CREATE TABLE IF NOT EXISTS ai_analyses (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   analysis_type TEXT NOT NULL,
   source_type TEXT NOT NULL,
   source_id UUID,
@@ -1049,7 +1049,7 @@ CREATE INDEX IF NOT EXISTS idx_ai_analyses_source ON ai_analyses(source_type, so
 
 CREATE TABLE IF NOT EXISTS publication_records (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  election_id UUID NOT NULL REFERENCES elections(id),
+  election_id TEXT NOT NULL REFERENCES elections(id),
   result_id UUID REFERENCES results(id),
   report_id UUID REFERENCES reports(id),
   published_by UUID NOT NULL REFERENCES profiles(id),

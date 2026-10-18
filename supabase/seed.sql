@@ -10,7 +10,48 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- ============================================================
--- 1. SUPPORTING TABLES (IF NOT ALREADY CREATED BY SCHEMA.SQL)
+-- 0. SCHEMA ALIGNMENT & CLEANUP
+-- Drops any conflicting legacy/empty tables using UUID primary keys
+-- to ensure clean migration to human-readable slug identifiers.
+-- ============================================================
+
+DROP TABLE IF EXISTS candidate_standings CASCADE;
+DROP TABLE IF EXISTS lga_collation_status CASCADE;
+DROP TABLE IF EXISTS user_accounts CASCADE;
+DROP TABLE IF EXISTS profiles CASCADE;
+DROP TABLE IF EXISTS announcements CASCADE;
+DROP TABLE IF EXISTS site_content CASCADE;
+DROP TABLE IF EXISTS result_entries CASCADE;
+DROP TABLE IF EXISTS result_revisions CASCADE;
+DROP TABLE IF EXISTS results CASCADE;
+DROP TABLE IF EXISTS discrepancies CASCADE;
+DROP TABLE IF EXISTS review_tasks CASCADE;
+DROP TABLE IF EXISTS ai_analyses CASCADE;
+DROP TABLE IF EXISTS publication_records CASCADE;
+DROP TABLE IF EXISTS sync_events CASCADE;
+DROP TABLE IF EXISTS evidence CASCADE;
+DROP TABLE IF EXISTS selfies CASCADE;
+DROP TABLE IF EXISTS check_ins CASCADE;
+DROP TABLE IF EXISTS reports CASCADE;
+DROP TABLE IF EXISTS incident_updates CASCADE;
+DROP TABLE IF EXISTS incidents CASCADE;
+DROP TABLE IF EXISTS emergencies CASCADE;
+DROP TABLE IF EXISTS agent_assignments CASCADE;
+DROP TABLE IF EXISTS supervisor_assignments CASCADE;
+DROP TABLE IF EXISTS reporting_windows CASCADE;
+DROP TABLE IF EXISTS candidates CASCADE;
+DROP TABLE IF EXISTS elections CASCADE;
+DROP TABLE IF EXISTS parties CASCADE;
+DROP TABLE IF EXISTS collation_centres CASCADE;
+DROP TABLE IF EXISTS polling_units CASCADE;
+DROP TABLE IF EXISTS wards CASCADE;
+DROP TABLE IF EXISTS lgas CASCADE;
+DROP TABLE IF EXISTS federal_constituencies CASCADE;
+DROP TABLE IF EXISTS senatorial_districts CASCADE;
+DROP TABLE IF EXISTS states CASCADE;
+
+-- ============================================================
+-- 1. PRODUCTION TABLES WITH CONSISTENT TEXT SLUG PRIMARY KEYS
 -- ============================================================
 
 CREATE TABLE IF NOT EXISTS states (
@@ -22,7 +63,7 @@ CREATE TABLE IF NOT EXISTS states (
 
 CREATE TABLE IF NOT EXISTS senatorial_districts (
   id TEXT PRIMARY KEY,
-  state_id TEXT NOT NULL REFERENCES states(id),
+  state_id TEXT NOT NULL REFERENCES states(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -30,8 +71,8 @@ CREATE TABLE IF NOT EXISTS senatorial_districts (
 
 CREATE TABLE IF NOT EXISTS federal_constituencies (
   id TEXT PRIMARY KEY,
-  state_id TEXT NOT NULL REFERENCES states(id),
-  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id),
+  state_id TEXT NOT NULL REFERENCES states(id) ON DELETE CASCADE,
+  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -39,9 +80,9 @@ CREATE TABLE IF NOT EXISTS federal_constituencies (
 
 CREATE TABLE IF NOT EXISTS lgas (
   id TEXT PRIMARY KEY,
-  state_id TEXT NOT NULL REFERENCES states(id),
-  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id),
-  federal_constituency_id TEXT REFERENCES federal_constituencies(id),
+  state_id TEXT NOT NULL REFERENCES states(id) ON DELETE CASCADE,
+  senatorial_district_id TEXT NOT NULL REFERENCES senatorial_districts(id) ON DELETE CASCADE,
+  federal_constituency_id TEXT REFERENCES federal_constituencies(id) ON DELETE SET NULL,
   name TEXT NOT NULL,
   code TEXT UNIQUE,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -81,7 +122,7 @@ CREATE TABLE IF NOT EXISTS elections (
 CREATE TABLE IF NOT EXISTS candidates (
   id TEXT PRIMARY KEY,
   election_id TEXT NOT NULL REFERENCES elections(id) ON DELETE CASCADE,
-  party_id TEXT REFERENCES parties(id),
+  party_id TEXT REFERENCES parties(id) ON DELETE SET NULL,
   full_name TEXT NOT NULL,
   running_mate TEXT,
   age INTEGER,
@@ -118,15 +159,37 @@ CREATE TABLE IF NOT EXISTS user_accounts (
   title TEXT,
   password TEXT NOT NULL DEFAULT 'Oyo2027Secure!',
   phone TEXT,
-  assigned_lga_id TEXT REFERENCES lgas(id),
+  assigned_lga_id TEXT REFERENCES lgas(id) ON DELETE SET NULL,
   jurisdiction TEXT,
   account_status TEXT NOT NULL DEFAULT 'ACTIVE',
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE TABLE IF NOT EXISTS profiles (
+  id TEXT PRIMARY KEY,
+  email TEXT UNIQUE,
+  full_name TEXT NOT NULL,
+  name TEXT,
+  role TEXT NOT NULL DEFAULT 'FIELD_AGENT',
+  title TEXT,
+  password TEXT NOT NULL DEFAULT 'Oyo2027Secure!',
+  phone TEXT,
+  assigned_lga_id TEXT REFERENCES lgas(id) ON DELETE SET NULL,
+  assigned_ward_id TEXT,
+  assigned_polling_unit_id TEXT,
+  jurisdiction TEXT,
+  account_status TEXT NOT NULL DEFAULT 'ACTIVE',
+  avatar_url TEXT,
+  avatar_initials TEXT,
+  is_online BOOLEAN NOT NULL DEFAULT true,
+  organisation_id TEXT DEFAULT 'org-oyo-lead',
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 CREATE TABLE IF NOT EXISTS lga_collation_status (
-  lga_id TEXT PRIMARY KEY REFERENCES lgas(id),
+  lga_id TEXT PRIMARY KEY REFERENCES lgas(id) ON DELETE CASCADE,
   leading_party TEXT NOT NULL DEFAULT 'APM',
   leading_candidate TEXT NOT NULL,
   apm_votes INTEGER NOT NULL DEFAULT 0,
@@ -136,6 +199,23 @@ CREATE TABLE IF NOT EXISTS lga_collation_status (
   turnout_rate TEXT NOT NULL DEFAULT '62.0%',
   collation_status TEXT NOT NULL DEFAULT '100% COLLATED & CERTIFIED',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS wards (
+  id TEXT PRIMARY KEY,
+  lga_id TEXT NOT NULL REFERENCES lgas(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  code TEXT UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS polling_units (
+  id TEXT PRIMARY KEY,
+  ward_id TEXT REFERENCES wards(id) ON DELETE CASCADE,
+  lga_id TEXT NOT NULL REFERENCES lgas(id) ON DELETE CASCADE,
+  name TEXT NOT NULL,
+  code TEXT UNIQUE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ============================================================
@@ -301,6 +381,7 @@ INSERT INTO elections (
   'SENATORIAL',
   'Oyo North (13 LGAs)',
   'OY-N/SEN/2027',
+  'Saturday, 27 February 2027',
   'ACTIVE',
   true,
   1579,
@@ -336,6 +417,7 @@ INSERT INTO elections (
   'FEDERAL_HOUSE_OF_REPRESENTATIVES',
   'Ibadan NE & SE LGAs',
   'FC/OY/02/2027',
+  'Saturday, 27 February 2027',
   'ACTIVE',
   true,
   518,
@@ -870,6 +952,19 @@ ON CONFLICT (id) DO UPDATE SET
   assigned_lga_id = EXCLUDED.assigned_lga_id,
   jurisdiction = EXCLUDED.jurisdiction;
 
+-- Sync profiles table for SupabaseDataService and AuthContext
+INSERT INTO profiles (
+  id, email, full_name, name, role, title, password, phone, assigned_lga_id, jurisdiction, account_status
+)
+SELECT id, email, name AS full_name, name, role, title, password, phone, assigned_lga_id, jurisdiction, account_status
+FROM user_accounts
+ON CONFLICT (id) DO UPDATE SET
+  full_name = EXCLUDED.full_name,
+  role = EXCLUDED.role,
+  title = EXCLUDED.title,
+  assigned_lga_id = EXCLUDED.assigned_lga_id,
+  jurisdiction = EXCLUDED.jurisdiction;
+
 -- ============================================================
 -- 9. SEED: DEFAULT SITE CONTENT (CMS FOR BRAND, LOGO & IMAGES)
 -- ============================================================
@@ -984,3 +1079,81 @@ ON CONFLICT (lga_id) DO UPDATE SET
   turnout_rate = EXCLUDED.turnout_rate,
   collation_status = EXCLUDED.collation_status,
   updated_at = NOW();
+
+-- ============================================================
+-- 12. ROW LEVEL SECURITY (RLS) POLICIES
+-- Configures open read access for civic observation and
+-- seamless read/write access for platform operational data.
+-- ============================================================
+
+ALTER TABLE states ENABLE ROW LEVEL SECURITY;
+ALTER TABLE senatorial_districts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE federal_constituencies ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lgas ENABLE ROW LEVEL SECURITY;
+ALTER TABLE parties ENABLE ROW LEVEL SECURITY;
+ALTER TABLE elections ENABLE ROW LEVEL SECURITY;
+ALTER TABLE candidates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE site_content ENABLE ROW LEVEL SECURITY;
+ALTER TABLE announcements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_accounts ENABLE ROW LEVEL SECURITY;
+ALTER TABLE profiles ENABLE ROW LEVEL SECURITY;
+ALTER TABLE lga_collation_status ENABLE ROW LEVEL SECURITY;
+ALTER TABLE wards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE polling_units ENABLE ROW LEVEL SECURITY;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on states" ON states FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on senatorial_districts" ON senatorial_districts FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on federal_constituencies" ON federal_constituencies FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on lgas" ON lgas FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on parties" ON parties FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on elections" ON elections FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on candidates" ON candidates FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on site_content" ON site_content FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on announcements" ON announcements FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on user_accounts" ON user_accounts FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on profiles" ON profiles FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on lga_collation_status" ON lga_collation_status FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on wards" ON wards FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
+DO $$ BEGIN
+  CREATE POLICY "Allow public all access on polling_units" ON polling_units FOR ALL USING (true) WITH CHECK (true);
+EXCEPTION WHEN duplicate_object THEN null; END $$;
+
