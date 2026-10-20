@@ -2104,5 +2104,73 @@ p, span, label, div {
   text-rendering: optimizeLegibility;
 }
 
+/* ============================================================
+   LENIS & REACT BITS / GSAP ANIMATIONS & INTERACTIVE STYLES
+   ============================================================ */
+html.lenis, html.lenis body {
+  height: auto;
+}
+
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+
+.lenis.lenis-stopped {
+  overflow: hidden;
+}
+
+.lenis.lenis-smooth iframe {
+  pointer-events: none;
+}
+
+@keyframes shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes gradientShift {
+  0%, 100% {
+    background-position: 0% 50%;
+  }
+  50% {
+    background-position: 100% 50%;
+  }
+}
+
+@keyframes pulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 rgba(201, 154, 39, 0.4);
+  }
+  50% {
+    box-shadow: 0 0 0 6px rgba(201, 154, 39, 0);
+  }
+}
+
+.spotlight-card {
+  transition: border-color 220ms ease, box-shadow 220ms ease;
+}
+
+.spotlight-card:hover {
+  border-color: var(--color-mustard, #C99A27) !important;
+  box-shadow: 0 18px 40px -16px rgba(42, 28, 22, 0.16) !important;
+}
+
+.magnetic-button {
+  transition: box-shadow 200ms ease, background-color 200ms ease;
+}
+
+.magnetic-button:active {
+  transform: scale(0.97) !important;
+}
+
+
 
 

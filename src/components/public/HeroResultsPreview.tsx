@@ -3,6 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { VerificationBadge } from './VerificationBadge';
+import { SpotlightCard, RollingNumber } from '@/components/common/ReactBits';
 import {
   IconCheckCircle,
   IconFileText,
@@ -11,13 +12,13 @@ import {
 
 export function HeroResultsPreview() {
   return (
-    <div
+    <SpotlightCard
+      spotlightColor="rgba(201, 154, 39, 0.16)"
+      spotlightRadius={420}
+      borderRadius="var(--radius-md, 16px)"
+      borderColor="var(--border-default, #DED8CE)"
       style={{
-        backgroundColor: 'var(--bg-surface, #FFFFFF)',
-        border: '1px solid var(--border-default, #DED8CE)',
-        borderRadius: 'var(--radius-md, 16px)',
         boxShadow: 'var(--shadow-console, 0 30px 60px -30px rgba(42, 28, 22, 0.35))',
-        overflow: 'hidden',
       }}
     >
       {/* Top Ledger Bar */}
@@ -80,7 +81,7 @@ export function HeroResultsPreview() {
             Reporting Units
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 4 }}>
-            4,032
+            <RollingNumber value={4032} duration={1400} />
           </div>
           <div style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 650, marginTop: 2 }}>
             84.3% Coverage
@@ -92,7 +93,7 @@ export function HeroResultsPreview() {
             Form EC8A Verified
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-status-verified, #1F6B38)', marginTop: 4 }}>
-            3,202
+            <RollingNumber value={3202} duration={1600} />
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
             Dual-review certified
@@ -104,7 +105,7 @@ export function HeroResultsPreview() {
             Under Review
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-status-review, #B45309)', marginTop: 4 }}>
-            142
+            <RollingNumber value={142} duration={1200} />
           </div>
           <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
             OCR / Image audit
@@ -116,13 +117,14 @@ export function HeroResultsPreview() {
             Flagged Discrepancies
           </div>
           <div style={{ fontSize: '22px', fontWeight: 800, fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-status-critical, #9E2A2B)', marginTop: 4 }}>
-            14
+            <RollingNumber value={14} duration={1000} />
           </div>
           <div style={{ fontSize: '11px', color: 'var(--color-status-critical, #9E2A2B)', fontWeight: 600, marginTop: 2 }}>
             Quarantined
           </div>
         </div>
       </div>
+
 
       {/* Mini Polling Unit Return Ledger Card */}
       <div style={{ padding: '18px 20px', backgroundColor: 'var(--bg-surface-raised, #F4F0E8)' }}>
@@ -239,6 +241,6 @@ export function HeroResultsPreview() {
           </Link>
         </div>
       </div>
-    </div>
+    </SpotlightCard>
   );
 }

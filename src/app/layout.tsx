@@ -4,6 +4,7 @@ import { AuthProvider } from "@/contexts/AuthContext";
 import { ConnectivityProvider } from "@/contexts/ConnectivityContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { ElectionDataProvider } from "@/contexts/ElectionDataContext";
+import { SmoothScrollProvider } from "@/components/common/SmoothScrollProvider";
 
 export const metadata: Metadata = {
   title: "Oyo State Election Monitoring & Verification Platform",
@@ -37,16 +38,19 @@ export default function RootLayout({
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <ThemeProvider>
-          <ElectionDataProvider>
-            <AuthProvider>
-              <ConnectivityProvider>
-                {children}
-              </ConnectivityProvider>
-            </AuthProvider>
-          </ElectionDataProvider>
-        </ThemeProvider>
+        <SmoothScrollProvider>
+          <ThemeProvider>
+            <ElectionDataProvider>
+              <AuthProvider>
+                <ConnectivityProvider>
+                  {children}
+                </ConnectivityProvider>
+              </AuthProvider>
+            </ElectionDataProvider>
+          </ThemeProvider>
+        </SmoothScrollProvider>
       </body>
     </html>
   );
 }
+

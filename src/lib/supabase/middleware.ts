@@ -55,9 +55,10 @@ export async function updateSession(request: NextRequest) {
     '/discrepancies',
     '/field-agent',
     '/admin',
-    '/portal'
+    '/portal',
+    '/comms'
   ];
-  const isPublicRoute = publicRoutes.some(route => pathname === route || pathname.startsWith('/results/') || pathname.startsWith('/evidence/'));
+  const isPublicRoute = publicRoutes.some(route => pathname === route || pathname.startsWith('/results/') || pathname.startsWith('/evidence/') || pathname.startsWith('/comms'));
   const isAuthRoute = pathname.startsWith('/auth');
   const isApiRoute = pathname.startsWith('/api');
   const isStaticRoute = pathname.startsWith('/_next') || pathname.startsWith('/favicon') || pathname.startsWith('/manifest.json') || pathname.startsWith('/sw.js');
@@ -72,10 +73,10 @@ export async function updateSession(request: NextRequest) {
     return supabaseResponse;
   }
 
-  // Redirect to login if not authenticated and on a protected route
+  // Redirect to portal if not authenticated and on a protected route
   if (!user && !isAuthRoute) {
     const url = request.nextUrl.clone();
-    url.pathname = '/auth/login';
+    url.pathname = '/portal';
     url.searchParams.set('redirect', pathname);
     return NextResponse.redirect(url);
   }

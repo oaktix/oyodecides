@@ -7,6 +7,7 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { GUBERNATORIAL_CANDIDATES } from '@/data/oyo-data';
+import { SpotlightCard, ShimmerBadge, GradientText, RollingNumber } from '@/components/common/ReactBits';
 
 export default function OyoElectionMonitorLandingPage() {
   const { candidatesMap } = useElectionData();
@@ -81,36 +82,16 @@ export default function OyoElectionMonitorLandingPage() {
           >
             {/* Left Copy Column */}
             <div style={{ maxWidth: 620 }}>
-              {/* Eyebrow Pill */}
-              <div
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#F4F0E8',
-                  border: '1px solid #DED8CE',
-                  marginBottom: 24,
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  color: '#2A1C16',
-                  letterSpacing: '0.02em',
-                }}
-              >
-                <span
-                  style={{
-                    width: 7,
-                    height: 7,
-                    borderRadius: '50%',
-                    backgroundColor: '#05B169',
-                    boxShadow: '0 0 0 3px rgba(5, 177, 105, 0.2)',
-                  }}
+              {/* Eyebrow Pill with React Bits Shimmer */}
+              <div style={{ marginBottom: 24 }}>
+                <ShimmerBadge
+                  label="Independent · Non-partisan · Built for Oyo State"
+                  variant="chocolate"
+                  size="md"
                 />
-                <span>Independent · Non-partisan · Built for Oyo State</span>
               </div>
 
-              {/* Display H1 Headline: Coinbase Weight 400 + Negative Letter Spacing */}
+              {/* Display H1 Headline: Coinbase Weight 400 + Negative Letter Spacing + GradientText */}
               <h1
                 style={{
                   fontSize: 'clamp(2.4rem, 4.8vw, 3.8rem)',
@@ -122,9 +103,9 @@ export default function OyoElectionMonitorLandingPage() {
                 }}
               >
                 Election intelligence from the{' '}
-                <span style={{ color: '#C99A27', fontWeight: 500 }}>
+                <GradientText from="#2A1C16" via="#C99A27" to="#432D22">
                   polling unit up.
-                </span>
+                </GradientText>
               </h1>
 
               {/* Lead Paragraph */}
@@ -198,7 +179,7 @@ export default function OyoElectionMonitorLandingPage() {
                 </Link>
               </div>
 
-              {/* Operating Scale Proof Strip (NEIS Style Horizontal Strip) */}
+              {/* Operating Scale Proof Strip (NEIS Style Horizontal Strip with RollingNumber Counters) */}
               <div
                 style={{
                   display: 'grid',
@@ -219,7 +200,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    4,783
+                    <RollingNumber value={4783} duration={1400} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Polling units mapped
@@ -236,7 +217,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    351
+                    <RollingNumber value={351} duration={1200} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Electoral wards
@@ -253,7 +234,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    33
+                    <RollingNumber value={33} duration={900} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Local government areas
@@ -270,7 +251,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    3.27M+
+                    <RollingNumber value={3270000} duration={1600} formatter={() => '3.27M+'} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Registered voters
@@ -292,15 +273,15 @@ export default function OyoElectionMonitorLandingPage() {
               </p>
             </div>
 
-            {/* Right Live Collation Console Preview (NEIS Console Frame + Coinbase 24px Card) */}
+            {/* Right Live Collation Console Preview with SpotlightCard */}
             <div style={{ position: 'relative' }}>
-              <div
+              <SpotlightCard
+                spotlightColor="rgba(201, 154, 39, 0.14)"
+                spotlightRadius={450}
+                borderRadius="24px"
+                borderColor="#DED8CE"
                 style={{
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '24px',
-                  border: '1px solid #DED8CE',
                   boxShadow: '0 20px 48px -12px rgba(42, 28, 22, 0.16)',
-                  overflow: 'hidden',
                 }}
               >
                 {/* Console Bar */}
@@ -336,32 +317,9 @@ export default function OyoElectionMonitorLandingPage() {
                     </span>
                   </div>
 
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: '11px',
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontWeight: 600,
-                      backgroundColor: 'rgba(5, 177, 105, 0.18)',
-                      color: '#05B169',
-                      padding: '3px 10px',
-                      borderRadius: '9999px',
-                      border: '1px solid rgba(5, 177, 105, 0.3)',
-                    }}
-                  >
-                    <span
-                      style={{
-                        width: 6,
-                        height: 6,
-                        borderRadius: '50%',
-                        backgroundColor: '#05B169',
-                      }}
-                    />
-                    LIVE DATA
-                  </span>
+                  <ShimmerBadge variant="green" label="LIVE DATA" size="sm" />
                 </div>
+
 
                 {/* Console Head */}
                 <div
@@ -832,7 +790,8 @@ export default function OyoElectionMonitorLandingPage() {
                     <span>↗</span>
                   </Link>
                 </div>
-              </div>
+              </SpotlightCard>
+
 
               {/* Floating Signal Badges (Layered Coinbase UI Pattern) */}
               <div

@@ -3,16 +3,12 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useTheme } from '@/contexts/ThemeContext';
 import {
-  IconSun,
-  IconMoon,
   IconLock,
   IconArrowRight,
 } from '@/components/common/Icons';
 
 export function PublicHeader() {
-  const { theme, toggleTheme } = useTheme();
   const pathname = usePathname();
   const [scrolled, setScrolled] = useState(false);
 
