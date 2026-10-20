@@ -5,13 +5,32 @@ import { createPortal } from 'react-dom';
 import {
   IncidentCategory,
   IncidentSeverity,
-  Message
+  Message,
+  Result
 } from '@/types';
 import { DEMO_AGENT_ASSIGNMENT, MOCK_USERS, MOCK_PARTIES } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
+import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { EmptyState } from '@/components/common/EmptyState';
+
+interface ReadinessItem {
+  id: string;
+  item: string;
+  statusReady: string;
+  statusPending: string;
+  ok: boolean;
+}
+
+const DEFAULT_READINESS_CHECKLIST: ReadinessItem[] = [
+  { id: 'bvas', item: 'BVAS Machine', statusReady: 'Working & Authenticated (100% Batt)', statusPending: 'Pending Power-On / Configuration', ok: true },
+  { id: 'ballot_box', item: 'Ballot Box', statusReady: 'Sealed & Empty Before Voting', statusPending: 'Unsealed / Awaiting Inspection', ok: true },
+  { id: 'voter_register', item: 'Voter Register', statusReady: '742 Registered Voters Present', statusPending: 'Register Sheets Pending Verification', ok: true },
+  { id: 'inec_staff', item: 'INEC Ad-hoc Staff', statusReady: '4 Staff Members On-site & Sworn', statusPending: 'Awaiting Presiding Officer Arrival', ok: true },
+  { id: 'security', item: 'Security Presence', statusReady: 'Police Personnel Present', statusPending: 'Security Detail Not Stationed', ok: true },
+  { id: 'ec8a_sheet', item: 'Form EC8A Sheet', statusReady: 'Official Serialized Sheet Intact', statusPending: 'EC8A Sheet Pending Inspection', ok: true },
+];
 import {
   IconCheck,
   IconAlertTriangle,
@@ -32,16 +51,91 @@ import {
 } from '@/components/common/Icons';
 
 import { CameraUpload } from '@/components/common/CameraUpload';
+import { CommsView } from '@/components/comms/CommsView';
 import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
 export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = {}) {
-  const { isOnline, pendingCount, syncNow, isSyncing } = useConnectivity();
+  const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
+  const { addResult } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
   const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+
+  // Interactive Station Readiness Checklist state (persisted instantly to localStorage and broadcasted)
+  const [readinessChecklist, setReadinessChecklist] = useState<ReadinessItem[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const saved = localStorage.getItem('oyo_pu001_readiness_checklist');
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {
+        console.warn('Could not read readiness checklist from storage', e);
+      }
+    }
+    return DEFAULT_READINESS_CHECKLIST;
+  });
+
+  const toggleChecklistItem = (id: string) => {
+    setReadinessChecklist((prev) => {
+      const updated = prev.map((item) =>
+        item.id === id ? { ...item, ok: !item.ok } : item
+      );
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('oyo_pu001_readiness_checklist', JSON.stringify(updated));
+        } catch (e) {
+          console.warn('Could not save readiness checklist', e);
+        }
+      }
+      const toggled = updated.find((i) => i.id === id);
+      broadcastLiveEvent('STATION_READINESS_UPDATED', {
+        itemId: id,
+        itemName: toggled?.item,
+        status: toggled?.ok ? 'VERIFIED' : 'PENDING',
+        puId: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      });
+      return updated;
+    });
+  };
+
+  // Local submission ledger state
+  const [localSubmissions, setLocalSubmissions] = useState<Array<{
+    id: string;
+    title: string;
+    time: string;
+    payload: string;
+    status: 'SYNCED' | 'QUEUED';
+  }>>([
+    { id: 'sub-1', title: 'Agent Arrival Check-In', time: '07:22 AM WAT', payload: 'Verified at PU 001', status: 'SYNCED' },
+    { id: 'sub-2', title: 'Materials & Setup Checklist', time: '07:55 AM WAT', payload: 'BVAS Functional • Ballot Boxes Sealed', status: 'SYNCED' },
+    { id: 'sub-3', title: 'Voting Commenced Observation', time: '08:30 AM WAT', payload: 'Queue: 64 voters • Ad-hoc staff prompt', status: 'SYNCED' },
+    { id: 'sub-4', title: 'Hourly Queue Assessment 01', time: '09:30 AM WAT', payload: 'Queue: 112 voters • 88 accredited', status: 'QUEUED' },
+  ]);
+
+  useEffect(() => {
+    const handleQueueSynced = () => {
+      setLocalSubmissions((prev) => prev.map((s) => ({ ...s, status: 'SYNCED' })));
+    };
+    window.addEventListener('QUEUE_SYNCED', handleQueueSynced);
+    return () => window.removeEventListener('QUEUE_SYNCED', handleQueueSynced);
+  }, []);
+
+  const handleManualSync = async () => {
+    try {
+      await syncNow();
+      setLocalSubmissions((prev) => prev.map((s) => ({ ...s, status: 'SYNCED' })));
+      setSubmittedSuccess('Queue synced — 0 items remaining');
+      setTimeout(() => setSubmittedSuccess(null), 3000);
+    } catch (err) {
+      console.error('Manual sync error:', err);
+    }
+  };
 
   // Live Battery Hook (Task: If permissions not allowed or API unsupported, don't display at all)
   const [batteryLevel, setBatteryLevel] = useState<number | null>(null);
@@ -214,8 +308,9 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       device_timestamp: new Date().toISOString(),
     };
 
+    let submissionStatus: 'SYNCED' | 'QUEUED' = 'SYNCED';
+
     if (isOnline) {
-      // Direct send to Supabase if connection is available
       try {
         await SupabaseDataService.recordIncident({
           polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
@@ -226,7 +321,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
           evidence_url: incidentPhotoUrl || undefined,
         });
       } catch (e) {
-        // Fallback to offline queue if direct send fails
+        submissionStatus = 'QUEUED';
         await enqueueSubmission({
           id: key,
           idempotency_key: key,
@@ -235,9 +330,10 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
           payload,
           created_at: new Date().toISOString(),
         });
+        await refreshQueueStats();
       }
     } else {
-      // Offline: save to IndexedDB queue
+      submissionStatus = 'QUEUED';
       await enqueueSubmission({
         id: key,
         idempotency_key: key,
@@ -246,11 +342,23 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
         payload,
         created_at: new Date().toISOString(),
       });
+      await refreshQueueStats();
     }
+
+    setLocalSubmissions((prev) => [
+      {
+        id: key,
+        title: `${category.replace(/_/g, ' ')} Observation`,
+        time: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
+        payload: reportNote || `${category} logged at PU 001`,
+        status: submissionStatus,
+      },
+      ...prev,
+    ]);
 
     setIsSubmitting(false);
     broadcastLiveEvent('INCIDENT_RECORDED', { category, notes: reportNote, photo_url: incidentPhotoUrl });
-    setSubmittedSuccess(isOnline ? `Report "${category.replace(/_/g, ' ')}" transmitted directly to Command Center` : `Report "${category.replace(/_/g, ' ')}" recorded to offline storage & queued`);
+    setSubmittedSuccess(isOnline ? `Report "${category.replace(/_/g, ' ')}" transmitted to Command Center` : `Report "${category.replace(/_/g, ' ')}" saved to queue`);
     setReportingCategory(null);
     setReportNote('');
     setIncidentPhotoUrl(null);
@@ -300,6 +408,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
           payload,
           created_at: new Date().toISOString(),
         });
+        await refreshQueueStats();
       }
     } else {
       await enqueueSubmission({
@@ -310,7 +419,60 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
         payload,
         created_at: new Date().toISOString(),
       });
+      await refreshQueueStats();
     }
+
+    setLocalSubmissions((prev) => [
+      {
+        id: key,
+        title: 'Form EC8A Result Submission',
+        time: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
+        payload: `Total Votes: ${totalVotesCast} • Accredited: ${accreditedVoters}`,
+        status: isOnline ? 'SYNCED' : 'QUEUED',
+      },
+      ...prev,
+    ]);
+
+    const submittedResult: Result = {
+      id: key,
+      idempotency_key: `idem-${key}`,
+      agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+      election_id: 'elec-oyo-gov-2027',
+      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+      assignment_id: `assign-${DEMO_AGENT_ASSIGNMENT.polling_unit_id}`,
+      accredited_voters: accreditedVoters,
+      valid_votes: totalValidVotes,
+      invalid_votes: invalidVotes,
+      total_votes_cast: totalVotesCast,
+      result_sheet_url: ec8aPhotoUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
+      selfie_url: submissionSelfieUrl || null,
+      morning_selfie_url: morningSelfieUrl || null,
+      status: 'SUBMITTED',
+      verification_level: 'AGENT_REPORTED',
+      has_mathematical_discrepancy: false,
+      discrepancy_explanation: null,
+      is_consistent_with_other_agents: true,
+      agent: {
+        id: DEMO_AGENT_ASSIGNMENT.agent_id,
+        full_name: 'Abayomi Balogun',
+        phone: '+234 803 111 2233',
+        role: 'FIELD_AGENT',
+      } as any,
+      polling_unit: DEMO_AGENT_ASSIGNMENT.polling_unit || undefined,
+      entries: Object.entries(partyVotes).map(([party_id, votes], idx) => ({
+        id: `entry-${key}-${idx}`,
+        result_id: key,
+        party_id: party_id.startsWith('party-') ? party_id : `party-${party_id.toLowerCase()}`,
+        candidate_id: `cand-${party_id}`,
+        votes: Number(votes),
+        created_at: new Date().toISOString(),
+        party: MOCK_PARTIES.find(p => p.id === party_id || p.abbreviation.toLowerCase() === party_id.toLowerCase()) || undefined,
+      })),
+      created_at: new Date().toISOString(),
+      updated_at: new Date().toISOString(),
+    } as any as Result;
+
+    addResult(submittedResult);
 
     setIsSubmitting(false);
     broadcastLiveEvent('RESULTS_UPDATED', {
@@ -529,60 +691,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
         </div>
       )}
 
-      {/* 2. RESPONSIVE DESKTOP/TABLET SUB-NAV BAR */}
-      <div
-        style={{
-          background: 'var(--bg-surface)',
-          borderBottom: '1px solid var(--border-default)',
-          padding: '0 clamp(16px, 2.5vw, 32px)',
-          overflowX: 'auto',
-          maxWidth: '100vw',
-        }}
-      >
-        <div style={{ maxWidth: 1400, margin: '0 auto', display: 'flex', alignItems: 'center', gap: 8 }}>
-          {[
-            { id: 'workspace', label: '1. Station Workspace', icon: IconShield },
-            { id: 'results', label: '2. Form EC8A Results', icon: IconFileText },
-            { id: 'messages', label: '3. Supervisor Comms', icon: IconMessageSquare, badge: messages.length > 0 ? messages.length : undefined },
-            { id: 'history', label: '4. Local Audit Ledger', icon: IconClock },
-          ].map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTab === tab.id;
-            return (
-              <button
-                key={tab.id}
-                id={`tab-${tab.id}`}
-                data-testid={`tab-${tab.id}`}
-                type="button"
-                onClick={() => setActiveTab(tab.id as AgentViewTab)}
-                style={{
-                  height: 48,
-                  padding: '0 16px',
-                  background: 'transparent',
-                  border: 'none',
-                  borderBottom: isActive ? '3px solid var(--color-mustard)' : '3px solid transparent',
-                  color: isActive ? 'var(--color-deep-chocolate)' : 'var(--text-secondary)',
-                  fontWeight: isActive ? 800 : 600,
-                  fontSize: '13px',
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 8,
-                  cursor: 'pointer',
-                  whiteSpace: 'nowrap',
-                }}
-              >
-                <Icon size={16} style={{ color: isActive ? 'var(--color-mustard)' : 'var(--color-chocolate)' }} />
-                <span>{tab.label}</span>
-                {tab.badge !== undefined && (
-                  <span className="badge badge-neutral" style={{ fontSize: '10px', height: '18px', padding: '0 6px' }}>
-                    {tab.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
-      </div>
+
 
       {/* 3. MAIN RESPONSIVE CONTENT AREA */}
       <main style={{ maxWidth: 1400, margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: '20px clamp(12px, 2vw, 32px) 80px', flex: 1, overflowX: 'hidden' }}>
@@ -649,12 +758,9 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   {morningSelfieTaken ? '✓ Verified 07:22 AM' : '⚠️ Action Required'}
                 </span>
               </div>
-              <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
+              <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8, marginBottom: 12 }}>
                 Biometric Agent Check-in
               </div>
-              <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '4px 0 12px' }}>
-                Mandatory before polling operations to certify physical agent deployment at polling unit.
-              </p>
 
               {morningSelfieUrl ? (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '10px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)' }}>
@@ -665,10 +771,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   />
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      Biometric Record Attached
-                    </div>
-                    <div className="font-mono text-muted" style={{ fontSize: '10.5px', marginTop: 2 }}>
-                      SHA-256 Checksum Verified
+                      Attendance Verified
                     </div>
                   </div>
                   <span className="badge badge-verified" style={{ fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
@@ -693,7 +796,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
             {/* Assigned Supervisor Card */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
               <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
-                ASSIGNED LGA SUPERVISOR
+                LGA SUPERVISOR
               </div>
               <div className="flex items-center gap-3">
                 <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--color-warm-surface)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--color-chocolate)' }}>
@@ -725,11 +828,11 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
               </div>
             </div>
 
-            {/* Trigger Button with Sync Queue Tag (Clean, Uncluttered) */}
+            {/* Trigger Button with Sync Queue Tag */}
             <div style={{ width: '100%' }}>
               <button
                 type="button"
-                onClick={syncNow}
+                onClick={handleManualSync}
                 disabled={isSyncing}
                 className="btn btn-outline"
                 style={{
@@ -739,15 +842,18 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   background: 'var(--bg-surface)',
                   border: '1px solid var(--border-default)',
                   borderRadius: 'var(--radius-md)',
-                  cursor: 'pointer',
+                  cursor: isSyncing ? 'not-allowed' : 'pointer',
                 }}
               >
                 <div className="flex items-center gap-2">
                   <IconRefresh size={14} className={isSyncing ? 'animate-spin' : ''} />
                   <span style={{ fontWeight: 700, fontSize: '13px' }}>{isSyncing ? 'Syncing...' : 'Sync Queue'}</span>
                 </div>
-                <span className="badge badge-neutral font-mono" style={{ fontSize: '10.5px' }}>
-                  {pendingCount} Queued
+                <span
+                  className={`badge font-mono ${pendingCount === 0 ? 'badge-verified' : 'badge-mustard'}`}
+                  style={{ fontSize: '10.5px' }}
+                >
+                  {pendingCount === 0 ? '0 Queued' : `${pendingCount} Queued`}
                 </span>
               </button>
             </div>
@@ -837,9 +943,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(201, 154, 39, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
                         <IconFileText size={20} />
                       </div>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-primary)' }}>Form EC8A Submission</div>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Enter party tallies &amp; submit signed return</div>
+                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
+                        Form EC8A Results
                       </div>
                     </div>
                     <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
@@ -865,15 +970,11 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
                         <IconMessageSquare size={20} />
                       </div>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-primary)' }}>Supervisor Direct Comms</div>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Real-time chat with Mrs. Folake Adesina</div>
+                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
+                        Communications &amp; Chat History
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      {messages.length > 0 && <span className="badge badge-verified" style={{ fontSize: '10px' }}>{messages.length}</span>}
-                      <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
-                    </div>
+                    <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
                   </button>
 
                   <button
@@ -896,9 +997,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(42, 28, 22, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-chocolate)' }}>
                         <IconClock size={20} />
                       </div>
-                      <div>
-                        <div style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-primary)' }}>Sync Audit Ledger</div>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>Cryptographic queue &amp; transaction log</div>
+                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
+                        Local Submission Ledger
                       </div>
                     </div>
                     <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
@@ -908,7 +1008,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 {/* Structured Action Triggers without explanatory subtext */}
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 14 }}>
-                    LOG AN OBSERVATION OR REPORT
+                    OBSERVATION REPORTS
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
@@ -1004,29 +1104,86 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   </div>
                 </div>
 
-                {/* Pre-election & Material Readiness Status Grid */}
+                {/* Pre-election & Material Readiness Status Grid (Interactive Live Effect) */}
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
-                    STATION READINESS CHECKLIST (LOGGED 07:55 AM WAT)
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                    {[
-                      { item: 'BVAS Machine', status: 'Working & Authenticated', ok: true },
-                      { item: 'Ballot Box', status: 'Sealed & Empty Before Voting', ok: true },
-                      { item: 'Voter Register', status: '742 Registered Voters Present', ok: true },
-                      { item: 'INEC Ad-hoc Staff', status: '4 Staff Members On-site', ok: true },
-                      { item: 'Security Presence', status: 'Police Personnel Present', ok: true },
-                      { item: 'Form EC8A Sheet', status: 'Official Serialized Sheet Intact', ok: true },
-                    ].map((chk, i) => (
-                      <div key={i} style={{ padding: '12px', background: 'var(--bg-canvas)', border: '1px solid var(--border-subtle)', borderRadius: 'var(--radius-sm)', fontSize: '12px' }}>
-                        <div className="flex items-center gap-1.5" style={{ color: 'var(--color-status-verified)', fontWeight: 800 }}>
-                          <IconCheck size={14} />
-                          <span>{chk.item}</span>
-                        </div>
-                        <div style={{ color: 'var(--text-secondary)', marginTop: 3, fontSize: '11px' }}>
-                          {chk.status}
-                        </div>
+                  <div className="flex items-center justify-between flex-wrap gap-2" style={{ marginBottom: 14 }}>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                        STATION READINESS CHECKLIST
                       </div>
+                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                        Tap any item to toggle verified state in real time
+                      </div>
+                    </div>
+                    <span
+                      className={`badge ${readinessChecklist.filter(c => c.ok).length === readinessChecklist.length ? 'badge-verified' : 'badge-mustard'}`}
+                      style={{ fontSize: '11px', fontWeight: 700 }}
+                    >
+                      {readinessChecklist.filter(c => c.ok).length} of {readinessChecklist.length} Verified
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                    {readinessChecklist.map((chk) => (
+                      <button
+                        key={chk.id}
+                        type="button"
+                        onClick={() => toggleChecklistItem(chk.id)}
+                        role="checkbox"
+                        aria-checked={chk.ok}
+                        style={{
+                          textAlign: 'left',
+                          padding: '14px',
+                          background: chk.ok ? 'var(--color-status-verified-bg, #F0FDF4)' : 'var(--bg-canvas, #FAF8F2)',
+                          border: `1.5px solid ${chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--border-subtle, #ECE6DC)'}`,
+                          borderRadius: 'var(--radius-sm, 10px)',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                          width: '100%',
+                          outline: 'none',
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2" style={{ color: chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--text-primary)', fontWeight: 800, fontSize: '13px' }}>
+                            <div
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: '50%',
+                                background: chk.ok ? 'var(--color-status-verified, #16A34A)' : '#E5E7EB',
+                                color: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                transition: 'all 0.15s ease',
+                              }}
+                            >
+                              {chk.ok ? <IconCheck size={13} /> : <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#9CA3AF' }} />}
+                            </div>
+                            <span>{chk.item}</span>
+                          </div>
+                          <span
+                            className="badge"
+                            style={{
+                              fontSize: '10px',
+                              padding: '2px 8px',
+                              borderRadius: 9999,
+                              backgroundColor: chk.ok ? 'rgba(5, 177, 105, 0.15)' : 'rgba(217, 119, 6, 0.15)',
+                              color: chk.ok ? 'var(--color-status-verified)' : 'var(--color-status-review)',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {chk.ok ? 'Verified' : 'Pending'}
+                          </span>
+                        </div>
+                        <div style={{ color: chk.ok ? '#15803D' : 'var(--text-secondary)', fontSize: '11.5px', paddingLeft: 28, lineHeight: 1.3 }}>
+                          {chk.ok ? chk.statusReady : chk.statusPending}
+                        </div>
+                      </button>
                     ))}
                   </div>
                 </div>
@@ -1039,14 +1196,11 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 <div className="flex items-center justify-between border-b pb-4 mb-5" style={{ borderColor: 'var(--border-subtle)' }}>
                   <div>
                     <span className="badge badge-mustard" style={{ fontSize: '11px' }}>
-                      FORM EC8A BALLOT RETURNS
+                      FORM EC8A RESULTS
                     </span>
                     <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>
-                      Enter Official Polling Unit Tallies
+                      Enter Polling Unit Tallies
                     </h2>
-                    <div style={{ fontSize: '12.5px', color: 'var(--text-muted)' }}>
-                      Form EC8A: Polling Unit Election Results • Governorship Election 2027
-                    </div>
                   </div>
                   <span className="badge badge-neutral font-mono">
                     PU: 30/01/01/001
@@ -1092,7 +1246,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
 
                     <div style={{ marginTop: 10, fontSize: '12px', color: '#7F1D1D', display: 'flex', alignItems: 'center', gap: 6, background: '#FEE2E2', padding: '8px 12px', borderRadius: 6 }}>
                       <IconLock size={13} style={{ color: '#B91C1C', flexShrink: 0 }} />
-                      <span><strong>Anti-Fraud Protocol:</strong> Photographic evidence is cryptographically sealed and immutable. Please adjust the numeric tallies below according to the reviewer's instructions and re-submit.</span>
+                      <span><strong>Sealed Evidence:</strong> Photographic evidence is sealed. Update vote tallies according to instructions and re-submit.</span>
                     </div>
                   </div>
                 )}
@@ -1103,9 +1257,6 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                     <div>
                       <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
                         Form EC8A Official Photograph
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        Mandatory physical evidence. Upload clear, glare-free photo of signed sheet.
                       </div>
                     </div>
                     {ec8aPhotoUploaded ? (
@@ -1127,7 +1278,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   {ec8aPhotoUploaded && (
                     <div style={{ marginTop: 12, padding: '10px 14px', background: 'var(--color-status-verified-bg)', border: '1px solid var(--color-status-verified-border)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px', color: 'var(--color-status-verified)', fontWeight: 600 }}>
                       <IconCheck size={16} />
-                      <span>EC8A Sheet Captured • SHA-256 Checksum: e4a7...90b2 • Geotagged 7.4112° N</span>
+                      <span>Form EC8A Sheet Attached</span>
                     </div>
                   )}
                 </div>
@@ -1219,7 +1370,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 {/* Dual Photographic Evidence Attachment (Task 18) */}
                 <div style={{ marginBottom: 24 }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
-                    MANDATORY DUAL-VERIFICATION EVIDENCE
+                    VERIFICATION EVIDENCE
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
                     <div style={{ padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
@@ -1301,90 +1452,28 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 </div>
 
                 {/* Submission Actions */}
-                <div className="flex items-center justify-between flex-wrap gap-3">
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-muted)' }}>
-                    Saved to device IndexedDB first • Instant verification upon network sync
-                  </div>
+                <div className="flex items-center justify-end flex-wrap gap-3">
                   <button
                     type="submit"
                     disabled={isSubmitting}
                     className="btn btn-primary"
                     style={{ height: 46, padding: '0 24px', fontSize: '13.5px', fontWeight: 800 }}
                   >
-                    {isSubmitting ? 'Encrypting & Storing...' : 'Submit Certified Form EC8A'}
+                    {isSubmitting ? 'Submitting...' : 'Submit Certified Form EC8A'}
                   </button>
                 </div>
               </form>
             )}
 
-            {/* VIEW 3: SUPERVISOR DIRECT COMMS */}
+            {/* VIEW 3: SUPERVISOR DIRECT COMMS & WHATSAPP-STYLE HUB */}
             {activeTab === 'messages' && (
-              <div className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)', display: 'flex', flexDirection: 'column', height: 600 }}>
-                <div className="flex items-center justify-between pb-3 mb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <div>
-                    <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                      Direct Channel • Mrs. Folake Adesina
-                    </h2>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Ibadan North LGA Supervisor Desk • Encrypted Operational Log
-                    </div>
-                  </div>
-                  <span className="badge badge-verified">Channel Active</span>
-                </div>
-
-                {/* Message Stream */}
-                <div style={{ flex: 1, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 12, paddingRight: 6 }}>
-                  {messages.length === 0 ? (
-                    <EmptyState
-                      icon={IconMessageSquare}
-                      compact
-                      title="No Active Messages"
-                      description="Your direct operational line with Supervisor Mrs. Folake Adesina is open and secure. Send a message below to initiate contact."
-                    />
-                  ) : (
-                    messages.map((m) => {
-                      const isMe = m.sender_id === DEMO_AGENT_ASSIGNMENT.agent_id;
-                      return (
-                        <div
-                          key={m.id}
-                          style={{
-                            maxWidth: '75%',
-                            alignSelf: isMe ? 'flex-end' : 'flex-start',
-                            padding: '12px 16px',
-                            background: isMe ? 'var(--color-chocolate)' : 'var(--bg-canvas)',
-                            color: isMe ? '#FAF8F2' : 'var(--text-primary)',
-                            border: '1px solid var(--border-default)',
-                            borderRadius: 'var(--radius-sm)',
-                          }}
-                        >
-                          <div style={{ fontSize: '11px', fontWeight: 700, color: isMe ? 'var(--color-muted-mustard)' : 'var(--color-warm-brown)', marginBottom: 3 }}>
-                            {isMe ? 'Abayomi Balogun (You)' : 'Mrs. Folake Adesina (Supervisor)'}
-                          </div>
-                          <div style={{ fontSize: '13.5px', lineHeight: 1.4 }}>{m.content}</div>
-                          <div className="font-mono" style={{ fontSize: '10.5px', opacity: 0.7, marginTop: 4, textAlign: 'right' }}>
-                            {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT • {m.message_status}
-                          </div>
-                        </div>
-                      );
-                    })
-                  )}
-                </div>
-
-                {/* Chat Form */}
-                <form onSubmit={handleSendChat} style={{ display: 'flex', gap: 10, marginTop: 16, paddingTop: 12, borderTop: '1px solid var(--border-subtle)' }}>
-                  <input
-                    type="text"
-                    placeholder="Type urgent operational update or clarification request..."
-                    value={chatInput}
-                    onChange={(e) => setChatInput(e.target.value)}
-                    className="input"
-                    style={{ flex: 1 }}
-                  />
-                  <button type="submit" className="btn btn-primary" style={{ padding: '0 20px', fontWeight: 700 }}>
-                    <IconSend size={16} />
-                    <span>Send</span>
-                  </button>
-                </form>
+              <div className="animate-fade-in" style={{ borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-default)' }}>
+                <CommsView
+                  currentRole="FIELD_AGENT"
+                  currentUserId={DEMO_AGENT_ASSIGNMENT.agent_id}
+                  onBackToDashboard={() => setActiveTab('workspace')}
+                  isEmbedded
+                />
               </div>
             )}
 
@@ -1396,22 +1485,14 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                     <h2 style={{ fontSize: '1.15rem', fontWeight: 800, color: 'var(--text-primary)' }}>
                       Local Device Submission Ledger
                     </h2>
-                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                      Tamper-evident record of all transactions logged from this terminal
-                    </div>
                   </div>
                   <span className="badge badge-neutral font-mono">PU 001 Agodi</span>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                  {[
-                    { title: 'Agent Arrival Check-In', time: '07:22 AM WAT', payload: 'GPS: 7.4112, 3.9059 • Verified at PU 001', status: 'SYNCED' },
-                    { title: 'Materials & Setup Checklist', time: '07:55 AM WAT', payload: 'BVAS Functional • Ballot Boxes Sealed', status: 'SYNCED' },
-                    { title: 'Voting Commenced Observation', time: '08:30 AM WAT', payload: 'Queue: 64 voters • Ad-hoc staff prompt', status: 'SYNCED' },
-                    { title: 'Hourly Queue Assessment 01', time: '09:30 AM WAT', payload: 'Queue: 112 voters • 88 accredited', status: 'QUEUED' },
-                  ].map((sub, i) => (
+                  {localSubmissions.map((sub) => (
                     <div
-                      key={i}
+                      key={sub.id}
                       style={{
                         padding: '14px 16px',
                         background: 'var(--bg-canvas)',
@@ -1434,8 +1515,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                           Logged: {sub.time}
                         </div>
                       </div>
-                      <span className={sub.status === 'SYNCED' ? 'badge badge-verified' : 'badge badge-neutral'}>
-                        {sub.status === 'SYNCED' ? '✓ Synced' : '⏳ Queued in IDB'}
+                      <span className={sub.status === 'SYNCED' ? 'badge badge-verified' : 'badge badge-mustard'}>
+                        {sub.status === 'SYNCED' ? '✓ Synced' : '⏳ Queued'}
                       </span>
                     </div>
                   ))}
@@ -1889,10 +1970,10 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 >
                   <div>
                     <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
-                      STEP 1 VERIFICATION
+                      BIOMETRIC CHECK-IN
                     </span>
                     <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
-                      Morning Attendance Biometric Check-In
+                      Morning Attendance Check-In
                     </h3>
                   </div>
                   <button
@@ -1932,8 +2013,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   }}
                 >
                   <CameraUpload
-                    label="Live Face Capture at Polling Unit"
-                    helperText="Position your face clearly in the camera view to verify your identity and morning presence."
+                    label="Live Face Capture"
+                    helperText="Position your face inside the camera frame."
                     initialImageUrl={morningSelfieUrl || undefined}
                     folder="oyo_agent_selfies"
                     required

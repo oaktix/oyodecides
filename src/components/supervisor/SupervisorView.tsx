@@ -7,7 +7,7 @@ import {
   MOCK_INCIDENTS,
   DEMO_AGENT_ASSIGNMENT
 } from '@/data/oyo-data';
-import { Message, Profile } from '@/types';
+import { Message } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 import {
@@ -20,11 +20,18 @@ import {
   IconMessageSquare,
   IconClock,
   IconShield,
-  IconSearch
+  IconSearch,
+  IconArrowLeft,
+  IconChevronRight,
+  IconCheckCircle
 } from '@/components/common/Icons';
+import { CommsView } from '@/components/comms/CommsView';
+import { IncidentsView } from '@/components/incidents/IncidentsView';
+
+type SupervisorSubView = 'home' | 'roster' | 'comms' | 'incidents';
 
 export function SupervisorView() {
-  const [activeTab, setActiveTab] = useState<'agents' | 'incidents' | 'chat'>('agents');
+  const [currentView, setCurrentView] = useState<SupervisorSubView>('home');
   const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
@@ -146,12 +153,204 @@ export function SupervisorView() {
     e.preventDefault();
     if (!broadcastMessage.trim()) return;
     setBroadcastSent(true);
+    broadcastLiveEvent('CHAT_MESSAGE_SENT', {
+      id: `broadcast-${Date.now()}`,
+      content: `[SUPERVISOR BROADCAST]: ${broadcastMessage.trim()}`,
+      sender_id: 'user-supervisor-1',
+      created_at: new Date().toISOString(),
+    });
     setBroadcastMessage('');
     setTimeout(() => setBroadcastSent(false), 4000);
   };
 
+  // Sub-view 1: Full WhatsApp-style Communications Hub
+  if (currentView === 'comms') {
+    return (
+      <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <button
+            type="button"
+            onClick={() => setCurrentView('home')}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+          >
+            <IconArrowLeft size={16} />
+            <span>Back to Supervisor Dashboard</span>
+          </button>
+          <span className="badge badge-neutral font-mono">Communications Hub &bull; Ibadan North</span>
+        </div>
+        <CommsView
+          currentRole="SUPERVISOR"
+          currentUserId="user-supervisor-1"
+          onBackToDashboard={() => setCurrentView('home')}
+        />
+      </div>
+    );
+  }
+
+  // Sub-view 2: Incidents Stream Filtered to Ibadan North
+  if (currentView === 'incidents') {
+    return (
+      <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 16 }}>
+          <button
+            type="button"
+            onClick={() => setCurrentView('home')}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+          >
+            <IconArrowLeft size={16} />
+            <span>Back to Supervisor Dashboard</span>
+          </button>
+          <span className="badge badge-neutral font-mono">LGA Incidents Desk &bull; Ibadan North</span>
+        </div>
+        <IncidentsView
+          currentRole="SUPERVISOR"
+          assignedLgaId="lga-ibadan-north"
+          assignedLgaName="Ibadan North"
+        />
+      </div>
+    );
+  }
+
+  // Sub-view 3: Dedicated Field Agents Roster Page
+  if (currentView === 'roster') {
+    return (
+      <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
+          <button
+            type="button"
+            onClick={() => setCurrentView('home')}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+          >
+            <IconArrowLeft size={16} />
+            <span>Back to Supervisor Dashboard</span>
+          </button>
+          <span className="badge badge-neutral font-mono">4 Polling Units Assigned &bull; Ibadan North</span>
+        </div>
+
+        <div
+          style={{
+            borderRadius: 'var(--radius-xl, 24px)',
+            border: '1px solid #ECE6DC',
+            backgroundColor: '#FFFFFF',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+            overflow: 'hidden',
+          }}
+        >
+          <div className="flex items-center justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid #ECE6DC' }}>
+            <div>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 700, margin: 0, color: 'var(--text-primary)' }}>
+                Field Observers Directory
+              </h2>
+              <p style={{ fontSize: '12.5px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
+                Monitored agents across Ward 01 (Agodi, Mokola, Bodija, Sango)
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setCurrentView('comms')}
+              className="btn btn-primary btn-sm"
+              style={{ borderRadius: 9999 }}
+            >
+              <IconMessageSquare size={14} />
+              <span>Broadcast to All</span>
+            </button>
+          </div>
+
+          <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
+            <table className="table">
+              <thead>
+                <tr>
+                  <th>Agent Name</th>
+                  <th>Assigned Polling Unit</th>
+                  <th>Check-In &amp; Activity</th>
+                  <th>Battery</th>
+                  <th style={{ textAlign: 'right' }}>Direct Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {mockAgents.map((ag) => (
+                  <tr key={ag.id}>
+                    <td>
+                      <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{ag.name}</strong>
+                      <div className="text-2xs text-muted font-mono">{ag.phone}</div>
+                    </td>
+                    <td>
+                      <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', fontWeight: 600 }}>{ag.pu}</div>
+                      <div className="text-2xs text-muted">Ibadan North LGA</div>
+                    </td>
+                    <td>
+                      <span
+                        className={`badge ${
+                          ag.status === 'REPORTING_ACTIVE'
+                            ? 'badge-verified'
+                            : ag.status === 'INCIDENT_FLAGGED'
+                            ? 'badge-review'
+                            : 'badge-critical'
+                        }`}
+                        style={{ borderRadius: 9999 }}
+                      >
+                        {ag.status.replace(/_/g, ' ')}
+                      </span>
+                      <div className="text-2xs text-muted" style={{ marginTop: 2 }}>Active {ag.lastActive}</div>
+                    </td>
+                    <td className="font-mono text-xs">{ag.battery}</td>
+                    <td style={{ textAlign: 'right' }}>
+                      <div className="flex items-center justify-end gap-2">
+                        <a
+                          href={`tel:${ag.phone}`}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '4px 12px',
+                            borderRadius: 9999,
+                            backgroundColor: '#FAF8F2',
+                            border: '1px solid #ECE6DC',
+                            fontSize: '11.5px',
+                            fontWeight: 600,
+                            color: 'var(--color-primary)',
+                            textDecoration: 'none',
+                          }}
+                        >
+                          <IconPhone size={12} /> Call
+                        </a>
+                        <button
+                          type="button"
+                          onClick={() => setCurrentView('comms')}
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                            padding: '4px 12px',
+                            borderRadius: 9999,
+                            backgroundColor: 'var(--color-primary, #2A1C16)',
+                            border: 'none',
+                            fontSize: '11.5px',
+                            fontWeight: 600,
+                            color: '#FFFFFF',
+                            cursor: 'pointer',
+                          }}
+                        >
+                          <IconMessageSquare size={12} /> Message
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // DEFAULT VIEW: Central Dashboard Home Cards (NO SLIDERS)
   return (
-    <div className="page-body flex flex-col gap-6" style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
+    <div className="page-body flex flex-col gap-6" style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
       {/* Supervisor Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
@@ -168,25 +367,25 @@ export function SupervisorView() {
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
               color: 'var(--color-mustard, #C99A27)',
-              marginBottom: 10,
+              marginBottom: 8,
             }}
           >
-            Sector Coordination Hub
+            Supervisor Desk
           </div>
           <h1
             style={{
-              fontSize: 'clamp(1.75rem, 2.5vw, 2.25rem)',
-              fontWeight: 400,
+              fontSize: 'clamp(1.5rem, 2.5vw, 2rem)',
+              fontWeight: 700,
               letterSpacing: '-0.025em',
               color: 'var(--text-primary, #24211F)',
-              margin: '0 0 8px 0',
+              margin: '0 0 4px 0',
               lineHeight: 1.2,
             }}
           >
-            LGA Supervisor Coordination Hub
+            Ibadan North Supervision Console
           </h1>
-          <p style={{ fontSize: '14.5px', color: 'var(--text-secondary, #5A534D)', margin: 0, lineHeight: 1.5 }}>
-            Ibadan North Sector 1 &bull; 4 Polling Units Assigned &bull; Field Operations Desk
+          <p style={{ fontSize: '13.5px', color: 'var(--text-secondary, #5A534D)', margin: 0, lineHeight: 1.4 }}>
+            Mrs. Folake Adesina &bull; 4 Polling Units Assigned &bull; Ward 01 (Agodi/Secretariat)
           </p>
         </div>
         <div className="flex items-center gap-2" style={{ alignSelf: 'center' }}>
@@ -217,13 +416,13 @@ export function SupervisorView() {
             borderRadius: 'var(--radius-xl, 24px)',
             border: '1px solid #ECE6DC',
             backgroundColor: '#FFFFFF',
-            padding: '24px 20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
+            padding: '20px',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Assigned Field Agents</div>
-          <div className="font-mono" style={{ fontSize: '2.2rem', fontWeight: 600, marginTop: 6, color: 'var(--text-primary)', lineHeight: 1 }}>4</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 8 }}>100% Mobile App Provisioned</div>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Assigned Field Agents</div>
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--text-primary)', lineHeight: 1 }}>4</div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>All Monitored</div>
         </div>
 
         <div
@@ -231,13 +430,13 @@ export function SupervisorView() {
             borderRadius: 'var(--radius-xl, 24px)',
             border: '1px solid #ECE6DC',
             backgroundColor: '#FFFFFF',
-            padding: '24px 20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
+            padding: '20px',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Check-In Status</div>
-          <div className="font-mono" style={{ fontSize: '2.2rem', fontWeight: 600, marginTop: 6, color: 'var(--color-status-verified)', lineHeight: 1 }}>75%</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 8 }}>1 agent silent (&gt;30m without ping)</div>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Check-In Status</div>
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--color-status-verified)', lineHeight: 1 }}>75%</div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>1 Pending Arrival</div>
         </div>
 
         <div
@@ -245,199 +444,136 @@ export function SupervisorView() {
             borderRadius: 'var(--radius-xl, 24px)',
             border: '1px solid #ECE6DC',
             backgroundColor: '#FFFFFF',
-            padding: '24px 20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
+            padding: '20px',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
           }}
         >
-          <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Active Incidents in Sector</div>
-          <div className="font-mono" style={{ fontSize: '2.2rem', fontWeight: 600, marginTop: 6, color: 'var(--color-status-review)', lineHeight: 1 }}>1</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 8 }}>BVAS Sensor lag handled</div>
+          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Active Incidents</div>
+          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--color-status-review)', lineHeight: 1 }}>1</div>
+          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>1 Security Alert</div>
         </div>
       </div>
 
-      {/* Main Roster & Broadcast / Chat Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Columns: Field Agents Roster */}
-        <div
-          className="lg:col-span-7"
-          style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
-            backgroundColor: '#FFFFFF',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
-            overflow: 'hidden',
-          }}
-        >
-          <div className="flex items-center justify-between" style={{ padding: '20px 24px', borderBottom: '1px solid #ECE6DC' }}>
-            <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)' }}>Assigned Field Agents Roster</span>
-            <span
-              className="font-mono"
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                padding: '3px 10px',
-                borderRadius: 9999,
-                backgroundColor: '#FAF8F2',
-                color: 'var(--text-primary)',
-                border: '1px solid #ECE6DC',
-              }}
-            >
-              Ibadan North
-            </span>
-          </div>
+      {/* CENTRAL DASHBOARD HOME MODULE CARDS (NO SLIDERS) */}
+      <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+        SUPERVISOR MODULES
+      </div>
 
-          <div className="table-container" style={{ border: 'none', borderRadius: 0 }}>
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>Agent Name</th>
-                  <th>Assigned Polling Unit</th>
-                  <th>Status</th>
-                  <th>Battery</th>
-                  <th>Direct Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {mockAgents.map((ag) => (
-                  <tr key={ag.id}>
-                    <td>
-                      <strong style={{ fontSize: '13px', color: 'var(--text-primary)' }}>{ag.name}</strong>
-                      <div className="text-2xs text-muted font-mono">{ag.phone}</div>
-                    </td>
-                    <td>
-                      <div style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{ag.pu}</div>
-                      <div className="text-2xs text-muted">Last active: {ag.lastActive}</div>
-                    </td>
-                    <td>
-                      <span
-                        className={`badge ${
-                          ag.status === 'REPORTING_ACTIVE'
-                            ? 'badge-verified'
-                            : ag.status === 'INCIDENT_FLAGGED'
-                            ? 'badge-review'
-                            : 'badge-critical'
-                        }`}
-                        style={{ borderRadius: 9999 }}
-                      >
-                        {ag.status.replace(/_/g, ' ')}
-                      </span>
-                    </td>
-                    <td className="font-mono text-xs">{ag.battery}</td>
-                    <td>
-                      <a
-                        href={`tel:${ag.phone}`}
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          gap: 4,
-                          padding: '3px 10px',
-                          borderRadius: 9999,
-                          backgroundColor: '#FAF8F2',
-                          border: '1px solid #ECE6DC',
-                          fontSize: '11.5px',
-                          fontWeight: 600,
-                          color: 'var(--color-primary)',
-                          textDecoration: 'none',
-                        }}
-                      >
-                        <IconPhone size={12} /> Call
-                      </a>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+        {/* CARD 1: FIELD AGENTS ROSTER */}
+        <div
+          onClick={() => setCurrentView('roster')}
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #ECE6DC',
+            borderRadius: 'var(--radius-xl, 24px)',
+            padding: '24px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+          className="hover-lift"
+        >
+          <div>
+            <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
+                <IconUsers size={22} />
+              </div>
+              <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                4 Assigned
+              </span>
+            </div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+              Field Agents Roster
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              Inspect real-time observer status, battery telemetry, arrival check-ins, and direct telephonic dispatch.
+            </p>
+          </div>
+          <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+            <span>Open Agents Roster</span>
+            <IconChevronRight size={16} />
           </div>
         </div>
 
-        {/* Right Columns: Chat & Broadcast */}
+        {/* CARD 2: WHATSAPP-STYLE COMMUNICATIONS HUB */}
         <div
-          className="flex flex-col lg:col-span-5"
+          onClick={() => setCurrentView('comms')}
           style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
             backgroundColor: '#FFFFFF',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
-            overflow: 'hidden',
+            border: '1.5px solid var(--color-status-verified, #16A34A)',
+            borderRadius: 'var(--radius-xl, 24px)',
+            padding: '24px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: '0 4px 14px rgba(22, 163, 74, 0.08)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
           }}
+          className="hover-lift"
         >
-          <div style={{ padding: '20px 24px', borderBottom: '1px solid #ECE6DC' }}>
-            <span style={{ fontSize: '16px', fontWeight: 600, color: 'var(--text-primary)' }}>Sector Communication &amp; Broadcast</span>
-          </div>
-
-          <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
-            {/* Broadcast Form */}
-            <form onSubmit={handleSendBroadcast} style={{ background: '#FAF8F2', padding: '16px', borderRadius: '16px', border: '1px solid #ECE6DC' }}>
-              <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
-                Broadcast Urgent Update to All Assigned Agents
+          <div>
+            <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(22, 163, 74, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
+                <IconMessageSquare size={22} />
               </div>
-              {broadcastSent && (
-                <div style={{ padding: '6px 12px', fontSize: '11.5px', marginBottom: 10, borderRadius: 9999, backgroundColor: 'rgba(5, 177, 105, 0.1)', color: 'var(--color-status-verified)', border: '1px solid rgba(5, 177, 105, 0.25)' }}>
-                  Broadcast message transmitted to 4 agents.
-                </div>
-              )}
-              <input
-                type="text"
-                placeholder="e.g. Ensure Form EC8A photos are taken before signing..."
-                value={broadcastMessage}
-                onChange={(e) => setBroadcastMessage(e.target.value)}
-                style={{ height: 40, fontSize: '12.5px', marginBottom: 10, borderRadius: 12, border: '1px solid #ECE6DC', padding: '0 14px', width: '100%', outline: 'none' }}
-              />
-              <button
-                type="submit"
-                disabled={!broadcastMessage.trim()}
-                className="coinbase-pill-primary"
-                style={{ width: '100%', height: 38, fontSize: '13px', fontWeight: 500, justifyContent: 'center' }}
-              >
-                Transmit Broadcast
-              </button>
-            </form>
-
-            {/* Live Message Thread with Abayomi Balogun */}
-            <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>Direct Thread: Abayomi Balogun (PU 001)</div>
-            <div className="chat-messages" style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid #ECE6DC', borderRadius: '16px', padding: '12px', backgroundColor: '#FAF8F2' }}>
-              {messages.length === 0 ? (
-                <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                  <IconMessageSquare size={24} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
-                  <div style={{ fontWeight: 600 }}>No active messages with Abayomi Balogun</div>
-                  <div style={{ fontSize: '11.5px', marginTop: 4 }}>Type below to send instructions or queries to this polling unit agent.</div>
-                </div>
-              ) : (
-                messages.map((m) => {
-                  const isMe = m.sender_id === 'user-supervisor-1';
-                  return (
-                    <div
-                      key={m.id}
-                      className={`chat-bubble ${isMe ? 'chat-bubble-sent' : 'chat-bubble-received'}`}
-                      style={{ fontSize: '12.5px', borderRadius: 14 }}
-                    >
-                      <div>{m.content}</div>
-                      <div style={{ fontSize: '9px', opacity: 0.75, marginTop: '2px', textAlign: isMe ? 'right' : 'left' }}>
-                        {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+              <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                Active Threads
+              </span>
             </div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+              Communications Hub (WhatsApp-Style)
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              Individual agent chat channels, permanent handover archives in case supervisor changes, and broadcast transmitter.
+            </p>
+          </div>
+          <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-status-verified)', fontWeight: 700, fontSize: '13px' }}>
+            <span>Open Communications Hub</span>
+            <IconChevronRight size={16} />
+          </div>
+        </div>
 
-            <form onSubmit={handleSendMessage} className="flex gap-2">
-              <input
-                type="text"
-                placeholder="Message Abayomi..."
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                style={{ height: 40, fontSize: '12.5px', borderRadius: 9999, border: '1px solid #ECE6DC', padding: '0 16px', flex: 1, outline: 'none' }}
-              />
-              <button
-                type="submit"
-                disabled={!chatInput.trim()}
-                className="coinbase-pill-primary"
-                style={{ height: 40, width: 40, padding: 0, justifyContent: 'center', flexShrink: 0 }}
-              >
-                <IconSend size={14} />
-              </button>
-            </form>
+        {/* CARD 3: LGA INCIDENTS & SOS */}
+        <div
+          onClick={() => setCurrentView('incidents')}
+          style={{
+            backgroundColor: '#FFFFFF',
+            border: '1px solid #ECE6DC',
+            borderRadius: 'var(--radius-xl, 24px)',
+            padding: '24px',
+            cursor: 'pointer',
+            transition: 'all 0.2s ease',
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'space-between',
+          }}
+          className="hover-lift"
+        >
+          <div>
+            <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(217, 119, 6, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-review)' }}>
+                <IconAlertTriangle size={22} />
+              </div>
+              <span className="badge badge-review font-mono" style={{ fontSize: '11px' }}>
+                Ibadan North
+              </span>
+            </div>
+            <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+              Incidents &amp; Emergency SOS
+            </h3>
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+              Incident feed filtered strictly to Ibadan North LGA. Acknowledge, triage, and resolve field alerts.
+            </p>
+          </div>
+          <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+            <span>Open Incidents Desk</span>
+            <IconChevronRight size={16} />
           </div>
         </div>
       </div>

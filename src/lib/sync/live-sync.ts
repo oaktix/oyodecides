@@ -18,6 +18,7 @@ export type LiveEventType =
   | 'SOS_TRIGGERED'
   | 'SUBMISSION_REJECTED'
   | 'AUDIT_APPROVED'
+  | 'STATION_READINESS_UPDATED'
   | 'CHAT_MESSAGE_SENT';
 
 export interface LiveSyncEvent {

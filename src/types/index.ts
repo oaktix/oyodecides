@@ -657,6 +657,17 @@ export interface Conversation {
   supervisor?: Profile;
   last_message?: Message;
   unread_count?: number;
+  title?: string;
+  subtitle?: string;
+  conversation_type?: 'SUPERVISOR_ACTIVE' | 'SUPERVISOR_ARCHIVED' | 'SITUATION_ROOM' | 'FIELD_AGENT' | 'LGA_DESK';
+  reassigned_from_supervisor_name?: string;
+  reassigned_at?: string;
+  reassigned_reason?: string;
+  participant_name?: string;
+  participant_role?: string;
+  participant_avatar?: string | null;
+  participant_phone?: string;
+  participant_pu?: string;
 }
 
 export interface Message {

@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import { Result } from '@/types';
-import { MOCK_RESULTS, OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { useElectionData } from '@/contexts/ElectionDataContext';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
   IconEye,
@@ -18,7 +19,7 @@ import { InspectionDrawer, InspectionObject } from '@/components/common/Inspecti
 import { EmptyState } from '@/components/common/EmptyState';
 
 export function ReviewDeskView() {
-  const [results, setResults] = useState<Result[]>(MOCK_RESULTS);
+  const { results, updateResult } = useElectionData();
   const [activeTab, setActiveTab] = useState<'ALL' | 'NEW' | 'REVIEW' | 'CLARIFICATION' | 'APPROVED'>('ALL');
   const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
   const [expandedResultId, setExpandedResultId] = useState<string | null>(null);
@@ -81,41 +82,35 @@ export function ReviewDeskView() {
   };
 
   const handleApprove = (id: string) => {
-    setResults((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? { ...r, verification_level: 'PUBLISHED', status: 'PUBLISHED', has_mathematical_discrepancy: false }
-          : r
-      )
-    );
+    updateResult(id, {
+      verification_level: 'PUBLISHED',
+      status: 'PUBLISHED',
+      has_mathematical_discrepancy: false,
+      published_at: new Date().toISOString(),
+      published_by: 'Dr. Kehinde Ojo (Review Desk)',
+    });
     broadcastLiveEvent('AUDIT_APPROVED', {
       resultId: id,
-      timestamp: new Date().toLocaleTimeString(),
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
     setInspectedObject(null);
   };
 
   const handleReject = (id: string, reason: string, notes: string) => {
-    setResults((prev) =>
-      prev.map((r) =>
-        r.id === id
-          ? {
-              ...r,
-              verification_level: 'AGENT_REPORTED',
-              status: 'REJECTED',
-              has_mathematical_discrepancy: true,
-              discrepancy_explanation: `${reason}${notes ? ` — ${notes}` : ''}`,
-            }
-          : r
-      )
-    );
+    updateResult(id, {
+      verification_level: 'AGENT_REPORTED',
+      status: 'REJECTED',
+      has_mathematical_discrepancy: true,
+      reviewer_notes: notes,
+      discrepancy_explanation: `${reason}${notes ? ` — ${notes}` : ''}`,
+    });
 
     // Broadcast rejection event across tabs to notify field agent
     broadcastLiveEvent('SUBMISSION_REJECTED', {
       resultId: id,
       reason,
       notes,
-      timestamp: new Date().toLocaleTimeString(),
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
 
     setInspectedObject(null);
@@ -142,7 +137,7 @@ export function ReviewDeskView() {
               marginBottom: 10,
             }}
           >
-            Audit &amp; Certification Desk
+            Review Desk
           </div>
           <h1
             style={{
@@ -154,19 +149,8 @@ export function ReviewDeskView() {
               lineHeight: 1.2,
             }}
           >
-            Official Evidence Review Queue
+            Evidence Review Queue
           </h1>
-          <p
-            style={{
-              fontSize: '14.5px',
-              color: 'var(--text-secondary, #5A534D)',
-              maxWidth: 720,
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Desk officer workspace for Form EC8A reconciliation, biometric accreditation audits, and publication certification.
-          </p>
         </div>
 
         <div className="flex items-center gap-2" style={{ alignSelf: 'center' }}>

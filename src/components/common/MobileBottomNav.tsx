@@ -49,21 +49,21 @@ export function MobileBottomNav({
           return [
             { id: 'reviewer-desk', label: 'Audit Queue', icon: IconCheckCircle },
             { id: 'lga-desks', label: 'Assigned LGA', icon: IconMapPin },
-            { id: 'discrepancies', label: 'Mismatches', icon: IconAlertTriangle },
+            { id: 'messages', label: 'Comms', icon: IconMessageSquare },
             { id: 'incidents', label: 'Incidents', icon: IconShield },
           ];
         case 'SUPERVISOR':
           return [
             { id: 'supervisor', label: 'My Roster', icon: IconUsers },
             { id: 'lga-desks', label: 'LGA Hub', icon: IconMapPin },
+            { id: 'messages', label: 'Comms', icon: IconMessageSquare },
             { id: 'incidents', label: 'Incidents', icon: IconAlertTriangle },
-            { id: 'messages', label: 'Agent Chat', icon: IconMessageSquare },
           ];
         case 'SUPER_ADMIN':
           return [
             { id: 'admin', label: 'Admin Hub', icon: IconSettings },
             { id: 'situation-room', label: 'Matrix', icon: IconShield },
-            { id: 'lga-desks', label: '33 LGAs', icon: IconMapPin },
+            { id: 'messages', label: 'Comms', icon: IconMessageSquare },
             { id: 'incidents', label: 'Incidents', icon: IconAlertTriangle },
           ];
         case 'OWNER':
@@ -71,7 +71,7 @@ export function MobileBottomNav({
           return [
             { id: 'situation-room', label: 'Matrix', icon: IconShield },
             { id: 'lga-desks', label: '33 LGAs', icon: IconMapPin },
-            { id: 'reviewer-desk', label: 'Review Feed', icon: IconCheckCircle },
+            { id: 'messages', label: 'Comms', icon: IconMessageSquare },
             { id: 'incidents', label: 'Incidents', icon: IconAlertTriangle },
           ];
       }

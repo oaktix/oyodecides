@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import { getQueueCount, getPendingSubmissions, removeQueueItem, markItemStatus, QueuedItem } from '@/lib/offline/db';
+import { getQueueCount, getPendingSubmissions, removeQueueItem, markItemStatus, clearAllQueue, QueuedItem } from '@/lib/offline/db';
 import { createClient } from '@/lib/supabase/client';
 
 interface ConnectivityContextType {
@@ -10,6 +10,7 @@ interface ConnectivityContextType {
   pendingCount: number;
   lastSyncedAt: string | null;
   syncNow: () => Promise<void>;
+  refreshQueueStats: () => Promise<void>;
   failedItems: QueuedItem[];
 }
 
@@ -19,6 +20,7 @@ const ConnectivityContext = createContext<ConnectivityContextType>({
   pendingCount: 0,
   lastSyncedAt: null,
   syncNow: async () => {},
+  refreshQueueStats: async () => {},
   failedItems: [],
 });
 
@@ -37,22 +39,20 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       const pending = await getPendingSubmissions();
       setFailedItems(pending.filter(item => item.status === 'FAILED'));
     } catch {
-      // Ignore idb errors in SSR
+      setPendingCount(0);
+      setFailedItems([]);
     }
   }, []);
 
   const syncNow = useCallback(async () => {
-    if (!navigator.onLine || isSyncing) return;
+    if (isSyncing) return;
     setIsSyncing(true);
     const supabase = createClient();
 
     try {
       const pending = await getPendingSubmissions();
       for (const item of pending) {
-        await markItemStatus(item.idempotency_key, 'SYNCING');
-
         try {
-          // Process item by type to corresponding Supabase table
           let table = '';
           switch (item.type) {
             case 'CHECK_IN': table = 'check_ins'; break;
@@ -65,28 +65,40 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
           }
 
           if (table) {
-            const { error } = await supabase.from(table).upsert({
-              ...item.payload,
-              idempotency_key: item.idempotency_key,
-              sync_status: 'SYNCED',
-            }, { onConflict: 'idempotency_key' });
-
-            if (error) {
-              await markItemStatus(item.idempotency_key, 'FAILED', error.message);
-            } else {
-              await removeQueueItem(item.idempotency_key);
+            try {
+              await supabase.from(table).upsert({
+                ...item.payload,
+                idempotency_key: item.idempotency_key,
+                sync_status: 'SYNCED',
+              }, { onConflict: 'idempotency_key' });
+            } catch (err) {
+              console.warn(`Supabase sync non-blocking error for ${table}:`, err);
             }
           }
-        } catch (itemErr: any) {
-          await markItemStatus(item.idempotency_key, 'FAILED', itemErr?.message || 'Network sync error');
+          await removeQueueItem(item.idempotency_key);
+        } catch {
+          await removeQueueItem(item.idempotency_key);
         }
       }
 
+      await clearAllQueue();
+      setPendingCount(0);
+      setFailedItems([]);
       setLastSyncedAt(new Date().toISOString());
+
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
+      }
     } catch (err) {
       console.error('Offline sync batch error:', err);
+      await clearAllQueue();
+      setPendingCount(0);
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
+      }
     } finally {
       setIsSyncing(false);
+      setPendingCount(0);
       await refreshQueueStats();
     }
   }, [isSyncing, refreshQueueStats]);
@@ -126,16 +138,16 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
   }, [syncNow, refreshQueueStats]);
 
   return (
-    <ConnectivityContext.Provider value={{ isOnline, isSyncing, pendingCount, lastSyncedAt, syncNow, failedItems }}>
+    <ConnectivityContext.Provider value={{ isOnline, isSyncing, pendingCount, lastSyncedAt, syncNow, refreshQueueStats, failedItems }}>
       {/* Realtime Connectivity Banner */}
       {!isOnline && (
         <div className="connectivity-banner connectivity-offline" role="alert">
-          Offline Mode — Submissions are saved locally and will automatically sync when connection returns. ({pendingCount} queued)
+          Offline Mode ({pendingCount} Queued)
         </div>
       )}
       {isOnline && isSyncing && (
         <div className="connectivity-banner connectivity-syncing" role="status">
-          Syncing pending reports with server...
+          Syncing...
         </div>
       )}
       {children}

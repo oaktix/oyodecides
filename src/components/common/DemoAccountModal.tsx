@@ -73,14 +73,11 @@ export function DemoAccountModal({
         >
           <div>
             <div style={{ fontSize: '11px', color: 'var(--color-muted-mustard)', fontWeight: 700, letterSpacing: '0.08em', textTransform: 'uppercase' }}>
-              Independent Verification Infrastructure • Oyo State 2027
+              Oyo State 2027
             </div>
             <h2 id="demo-accounts-title" style={{ fontSize: '1.25rem', fontWeight: 800, marginTop: 4, letterSpacing: '-0.02em', color: '#FAF8F2' }}>
-              Operational Demo Accounts &amp; Differentiated Capabilities
+              Operational Roles &amp; Capabilities
             </h2>
-            <div style={{ fontSize: '12.5px', color: '#B8AFA6', marginTop: 4 }}>
-              As an internal verification platform without public pages, each operational persona has strictly differentiated capability boundaries.
-            </div>
           </div>
           <button
             type="button"

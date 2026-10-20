@@ -146,6 +146,7 @@ export function Sidebar({
             title: `AUDIT & VERIFICATION (${activeLgaName.toUpperCase()})`,
             items: [
               { id: 'reviewer-desk', label: `Audit Queue (${activeLgaName})`, icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
+              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
               { id: 'discrepancies', label: 'Discrepancy Workspace', icon: IconAlertTriangle, badge: '2', badgeType: 'critical' },
               { id: 'lga-desks', label: `Assigned LGA Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
               { id: 'evidence', label: 'Certified Returns', icon: IconFileText },
@@ -160,6 +161,7 @@ export function Sidebar({
             title: 'GOVERNANCE & SYSTEM',
             items: [
               { id: 'admin', label: 'System Master Data & CMS', icon: IconSettings, badge: 'Full', badgeType: 'mustard' },
+              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
               { id: 'reviewer-desk', label: 'Review Queue', icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
               { id: 'lga-desks', label: 'Local Governments', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
               { id: 'incidents', label: 'Incidents Stream', icon: IconAlertTriangle, badge: activeIncidentsCount > 0 ? `${activeIncidentsCount}` : null, badgeType: 'critical' },
@@ -175,6 +177,7 @@ export function Sidebar({
             title: 'COMMAND CENTER',
             items: [
               { id: 'situation-room', label: 'Home / Statewide Matrix', icon: IconBarChart2 },
+              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
               { id: 'map', label: 'Spatial Cartography', icon: IconMapPin },
               { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin, badge: '33 LGAs', badgeType: 'neutral' },
               { id: 'reviewer-desk', label: 'Reviewer Queue', icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },

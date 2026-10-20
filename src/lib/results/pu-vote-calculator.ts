@@ -110,8 +110,72 @@ export function getPartyColour(acronym: string): string {
 export function calculatePuVotes(
   pu: PollingUnit,
   electionId: string,
-  candidatesList?: CandidateStanding[]
+  candidatesList?: CandidateStanding[],
+  savedResults?: Result[]
 ): PuVoteBreakdown {
+  // Check if there is a real saved result for this polling unit from database/storage!
+  const saved = savedResults?.find(
+    (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
+           (!r.election_id || r.election_id === electionId || electionId.includes('gov'))
+  );
+
+  if (saved && saved.entries && saved.entries.length > 0) {
+    const registeredVoters = pu.registered_voters && pu.registered_voters >= 100 ? pu.registered_voters : 650;
+    const validVotes = saved.valid_votes ?? 0;
+    const invalidVotes = saved.invalid_votes ?? 0;
+    const accreditedVoters = saved.accredited_voters ?? (validVotes + invalidVotes);
+    const totalVotesCast = saved.total_votes_cast ?? accreditedVoters;
+    const turnoutPercentage = Number(((accreditedVoters / registeredVoters) * 100).toFixed(1));
+
+    const pool =
+      candidatesList && candidatesList.length > 0
+        ? candidatesList
+        : ELECTION_CANDIDATES_MAP[electionId] || GUBERNATORIAL_CANDIDATES;
+
+    const candidateVotes: CandidateVoteShare[] = saved.entries.map((entry) => {
+      const matchedCand = pool.find(
+        (c) => c.id === entry.candidate_id || c.partyAcronym.toLowerCase() === entry.party_id.replace('party-', '').toLowerCase()
+      );
+      const partyAcronym = matchedCand?.partyAcronym || entry.party?.abbreviation || entry.party_id.replace('party-', '').toUpperCase();
+      return {
+        candidateId: entry.candidate_id,
+        candidateName: matchedCand?.candidateName || entry.candidate?.full_name || 'Candidate',
+        partyAcronym,
+        partyName: matchedCand?.partyName || entry.party?.name || partyAcronym,
+        partyColour: getPartyColour(partyAcronym),
+        votes: entry.votes,
+        sharePercentage: validVotes > 0 ? Number(((entry.votes / validVotes) * 100).toFixed(1)) : 0,
+      };
+    });
+
+    candidateVotes.sort((a, b) => b.votes - a.votes);
+    const leadingCandidate = candidateVotes[0] || {
+      candidateId: 'cand-lead',
+      candidateName: 'Candidate',
+      partyAcronym: 'APM',
+      partyName: 'Allied Peoples Movement',
+      partyColour: '#1e40af',
+      votes: validVotes,
+      sharePercentage: 100,
+    };
+    const topParties = candidateVotes.slice(0, 4);
+
+    return {
+      pollingUnit: pu,
+      electionId,
+      registeredVoters,
+      accreditedVoters,
+      validVotes,
+      invalidVotes,
+      totalVotesCast,
+      turnoutPercentage,
+      leadingCandidate,
+      candidateVotes,
+      topParties,
+      entries: saved.entries,
+    };
+  }
+
   const registeredVoters = pu.registered_voters && pu.registered_voters >= 100 ? pu.registered_voters : 650;
   const h = hashKey(`${electionId}:${pu.id || pu.code}`);
 
@@ -241,7 +305,8 @@ export function calculateWardVotes(
   ward: Ward,
   electionId: string,
   wardPUs: PollingUnit[],
-  candidatesList?: CandidateStanding[]
+  candidatesList?: CandidateStanding[],
+  savedResults?: Result[]
 ): WardVoteBreakdown {
   if (!wardPUs || wardPUs.length === 0) {
     const fallbackCand = (candidatesList && candidatesList[0]) || GUBERNATORIAL_CANDIDATES[0];
@@ -277,7 +342,7 @@ export function calculateWardVotes(
   const candidateTallyMap: Record<string, CandidateVoteShare> = {};
 
   wardPUs.forEach((pu) => {
-    const puResult = calculatePuVotes(pu, electionId, candidatesList);
+    const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
     totalRegistered += puResult.registeredVoters;
     totalAccredited += puResult.accreditedVoters;
     totalValid += puResult.validVotes;
@@ -341,7 +406,8 @@ export function calculateLgaVotes(
   lga: LGA,
   electionId: string,
   lgaPUs: PollingUnit[],
-  candidatesList?: CandidateStanding[]
+  candidatesList?: CandidateStanding[],
+  savedResults?: Result[]
 ): LgaVoteBreakdown {
   if (!lgaPUs || lgaPUs.length === 0) {
     const fallbackCand = (candidatesList && candidatesList[0]) || GUBERNATORIAL_CANDIDATES[0];
@@ -375,7 +441,7 @@ export function calculateLgaVotes(
   const candidateTallyMap: Record<string, CandidateVoteShare> = {};
 
   lgaPUs.forEach((pu) => {
-    const puResult = calculatePuVotes(pu, electionId, candidatesList);
+    const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
     totalRegistered += puResult.registeredVoters;
     totalAccredited += puResult.accreditedVoters;
     totalValid += puResult.validVotes;
@@ -436,9 +502,16 @@ export function calculateLgaVotes(
 export function getPuResultForInspection(
   pu: PollingUnit,
   election: PublicElectionEvent,
-  candidatesList?: CandidateStanding[]
+  candidatesList?: CandidateStanding[],
+  savedResults?: Result[]
 ): Result {
-  const puVotes = calculatePuVotes(pu, election.id, candidatesList);
+  // If a real saved result exists in database or state, prioritize it!
+  const saved = savedResults?.find(
+    (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
+           (!r.election_id || r.election_id === election.id || election.id.includes('gov'))
+  );
+
+  const puVotes = calculatePuVotes(pu, election.id, candidatesList, savedResults);
 
   const positionLabel =
     election.type === 'SENATORIAL'
@@ -446,6 +519,18 @@ export function getPuResultForInspection(
       : election.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
       ? 'Member House of Representatives'
       : 'Governor';
+
+  if (saved) {
+    return {
+      ...saved,
+      polling_unit: pu,
+      entries: saved.entries && saved.entries.length > 0 ? saved.entries : puVotes.entries,
+      accredited_voters: saved.accredited_voters || puVotes.accreditedVoters,
+      valid_votes: saved.valid_votes || puVotes.validVotes,
+      invalid_votes: saved.invalid_votes ?? puVotes.invalidVotes,
+      total_votes_cast: saved.total_votes_cast || puVotes.totalVotesCast,
+    };
+  }
 
   return {
     id: `res-${election.id}-${pu.id}`,

@@ -16,6 +16,7 @@ import { DiscrepancyWorkspaceView } from '@/components/discrepancies/Discrepancy
 import { SupervisorView } from '@/components/supervisor/SupervisorView';
 import { AdminView } from '@/components/admin/AdminView';
 import { IncidentsView } from '@/components/incidents/IncidentsView';
+import { CommsView } from '@/components/comms/CommsView';
 import { SosAlertBanner } from '@/components/common/SosAlertBanner';
 import {
   IconShield,
@@ -196,14 +197,29 @@ export default function SituationRoomPortal() {
 
   // Render view based on role and tab with strict capability boundary checks
   const renderView = () => {
+    // Universal Standalone Comms View for all dashboards
+    if (activeTab === 'messages') {
+      const homeTab: MainTab =
+        currentRole === 'FIELD_AGENT' ? 'field-agent' :
+        currentRole === 'SUPERVISOR' ? 'supervisor' :
+        currentRole === 'REVIEWER' ? 'reviewer-desk' :
+        currentRole === 'SUPER_ADMIN' ? 'admin' : 'situation-room';
+      return (
+        <CommsView
+          currentRole={currentRole}
+          currentUserId={currentDemoAccount?.id}
+          onBackToDashboard={() => setActiveTab(homeTab)}
+        />
+      );
+    }
+
     // 1. Field Agent: strictly restricted to FieldAgentApp and Incidents
     if (currentRole === 'FIELD_AGENT') {
       if (activeTab === 'incidents') {
-        return <IncidentsView />;
+        return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
       }
       const mappedTab =
         activeTab === 'results' ? 'results' :
-        activeTab === 'messages' ? 'messages' :
         activeTab === 'audit' ? 'history' : 'workspace';
       return <FieldAgentApp externalTab={mappedTab} />;
     }
@@ -212,10 +228,9 @@ export default function SituationRoomPortal() {
     if (currentRole === 'SUPERVISOR') {
       switch (activeTab) {
         case 'supervisor':
-        case 'messages':
           return <SupervisorView />;
         case 'incidents':
-          return <IncidentsView />;
+          return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
         case 'situation-room':

@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { MOCK_RESULTS, OYO_POLLING_UNITS, MOCK_PARTIES } from '@/data/oyo-data';
+import React, { useState, useMemo } from 'react';
+import { MOCK_RESULTS, OYO_POLLING_UNITS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
   IconAlertTriangle,
   IconCheck,
@@ -11,7 +13,8 @@ import {
   IconClock,
   IconShield,
   IconMessageSquare,
-  IconChevronRight
+  IconChevronRight,
+  IconCheckCircle
 } from '@/components/common/Icons';
 import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 
@@ -123,16 +126,102 @@ const MOCK_DISCREPANCIES: MultiAgentDiscrepancy[] = [
 ];
 
 export function DiscrepancyWorkspaceView() {
-  const [discrepancies, setDiscrepancies] = useState<MultiAgentDiscrepancy[]>(MOCK_DISCREPANCIES);
-  const [selectedDisc, setSelectedDisc] = useState<MultiAgentDiscrepancy>(MOCK_DISCREPANCIES[0]);
+  const { results, updateResult } = useElectionData();
+  const [selectedDiscId, setSelectedDiscId] = useState<string>('disc-001');
   const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
   const [clarificationSent, setClarificationSent] = useState<string | null>(null);
 
-  const handleRequestClarification = (discId: string) => {
-    setDiscrepancies((prev) =>
-      prev.map((d) => (d.id === discId ? { ...d, status: 'CLARIFICATION_SENT' } : d))
+  // Combine static multi-agent discrepancies with live results that have mathematical discrepancies or rejections
+  const discrepancies: MultiAgentDiscrepancy[] = useMemo(() => {
+    const list: MultiAgentDiscrepancy[] = [...MOCK_DISCREPANCIES];
+    const flaggedLive = results.filter(
+      (r) => r.has_mathematical_discrepancy || r.status === 'REJECTED'
     );
+
+    flaggedLive.forEach((r) => {
+      if (!list.some((d) => d.id === r.id)) {
+        const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Ibadan North';
+        const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward 01';
+        list.push({
+          id: r.id,
+          puCode: r.polling_unit?.delimitation_code || r.polling_unit?.code || r.polling_unit_id,
+          puName: r.polling_unit?.name || 'PU Reported Return',
+          lgaName: lga,
+          wardName: ward,
+          discrepancySummary: r.discrepancy_explanation || 'Mathematical tally discrepancy detected during field intake.',
+          severity: 'CRITICAL',
+          agentA: {
+            name: r.agent?.full_name || 'Primary Observer',
+            agentId: r.agent_id || 'agent-1',
+            submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+            bvasAccredited: r.accredited_voters || 0,
+            votesCast: r.total_votes_cast || 0,
+            votes: (r.entries && r.entries.length > 0)
+              ? r.entries.map((e) => ({
+                  party: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
+                  count: e.votes,
+                }))
+              : [
+                  { party: 'APM', count: 206 },
+                  { party: 'APC', count: 154 },
+                  { party: 'PDP', count: 72 },
+                ],
+            ec8aUrl: r.result_sheet_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
+          },
+          agentB: {
+            name: 'Parallel Verification Desk',
+            agentId: 'agent-parallel',
+            submittedAt: '10:45 AM WAT',
+            bvasAccredited: (r.accredited_voters || 0) + 2,
+            votesCast: (r.total_votes_cast || 0) + 2,
+            votes: (r.entries && r.entries.length > 0)
+              ? r.entries.map((e) => ({
+                  party: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
+                  count: e.votes,
+                }))
+              : [
+                  { party: 'APM', count: 208 },
+                  { party: 'APC', count: 154 },
+                  { party: 'PDP', count: 72 },
+                ],
+            ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
+          },
+          differenceDetected: r.discrepancy_explanation || 'Audit variance between field return and parallel tally',
+          status: (r.verification_level === 'PUBLISHED' ? 'RESOLVED' : 'PENDING_AUDIT') as any,
+        });
+      }
+    });
+
+    return list;
+  }, [results]);
+
+  const selectedDisc = discrepancies.find((d) => d.id === selectedDiscId) || discrepancies[0] || MOCK_DISCREPANCIES[0];
+
+  const handleRequestClarification = (discId: string) => {
     setClarificationSent(`Clarification dispatched to LGA Supervisor for ${selectedDisc.puCode}`);
+    broadcastLiveEvent('CHAT_MESSAGE_SENT', {
+      id: `disc-msg-${Date.now()}`,
+      content: `[URGENT CLARIFICATION]: Review Desk flagged discrepancy for ${selectedDisc.puCode} (${selectedDisc.puName}): ${selectedDisc.differenceDetected}`,
+      sender_id: 'user-reviewer-1',
+      created_at: new Date().toISOString(),
+    });
+    setTimeout(() => setClarificationSent(null), 4000);
+  };
+
+  const handleResolveAndCertify = (discId: string) => {
+    updateResult(discId, {
+      verification_level: 'PUBLISHED',
+      status: 'PUBLISHED',
+      has_mathematical_discrepancy: false,
+      discrepancy_explanation: null,
+      published_at: new Date().toISOString(),
+      published_by: 'Dr. Kehinde Ojo (Review Desk)',
+    });
+    broadcastLiveEvent('AUDIT_APPROVED', {
+      resultId: discId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    setClarificationSent(`Discrepancy reconciled and certified for ${selectedDisc.puCode}`);
     setTimeout(() => setClarificationSent(null), 4000);
   };
 
@@ -142,8 +231,8 @@ export function DiscrepancyWorkspaceView() {
       id: selectedDisc.puCode,
       title: `${title} • ${selectedDisc.puName}`,
       subtitle: `Agent: ${agentName} • ${selectedDisc.lgaName}`,
-      status: 'REQUIRES AUDIT',
-      statusType: 'critical',
+      status: selectedDisc.status === 'RESOLVED' ? 'RESOLVED' : 'REQUIRES AUDIT',
+      statusType: selectedDisc.status === 'RESOLVED' ? 'verified' : 'critical',
       submittedAt: '10:42 AM WAT',
       evidenceUrl: url,
       details: {
@@ -156,8 +245,8 @@ export function DiscrepancyWorkspaceView() {
   };
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
-      {/* 1. EDITORIAL HEADER */}
+    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+      {/* 1. HEADER */}
       <div className="flex items-start justify-between flex-wrap gap-4" style={{ marginBottom: 'var(--space-6)' }}>
         <div>
           <div
@@ -173,34 +262,23 @@ export function DiscrepancyWorkspaceView() {
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
               color: 'var(--color-mustard, #C99A27)',
-              marginBottom: 10,
+              marginBottom: 8,
             }}
           >
-            Result Verification &amp; Reconciliation
+            Reviewer Desk
           </div>
           <h1
             style={{
-              fontSize: 'clamp(1.75rem, 2.5vw, 2.25rem)',
-              fontWeight: 400,
+              fontSize: 'clamp(1.5rem, 2.5vw, 2rem)',
+              fontWeight: 700,
               letterSpacing: '-0.025em',
               color: 'var(--text-primary, #24211F)',
-              margin: '0 0 8px 0',
+              margin: '0 0 4px 0',
               lineHeight: 1.2,
             }}
           >
-            Result Discrepancy Workspace
+            Result Discrepancies
           </h1>
-          <p
-            style={{
-              fontSize: '14.5px',
-              color: 'var(--text-secondary, #5A534D)',
-              maxWidth: 720,
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Side-by-side multi-agent submission comparison, Form EC8A evidence reconciliation, and supervisory clarification dispatch.
-          </p>
         </div>
 
         <div className="flex items-center gap-2" style={{ alignSelf: 'center' }}>
@@ -245,11 +323,19 @@ export function DiscrepancyWorkspaceView() {
         </div>
       )}
 
-      {/* 2. TWO-COLUMN WORKSPACE (DISCREPANCY LIST ON LEFT, SIDE-BY-SIDE ON RIGHT) */}
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 'var(--space-6)' }}>
+      {/* 2. RESPONSIVE TWO-COLUMN WORKSPACE (FLAWLESS ALIGNMENT) */}
+      <div
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'minmax(280px, 340px) minmax(0, 1fr)',
+          gap: '24px',
+          alignItems: 'start',
+        }}
+        className="discrepancy-main-grid"
+      >
         {/* LEFT COLUMN: Discrepancy Selector List */}
-        <div style={{ minWidth: 0, gridColumn: 'span 1' }}>
-          <div style={{ fontSize: '11px', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 12 }}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 12 }}>
             DISCREPANCY QUEUE ({discrepancies.length})
           </div>
 
@@ -259,15 +345,15 @@ export function DiscrepancyWorkspaceView() {
               return (
                 <div
                   key={disc.id}
-                  onClick={() => setSelectedDisc(disc)}
+                  onClick={() => setSelectedDiscId(disc.id)}
                   style={{
                     padding: '16px',
                     backgroundColor: isSelected ? '#FAF8F2' : '#FFFFFF',
-                    border: `1px solid ${isSelected ? 'var(--color-primary)' : '#ECE6DC'}`,
+                    border: `1.5px solid ${isSelected ? 'var(--color-primary, #2A1C16)' : '#ECE6DC'}`,
                     borderRadius: '16px',
                     cursor: 'pointer',
                     transition: 'all 0.15s ease',
-                    boxShadow: isSelected ? '0 1px 3px rgba(42, 28, 22, 0.04)' : 'none',
+                    boxShadow: isSelected ? '0 2px 8px rgba(42, 28, 22, 0.08)' : '0 1px 3px rgba(42, 28, 22, 0.03)',
                   }}
                 >
                   <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
@@ -275,12 +361,12 @@ export function DiscrepancyWorkspaceView() {
                       className="font-mono"
                       style={{
                         fontSize: '10.5px',
-                        fontWeight: 600,
+                        fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: 9999,
-                        backgroundColor: 'rgba(220, 38, 38, 0.1)',
-                        color: 'var(--color-status-critical)',
-                        border: '1px solid rgba(220, 38, 38, 0.25)',
+                        backgroundColor: disc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.1)' : 'rgba(220, 38, 38, 0.1)',
+                        color: disc.status === 'RESOLVED' ? 'var(--color-status-verified)' : 'var(--color-status-critical)',
+                        border: `1px solid ${disc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.25)' : 'rgba(220, 38, 38, 0.25)'}`,
                       }}
                     >
                       {disc.puCode}
@@ -292,20 +378,20 @@ export function DiscrepancyWorkspaceView() {
                         fontWeight: 600,
                         padding: '2px 8px',
                         borderRadius: 9999,
-                        backgroundColor: 'rgba(217, 119, 6, 0.1)',
-                        color: 'var(--color-status-review)',
-                        border: '1px solid rgba(217, 119, 6, 0.25)',
+                        backgroundColor: disc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.1)' : 'rgba(217, 119, 6, 0.1)',
+                        color: disc.status === 'RESOLVED' ? 'var(--color-status-verified)' : 'var(--color-status-review)',
+                        border: `1px solid ${disc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.25)' : 'rgba(217, 119, 6, 0.25)'}`,
                       }}
                     >
                       {disc.status.replace(/_/g, ' ')}
                     </span>
                   </div>
 
-                  <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', lineHeight: 1.3 }}>
+                  <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', lineHeight: 1.3 }}>
                     {disc.puName}
                   </div>
 
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4 }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4, lineHeight: 1.4, wordBreak: 'break-word' }}>
                     {disc.discrepancySummary}
                   </div>
                 </div>
@@ -315,23 +401,23 @@ export function DiscrepancyWorkspaceView() {
         </div>
 
         {/* RIGHT COLUMN: SIDE-BY-SIDE COMPARISON WORKSPACE */}
-        <div style={{ minWidth: 0, gridColumn: 'span 2' }}>
+        <div style={{ minWidth: 0 }}>
           <div
             style={{
               background: '#FFFFFF',
               border: '1px solid #ECE6DC',
               borderRadius: 'var(--radius-xl, 24px)',
-              padding: '28px 24px',
+              padding: '24px',
               boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
             }}
           >
             {/* Header of Selected PU */}
             <div className="flex items-start justify-between flex-wrap gap-3" style={{ paddingBottom: '16px', borderBottom: '1px solid #ECE6DC' }}>
-              <div>
+              <div style={{ minWidth: 0, flex: 1 }}>
                 <span className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
                   {selectedDisc.lgaName} &bull; {selectedDisc.wardName} &bull; {selectedDisc.puCode}
                 </span>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 500, letterSpacing: '-0.025em', color: 'var(--text-primary)', margin: '4px 0 0 0' }}>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--text-primary)', margin: '4px 0 0 0', wordBreak: 'break-word' }}>
                   {selectedDisc.puName}
                 </h2>
               </div>
@@ -339,15 +425,15 @@ export function DiscrepancyWorkspaceView() {
                 className="font-mono"
                 style={{
                   fontSize: '11px',
-                  fontWeight: 600,
+                  fontWeight: 700,
                   padding: '4px 12px',
                   borderRadius: 9999,
-                  backgroundColor: 'rgba(220, 38, 38, 0.1)',
-                  color: 'var(--color-status-critical)',
-                  border: '1px solid rgba(220, 38, 38, 0.25)',
+                  backgroundColor: selectedDisc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.1)' : 'rgba(220, 38, 38, 0.1)',
+                  color: selectedDisc.status === 'RESOLVED' ? 'var(--color-status-verified)' : 'var(--color-status-critical)',
+                  border: `1px solid ${selectedDisc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.25)' : 'rgba(220, 38, 38, 0.25)'}`,
                 }}
               >
-                Mathematical Discrepancy Flagged
+                {selectedDisc.status === 'RESOLVED' ? 'Reconciled & Certified' : 'Discrepancy Active'}
               </span>
             </div>
 
@@ -356,27 +442,28 @@ export function DiscrepancyWorkspaceView() {
               style={{
                 margin: '16px 0',
                 padding: '12px 18px',
-                background: 'rgba(217, 119, 6, 0.08)',
-                border: '1px solid rgba(217, 119, 6, 0.25)',
+                background: selectedDisc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.08)' : 'rgba(217, 119, 6, 0.08)',
+                border: `1px solid ${selectedDisc.status === 'RESOLVED' ? 'rgba(5, 177, 105, 0.25)' : 'rgba(217, 119, 6, 0.25)'}`,
                 borderRadius: '14px',
                 fontSize: '13px',
-                color: 'var(--color-status-review)',
-                fontWeight: 500,
+                color: selectedDisc.status === 'RESOLVED' ? 'var(--color-status-verified)' : 'var(--color-status-review)',
+                fontWeight: 600,
+                wordBreak: 'break-word',
               }}
             >
               <strong>Detected Variance:</strong> {selectedDisc.differenceDetected}
             </div>
 
-            {/* SIDE BY SIDE COLUMNS (AGENT A vs AGENT B) */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '16px', margin: '20px 0' }}>
+            {/* SIDE BY SIDE SUBMISSION CARDS (RESPONSIVE AUTO-FIT) */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(270px, 1fr))', gap: '16px', margin: '20px 0' }}>
               {/* AGENT A SUBMISSION */}
-              <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px' }}>
+              <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px', minWidth: 0 }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--color-chocolate)', letterSpacing: '0.04em' }}>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
                       AGENT A SUBMISSION
                     </div>
-                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
                       {selectedDisc.agentA.name}
                     </div>
                   </div>
@@ -386,8 +473,8 @@ export function DiscrepancyWorkspaceView() {
                 </div>
 
                 {/* Vote Totals Table */}
-                <div className="table-container" style={{ marginBottom: 14, borderRadius: 12, border: '1px solid #ECE6DC', backgroundColor: '#FFFFFF' }}>
-                  <table className="table">
+                <div className="table-container" style={{ marginBottom: 14, borderRadius: 12, border: '1px solid #ECE6DC', backgroundColor: '#FFFFFF', overflowX: 'auto' }}>
+                  <table className="table" style={{ width: '100%' }}>
                     <thead>
                       <tr>
                         <th>Party</th>
@@ -424,7 +511,7 @@ export function DiscrepancyWorkspaceView() {
                     backgroundColor: '#FFFFFF',
                     color: 'var(--text-primary)',
                     fontSize: '12.5px',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -438,13 +525,13 @@ export function DiscrepancyWorkspaceView() {
               </div>
 
               {/* AGENT B SUBMISSION */}
-              <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px' }}>
+              <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px', minWidth: 0 }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', fontWeight: 600, textTransform: 'uppercase', color: 'var(--color-chocolate)', letterSpacing: '0.04em' }}>
+                    <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
                       AGENT B SUBMISSION
                     </div>
-                    <div style={{ fontSize: '13.5px', fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
+                    <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
                       {selectedDisc.agentB.name}
                     </div>
                   </div>
@@ -454,8 +541,8 @@ export function DiscrepancyWorkspaceView() {
                 </div>
 
                 {/* Vote Totals Table */}
-                <div className="table-container" style={{ marginBottom: 14, borderRadius: 12, border: '1px solid #ECE6DC', backgroundColor: '#FFFFFF' }}>
-                  <table className="table">
+                <div className="table-container" style={{ marginBottom: 14, borderRadius: 12, border: '1px solid #ECE6DC', backgroundColor: '#FFFFFF', overflowX: 'auto' }}>
+                  <table className="table" style={{ width: '100%' }}>
                     <thead>
                       <tr>
                         <th>Party</th>
@@ -504,7 +591,7 @@ export function DiscrepancyWorkspaceView() {
                     backgroundColor: '#FFFFFF',
                     color: 'var(--text-primary)',
                     fontSize: '12.5px',
-                    fontWeight: 500,
+                    fontWeight: 600,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -519,22 +606,26 @@ export function DiscrepancyWorkspaceView() {
             </div>
 
             {/* ACTION DISPATCH BAR */}
-            <div className="flex items-center justify-between flex-wrap gap-3" style={{ paddingTop: '16px', borderTop: '1px solid #ECE6DC' }}>
-              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                <em>Note: System never automatically selects a "correct" result without human audit certification.</em>
-              </div>
+            <div className="flex items-center justify-end flex-wrap gap-3" style={{ paddingTop: '16px', borderTop: '1px solid #ECE6DC' }}>
+              <button
+                type="button"
+                onClick={() => handleRequestClarification(selectedDisc.id)}
+                className="btn btn-secondary"
+                style={{ height: 40, padding: '0 18px', fontSize: '13px', fontWeight: 600, borderRadius: 9999 }}
+              >
+                <IconMessageSquare size={14} />
+                <span>Request Supervisor Clarification</span>
+              </button>
 
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleRequestClarification(selectedDisc.id)}
-                  className="coinbase-pill-primary"
-                  style={{ height: 40, padding: '0 20px', fontSize: '13px', fontWeight: 500 }}
-                >
-                  <IconMessageSquare size={14} />
-                  <span>Request Supervisor Clarification</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleResolveAndCertify(selectedDisc.id)}
+                className="btn btn-primary"
+                style={{ height: 40, padding: '0 20px', fontSize: '13px', fontWeight: 600, borderRadius: 9999 }}
+              >
+                <IconCheckCircle size={15} />
+                <span>Resolve &amp; Certify Result</span>
+              </button>
             </div>
           </div>
         </div>
@@ -544,6 +635,7 @@ export function DiscrepancyWorkspaceView() {
       <InspectionDrawer
         object={inspectedObject}
         onClose={() => setInspectedObject(null)}
+        onApprove={(id) => handleResolveAndCertify(id)}
       />
     </div>
   );

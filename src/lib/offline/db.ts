@@ -109,6 +109,12 @@ export async function removeQueueItem(idempotency_key: string): Promise<void> {
   await db.delete('sync_queue', idempotency_key);
 }
 
+export async function clearAllQueue(): Promise<void> {
+  const db = await getOfflineDB();
+  if (!db) return;
+  await db.clear('sync_queue');
+}
+
 // === Local Drafts Operations ===
 
 export async function saveDraft(id: string, type: string, data: Record<string, any>): Promise<void> {

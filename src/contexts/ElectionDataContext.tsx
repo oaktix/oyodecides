@@ -237,6 +237,13 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
           setPollingUnits(remotePUs);
         }
       });
+
+      SupabaseDataService.fetchResults().then((remoteResults) => {
+        if (remoteResults && remoteResults.length > 0) {
+          setResults(remoteResults);
+          saveToStorage(STORAGE_KEYS.RESULTS, remoteResults);
+        }
+      });
     } catch (e) {
       console.warn('Initialization error in ElectionDataContext:', e);
     } finally {
@@ -427,20 +434,37 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   const addResult = useCallback((result: Result) => {
     setResults((prev) => {
-      const next = [result, ...prev];
+      const filtered = prev.filter(r => r.polling_unit_id !== result.polling_unit_id);
+      const next = [result, ...filtered];
       saveToStorage(STORAGE_KEYS.RESULTS, next);
       broadcastLiveEvent('RESULTS_UPDATED', next);
       return next;
+    });
+
+    // Persist to Supabase database
+    SupabaseDataService.submitResult({
+      polling_unit_id: result.polling_unit_id,
+      accredited_voters: result.accredited_voters || 0,
+      valid_votes: result.valid_votes || 0,
+      invalid_votes: result.invalid_votes || 0,
+      total_votes_cast: result.total_votes_cast || 0,
+      party_votes: result.entries?.reduce((acc: any, e: any) => ({ ...acc, [e.party_id]: e.votes }), {}) || {},
+      result_sheet_url: result.result_sheet_url || undefined,
+      selfie_url: result.selfie_url || undefined,
+      agent_id: result.agent_id || 'usr-ag-001',
     });
   }, []);
 
   const updateResult = useCallback((id: string, updates: Partial<Result>) => {
     setResults((prev) => {
-      const next = prev.map((r) => (r.id === id ? { ...r, ...updates } : r));
+      const next = prev.map((r) => (r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r));
       saveToStorage(STORAGE_KEYS.RESULTS, next);
       broadcastLiveEvent('RESULTS_UPDATED', next);
       return next;
     });
+
+    // Persist updates to Supabase database
+    SupabaseDataService.updateResult(id, updates);
   }, []);
 
   const deleteResult = useCallback((id: string) => {

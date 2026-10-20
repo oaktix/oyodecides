@@ -42,10 +42,31 @@ import {
   IconLayers,
   IconCamera,
   IconSend,
+  IconArrowLeft,
+  IconChevronRight,
 } from '@/components/common/Icons';
 import { AdminPushDispatcher } from '@/components/admin/AdminPushDispatcher';
+import { subscribeToLiveEvents, broadcastLiveEvent } from '@/lib/sync/live-sync';
 
-type AdminTab =
+export interface LiveAuditEntry {
+  id: string;
+  time: string;
+  timestamp: number;
+  action: string;
+  user: string;
+  category: 'AUDIT' | 'RESULT' | 'INCIDENT' | 'READINESS' | 'BROADCAST' | 'CONFIG';
+}
+
+const INITIAL_AUDIT_LOGS: LiveAuditEntry[] = [
+  { id: 'log-1', time: 'Just now', timestamp: Date.now() - 30000, action: 'APM certified leading with 54.2% vote share across 33 LGAs', user: 'System Sentinel', category: 'AUDIT' },
+  { id: 'log-2', time: '2 mins ago', timestamp: Date.now() - 120000, action: 'Form EC8A certified for PU 001 Agodi Post Office, Ibadan North', user: 'Dr. Kehinde Ojo (Reviewer)', category: 'RESULT' },
+  { id: 'log-3', time: '8 mins ago', timestamp: Date.now() - 480000, action: 'Materials & BVAS readiness verified for PU 001 Agodi', user: 'Abayomi Balogun (Field Agent)', category: 'READINESS' },
+  { id: 'log-4', time: '15 mins ago', timestamp: Date.now() - 900000, action: 'Incident acknowledged: Security presence stationed at Bodija Market', user: 'Mrs. Folake Adesina (Supervisor)', category: 'INCIDENT' },
+  { id: 'log-5', time: '28 mins ago', timestamp: Date.now() - 1680000, action: 'Electoral register published for Oyo State 2027 General Elections', user: 'Olufunke Williams (Admin)', category: 'CONFIG' },
+];
+
+export type AdminTab =
+  | 'home'
   | 'candidates'
   | 'elections'
   | 'cms'
@@ -62,7 +83,7 @@ export interface AdminViewProps {
 }
 
 export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
-  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab || 'candidates');
+  const [activeTab, setActiveTab] = useState<AdminTab>(initialTab || 'home');
 
   useEffect(() => {
     if (initialTab) {
@@ -129,6 +150,90 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
+
+  // ============================================================
+  // LIVE AUDIT TRAIL STATE & REAL-TIME LISTENER
+  // ============================================================
+  const [liveAuditLogs, setLiveAuditLogs] = useState<LiveAuditEntry[]>(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const stored = localStorage.getItem('oyo_live_audit_logs_v3');
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch {}
+    }
+    return INITIAL_AUDIT_LOGS;
+  });
+
+  const [auditFilterQuery, setAuditFilterQuery] = useState('');
+  const [auditFilterCategory, setAuditFilterCategory] = useState<string>('ALL');
+
+  const appendAuditLog = (action: string, user: string, category: LiveAuditEntry['category'] = 'AUDIT') => {
+    const newEntry: LiveAuditEntry = {
+      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
+      time: 'Just now',
+      timestamp: Date.now(),
+      action,
+      user,
+      category,
+    };
+    setLiveAuditLogs((prev) => {
+      const next = [newEntry, ...prev];
+      if (typeof window !== 'undefined') {
+        try {
+          localStorage.setItem('oyo_live_audit_logs_v3', JSON.stringify(next));
+        } catch {}
+      }
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    const unsub = subscribeToLiveEvents((event) => {
+      if (event.type === 'AUDIT_APPROVED') {
+        appendAuditLog(
+          `Form EC8A result approved & published (${event.payload?.resultId || 'Polling Unit'})`,
+          'Dr. Kehinde Ojo (Review Desk)',
+          'RESULT'
+        );
+      } else if (event.type === 'SUBMISSION_REJECTED') {
+        appendAuditLog(
+          `Form EC8A returned for clarification: ${event.payload?.reason || 'Mathematical Discrepancy'}`,
+          'Dr. Kehinde Ojo (Review Desk)',
+          'AUDIT'
+        );
+      } else if (event.type === 'STATION_READINESS_UPDATED') {
+        appendAuditLog(
+          `Station readiness checkpoint "${event.payload?.itemName}" marked as ${event.payload?.status} for ${event.payload?.puId || 'PU 001'}`,
+          'Abayomi Balogun (Field Agent)',
+          'READINESS'
+        );
+      } else if (event.type === 'INCIDENT_RECORDED') {
+        appendAuditLog(
+          `Incident reported: ${event.payload?.category || 'Security Alert'}`,
+          'Field Observer',
+          'INCIDENT'
+        );
+      } else if (event.type === 'CHAT_MESSAGE_SENT') {
+        appendAuditLog(
+          `Comms dispatch: ${event.payload?.content?.substring(0, 60) || 'Field communication recorded'}`,
+          'Communications Desk',
+          'BROADCAST'
+        );
+      }
+    });
+
+    return () => unsub();
+  }, []);
+
+  const filteredAuditLogs = liveAuditLogs.filter((log) => {
+    const q = auditFilterQuery.toLowerCase().trim();
+    const matchesCategory = auditFilterCategory === 'ALL' || log.category === auditFilterCategory;
+    const matchesQuery = !q || log.action.toLowerCase().includes(q) || log.user.toLowerCase().includes(q);
+    return matchesCategory && matchesQuery;
+  });
 
   // ============================================================
   // 1. CANDIDATES CRUD STATE & HANDLERS
@@ -733,7 +838,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               marginBottom: 10,
             }}
           >
-            System Governance &bull; Full CRUD &amp; CMS Control
+            Administration Console
           </div>
           <h1
             style={{
@@ -747,17 +852,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
           >
             Oyo State Master Data &amp; Editorial Console
           </h1>
-          <p
-            style={{
-              fontSize: '14.5px',
-              color: 'var(--text-secondary, #5A534D)',
-              maxWidth: 720,
-              margin: 0,
-              lineHeight: 1.5,
-            }}
-          >
-            Administer candidates, election dates, political parties, manual polling unit results, LGA returns, and live website copy.
-          </p>
         </div>
 
         {/* Global Toast Alert */}
@@ -784,73 +878,392 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
         )}
       </div>
 
-      {/* Top Navigation Tabs (Coinbase Pill Tab Track) */}
-      <div
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '4px',
-          backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-          borderRadius: 9999,
-          border: '1px solid #ECE6DC',
-          marginBottom: 'var(--space-6)',
-          overflowX: 'auto',
-          maxWidth: '100%',
-        }}
-      >
-        {[
-          { id: 'candidates', label: `Candidates (${activeCandidatesList.length})`, icon: IconUsers },
-          { id: 'elections', label: `Elections & Dates (${elections.length})`, icon: IconClock },
-          { id: 'cms', label: 'Website Content CMS', icon: IconFileText },
-          { id: 'parties', label: `Parties (${parties.length})`, icon: IconLayers },
-          { id: 'results', label: `Polling Unit Ledger (${results.length})`, icon: IconBarChart2 },
-          { id: 'lga_collation', label: 'LGA Collation Overrides (33)', icon: IconMapPin },
-          { id: 'users', label: `Users & Observers (${users.length})`, icon: IconShield },
-          { id: 'push_dispatcher', label: 'Push & Broadcast Alerts', icon: IconSend },
-          { id: 'audit_logs', label: 'Audit Trail', icon: IconCheckCircle },
-        ].map((tab) => {
-          const Icon = tab.icon;
-          const isActive = activeTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id as AdminTab)}
+      {/* ============================================================ */}
+      {/* CENTRAL DASHBOARD HOME (CARDS GRID - NO SLIDERS) */}
+      {/* ============================================================ */}
+      {activeTab === 'home' && (
+        <div className="flex flex-col gap-6 animate-fade-in">
+          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
+            SUPER ADMIN MODULES
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '20px' }}>
+            {/* CARD 1: CANDIDATES */}
+            <div
+              onClick={() => setActiveTab('candidates')}
               style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 6,
-                padding: '7px 14px',
-                borderRadius: 9999,
-                fontSize: '12px',
-                fontWeight: isActive ? 600 : 500,
-                border: 'none',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
                 cursor: 'pointer',
-                backgroundColor: isActive ? 'var(--color-primary, #2A1C16)' : 'transparent',
-                color: isActive ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                transition: 'all 0.15s ease',
-                whiteSpace: 'nowrap',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
               }}
+              className="hover-lift"
             >
-              <Icon size={14} />
-              <span>{tab.label}</span>
-            </button>
-          );
-        })}
-      </div>
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
+                    <IconUsers size={22} />
+                  </div>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                    {activeCandidatesList.length} Candidates
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Candidate Profiles &amp; Standings
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Manage candidate profiles, running mates, credentials, and live verified vote tallies across all elections.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Manage Candidates</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 2: ELECTIONS */}
+            <div
+              onClick={() => setActiveTab('elections')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(201, 154, 39, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
+                    <IconClock size={22} />
+                  </div>
+                  <span className="badge badge-mustard font-mono" style={{ fontSize: '11px' }}>
+                    {elections.length} Elections
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Elections &amp; Timelines
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Configure election events, scheduled dates, polling unit targets, and active monitoring statuses.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Configure Elections</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 3: WEBSITE CONTENT CMS */}
+            <div
+              onClick={() => setActiveTab('cms')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
+                    <IconFileText size={22} />
+                  </div>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                    Live CMS
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Website Content CMS
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Edit portal headlines, breaking news ticker bulletins, mission statements, and transparency notices.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Edit Site Content</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 4: PARTIES */}
+            <div
+              onClick={() => setActiveTab('parties')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
+                    <IconLayers size={22} />
+                  </div>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                    {parties.length} Parties
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Political Parties Registry
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Manage recognized political parties, official acronyms, brand colors, and party emblem logos.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Manage Parties</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 5: RESULTS LEDGER */}
+            <div
+              onClick={() => setActiveTab('results')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
+                    <IconBarChart2 size={22} />
+                  </div>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                    {results.length} Submissions
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Polling Unit Results Ledger
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Inspect certified Form EC8A returns, photographic sheets, arithmetic audits, and revisions.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Inspect Results Ledger</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 6: LGA COLLATION OVERRIDES */}
+            <div
+              onClick={() => setActiveTab('lga_collation')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(201, 154, 39, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
+                    <IconMapPin size={22} />
+                  </div>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                    33 LGAs
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  LGA Collation Overrides
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Live administrative status, leading candidate allocations, and collation completion per LGA.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Configure Collation</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 7: USERS & OBSERVERS */}
+            <div
+              onClick={() => setActiveTab('users')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
+                    <IconShield size={22} />
+                  </div>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                    {users.length} Users
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Users &amp; Observers Directory
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Provision observer credentials, supervisor assignments, security clearance, and account access.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Manage Users</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 8: PUSH & BROADCAST ALERTS */}
+            <div
+              onClick={() => setActiveTab('push_dispatcher')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(217, 119, 6, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
+                    <IconSend size={22} />
+                  </div>
+                  <span className="badge badge-review font-mono" style={{ fontSize: '11px' }}>
+                    Push Sentinel
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Push Notifications &amp; Alerts
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Dispatch critical operational alerts, security directives, and system broadcast notifications.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Open Push Dispatcher</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* CARD 9: LIVE SYSTEM AUDIT TRAIL */}
+            <div
+              onClick={() => setActiveTab('audit_logs')}
+              style={{
+                backgroundColor: '#FFFFFF',
+                border: '1.5px solid var(--color-status-verified, #16A34A)',
+                borderRadius: 'var(--radius-xl, 24px)',
+                padding: '24px',
+                cursor: 'pointer',
+                transition: 'all 0.2s ease',
+                boxShadow: '0 4px 14px rgba(22, 163, 74, 0.08)',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+              }}
+              className="hover-lift"
+            >
+              <div>
+                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
+                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(22, 163, 74, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
+                    <IconCheckCircle size={22} />
+                  </div>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                    {liveAuditLogs.length} Events Live
+                  </span>
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Live System Audit Trail
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Immutable live audit log capturing real-time reviewer approvals, station readiness, incidents, and CMS adjustments.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-status-verified)', fontWeight: 700, fontSize: '13px' }}>
+                <span>Inspect Live Audit Trail</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* ============================================================ */}
       {/* TAB 1: CANDIDATES CRUD */}
       {/* ============================================================ */}
       {activeTab === 'candidates' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Candidate Profiles &amp; Credentials</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Candidate Profiles &amp; Credentials</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Full CRUD control for candidates, running mates, ages, genders, and educational qualifications.
-              </p>
             </div>
 
             <div className="flex items-center gap-3 flex-wrap">
@@ -1079,12 +1492,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {activeTab === 'elections' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Elections &amp; Timelines</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
               <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Elections Catalog &amp; Election Dates</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Configure elections, change scheduled voting dates, scopes, and active statuses.
-              </p>
             </div>
 
             <div className="flex items-center gap-3">
@@ -1185,12 +1609,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {activeTab === 'cms' && (
         <form onSubmit={handleSaveCms} className="flex flex-col gap-6">
           <div className="card" style={{ padding: 24 }}>
+            {/* Sub-view Navigation Bar */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+              <button
+                type="button"
+                onClick={() => setActiveTab('home')}
+                className="btn btn-secondary"
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+              >
+                <IconArrowLeft size={16} />
+                <span>Back to Dashboard Home</span>
+              </button>
+              <span className="badge badge-neutral font-mono">Website Content CMS</span>
+            </div>
+
             <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
               <div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Website Content Management (CMS)</h2>
-                <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Edit words, headlines, subtitles, notices, and contact information across the entire website.
-                </p>
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Website Content Management (CMS)</h2>
               </div>
 
               <div className="flex items-center gap-3">
@@ -1229,9 +1664,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <h3 style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)', textTransform: 'uppercase', letterSpacing: '0.04em', margin: 0 }}>
                     0. Website Media, Logo &amp; Visual Brand Assets
                   </h3>
-                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', margin: '4px 0 0 0' }}>
-                    Manage the institutional mission logo, authentic Oyo State map image, and hero background media. Photos upload directly to Cloudinary.
-                  </p>
                 </div>
                 <span className="badge badge-verified" style={{ fontSize: '10.5px' }}>
                   CLOUDINARY STORAGE SYNC
@@ -1634,12 +2066,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {activeTab === 'parties' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Political Parties Registry</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Registered Political Parties</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Add, edit acronyms, and configure brand color hex codes for all electoral parties.
-              </p>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Registered Political Parties</h2>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -1732,12 +2175,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {activeTab === 'results' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Results Ledger</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Polling Unit Submissions &amp; Manual Overrides</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Manually record Form EC8A returns or audit figures with instant arithmetic balance validation.
-              </p>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Polling Unit Submissions &amp; Manual Overrides</h2>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -1829,12 +2283,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {activeTab === 'lga_collation' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">LGA Collation Overrides</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>LGA Collation Management &amp; Return Overrides</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Manually adjust leading party, candidate votes, turnout, and certification for all 33 LGAs.
-              </p>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>LGA Collation Management &amp; Return Overrides</h2>
             </div>
             <button
               type="button"
@@ -1922,12 +2387,23 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {activeTab === 'users' && (
         <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Users &amp; Observers</span>
+          </div>
+
           <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 20 }}>
             <div>
-              <h2 style={{ fontSize: '1.25rem', fontWeight: 800 }}>Role-Gated Operational Accounts &amp; LGA Rosters</h2>
-              <p style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                Full CRUD control for personnel, supervisors, and reviewers with strict LGA isolation and Supabase synchronization.
-              </p>
+              <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>Role-Gated Operational Accounts &amp; LGA Rosters</h2>
             </div>
 
             <div className="flex items-center gap-3 flex-wrap">
@@ -2157,44 +2633,182 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       )}
 
       {/* ============================================================ */}
-      {/* TAB 8: AUDIT TRAIL */}
+      {/* TAB 8: LIVE AUDIT TRAIL */}
       {/* ============================================================ */}
       {activeTab === 'audit_logs' && (
         <div className="card" style={{ padding: 24 }}>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 800, marginBottom: 4 }}>System Audit Logs</h2>
-          <p style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: 20 }}>
-            Immutable administrative event log capturing configuration adjustments and certification actions.
-          </p>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-verified font-mono">Live Audit Trail</span>
+          </div>
 
-          <div className="flex flex-col gap-3">
-            {[
-              { time: 'Just now', action: 'APM set as default projected winner across Oyo State 2027 General Elections', user: 'Olufunke Williams (Admin)' },
-              { time: '5 mins ago', action: 'Published live updates to Candidate Standings table', user: 'System Sentinel' },
-              { time: '14 mins ago', action: 'Form EC8A mathematical audit passed for PU 001 Agodi Post Office', user: 'Dr. Kehinde Ojo (Reviewer)' },
-              { time: '35 mins ago', action: 'Reconciled 33 LGAs geographic map coordinates', user: 'Engr. Taiwo Adeleke' },
-            ].map((log, idx) => (
-              <div
-                key={idx}
-                style={{
-                  padding: '12px 16px',
-                  backgroundColor: 'var(--bg-surface-raised)',
-                  borderRadius: 8,
-                  border: '1px solid var(--border-subtle)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  fontSize: '12.5px',
-                }}
-              >
-                <div>
-                  <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>{log.action}</div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Triggered by: {log.user}</div>
-                </div>
-                <span className="font-mono text-muted" style={{ fontSize: '11px' }}>
-                  {log.time}
+          <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 16 }}>
+            <div>
+              <div className="flex items-center gap-3">
+                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>System Audit Logs</h2>
+                <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                  <span className="status-dot status-dot-live" style={{ marginRight: 5 }} />
+                  {liveAuditLogs.length} Events Live
                 </span>
               </div>
-            ))}
+            </div>
+
+            <div className="flex items-center gap-2 flex-wrap">
+              <div style={{ position: 'relative', width: 220 }}>
+                <IconSearch size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
+                <input
+                  type="text"
+                  placeholder="Search live audit events..."
+                  value={auditFilterQuery}
+                  onChange={(e) => setAuditFilterQuery(e.target.value)}
+                  className="form-input"
+                  style={{ height: 38, paddingLeft: 32, fontSize: '12px' }}
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  appendAuditLog('Manual administrative audit seal verified', 'Super Admin (Manual Trigger)', 'CONFIG');
+                  showToast('Recorded new manual audit checkpoint');
+                }}
+                className="btn btn-primary btn-sm"
+                style={{ height: 38, padding: '0 14px', fontSize: '12px', gap: 6 }}
+              >
+                <IconCheckCircle size={14} />
+                <span>Log Checkpoint</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  if (confirm('Reset live audit log entries back to system defaults?')) {
+                    setLiveAuditLogs(INITIAL_AUDIT_LOGS);
+                    if (typeof window !== 'undefined') {
+                      localStorage.setItem('oyo_live_audit_logs_v3', JSON.stringify(INITIAL_AUDIT_LOGS));
+                    }
+                    showToast('Reset audit log to defaults');
+                  }
+                }}
+                className="btn btn-secondary btn-sm"
+                style={{ height: 38, padding: '0 12px', fontSize: '12px', gap: 6 }}
+                title="Reset live audit trail"
+              >
+                <IconRefresh size={14} />
+                <span>Reset</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Category Filter Pills */}
+          <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: 16 }}>
+            {(['ALL', 'RESULT', 'READINESS', 'INCIDENT', 'BROADCAST', 'AUDIT', 'CONFIG'] as const).map((cat) => {
+              const count = cat === 'ALL' ? liveAuditLogs.length : liveAuditLogs.filter((l) => l.category === cat).length;
+              return (
+                <button
+                  key={cat}
+                  type="button"
+                  onClick={() => setAuditFilterCategory(cat)}
+                  className={`btn btn-sm ${auditFilterCategory === cat ? 'btn-primary' : 'btn-secondary'}`}
+                  style={{
+                    height: 28,
+                    padding: '0 10px',
+                    fontSize: '11px',
+                    borderRadius: 9999,
+                    fontWeight: 700,
+                  }}
+                >
+                  <span>{cat}</span>
+                  <span style={{ opacity: 0.7, marginLeft: 4, fontFamily: 'var(--font-mono)' }}>({count})</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Live Audit Log List */}
+          <div className="flex flex-col gap-2.5">
+            {filteredAuditLogs.length === 0 ? (
+              <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                No audit entries match your active filter.
+              </div>
+            ) : (
+              filteredAuditLogs.map((log) => {
+                const categoryColor =
+                  log.category === 'RESULT'
+                    ? { bg: 'rgba(5, 177, 105, 0.1)', text: 'var(--color-status-verified)', border: 'rgba(5, 177, 105, 0.25)' }
+                    : log.category === 'INCIDENT'
+                    ? { bg: 'rgba(239, 68, 68, 0.1)', text: 'var(--color-status-critical)', border: 'rgba(239, 68, 68, 0.25)' }
+                    : log.category === 'READINESS'
+                    ? { bg: 'rgba(59, 130, 246, 0.1)', text: '#2563EB', border: 'rgba(59, 130, 246, 0.25)' }
+                    : log.category === 'BROADCAST'
+                    ? { bg: 'rgba(168, 85, 247, 0.1)', text: '#9333EA', border: 'rgba(168, 85, 247, 0.25)' }
+                    : { bg: 'rgba(201, 154, 39, 0.1)', text: 'var(--color-mustard)', border: 'rgba(201, 154, 39, 0.25)' };
+
+                return (
+                  <div
+                    key={log.id}
+                    style={{
+                      padding: '12px 16px',
+                      backgroundColor: '#FFFFFF',
+                      borderRadius: 10,
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 16,
+                      fontSize: '12.5px',
+                      transition: 'all 0.15s ease',
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
+                      <span
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          padding: '2px 8px',
+                          borderRadius: 6,
+                          fontSize: '10px',
+                          fontWeight: 800,
+                          letterSpacing: '0.04em',
+                          backgroundColor: categoryColor.bg,
+                          color: categoryColor.text,
+                          border: `1px solid ${categoryColor.border}`,
+                          flexShrink: 0,
+                          fontFamily: 'var(--font-mono)',
+                        }}
+                      >
+                        {log.category}
+                      </span>
+                      <div style={{ minWidth: 0, flex: 1 }}>
+                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
+                          {log.action}
+                        </div>
+                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                          Triggered by: <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{log.user}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
+                      <span className="font-mono" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                        {log.time}
+                      </span>
+                      <span className="font-mono text-muted" style={{ fontSize: '9.5px', opacity: 0.7 }}>
+                        {log.id.substring(0, 14)}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })
+            )}
           </div>
         </div>
       )}
@@ -2202,7 +2816,24 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {/* TAB: PUSH NOTIFICATION & BROADCAST CONSOLE (TASK 15) */}
       {/* ============================================================ */}
-      {activeTab === 'push_dispatcher' && <AdminPushDispatcher />}
+      {activeTab === 'push_dispatcher' && (
+        <div className="card" style={{ padding: 24 }}>
+          {/* Sub-view Navigation Bar */}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
+            <button
+              type="button"
+              onClick={() => setActiveTab('home')}
+              className="btn btn-secondary"
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
+            >
+              <IconArrowLeft size={16} />
+              <span>Back to Dashboard Home</span>
+            </button>
+            <span className="badge badge-neutral font-mono">Push Notifications &amp; Alerts</span>
+          </div>
+          <AdminPushDispatcher />
+        </div>
+      )}
       {/* MODAL 1: ADD / EDIT CANDIDATE */}
       {/* ============================================================ */}
       {isCandidateModalOpen && (

@@ -47,7 +47,7 @@ function ResultsExplorerContent() {
   const [internalElectionId, setInternalElectionId] = useState<string>('elec-oyo-gov-2027');
   const selectedElectionId = qElection || internalElectionId;
 
-  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits } = useElectionData();
+  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits, results } = useElectionData();
 
   // Geographic drill-down state
   const [selectedLgaId, setSelectedLgaId] = useState<string | null>(null);
@@ -127,7 +127,7 @@ function ResultsExplorerContent() {
   const filteredLgaRows = useMemo(() => {
     return eligibleLgas.map((lga) => {
       const lgaPUs = allCurrentPus.filter((p) => p.lga_id === lga.id);
-      const lgaVotes = calculateLgaVotes(lga, currentElection.id, lgaPUs, activeElectionCandidates);
+      const lgaVotes = calculateLgaVotes(lga, currentElection.id, lgaPUs, activeElectionCandidates, results);
       const row = MOCK_LGA_STATUS_ROWS.find((r) => r.lga.id === lga.id);
 
       return {
@@ -158,7 +158,7 @@ function ResultsExplorerContent() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [eligibleLgas, allCurrentPus, currentElection.id, activeElectionCandidates, searchQuery, verificationFilter]);
+  }, [eligibleLgas, allCurrentPus, currentElection.id, activeElectionCandidates, searchQuery, verificationFilter, results]);
 
   // Wards for selected LGA (All 351 wards from Supabase / Local)
   const availableWards = useMemo(() => {
@@ -191,7 +191,7 @@ function ResultsExplorerContent() {
 
   // Polling unit inspection click: builds verified Form EC8A Result container for active election
   const handleInspectPu = (pu: PollingUnit) => {
-    const inspected = getPuResultForInspection(pu, currentElection, activeElectionCandidates);
+    const inspected = getPuResultForInspection(pu, currentElection, activeElectionCandidates, results);
     setInspectedResult(inspected);
   };
 
@@ -925,7 +925,7 @@ function ResultsExplorerContent() {
                     ) : (
                       availableWards.map((w, idx) => {
                         const wardPUs = allCurrentPus.filter((pu) => pu.ward_id === w.id);
-                        const wardVotes = calculateWardVotes(w, currentElection.id, wardPUs, activeElectionCandidates);
+                        const wardVotes = calculateWardVotes(w, currentElection.id, wardPUs, activeElectionCandidates, results);
                         const lead = wardVotes.leadingCandidate;
 
                         return (
@@ -1085,7 +1085,7 @@ function ResultsExplorerContent() {
                       </tr>
                     ) : (
                       availablePUs.map((pu, idx) => {
-                        const puVotes = calculatePuVotes(pu, currentElection.id, activeElectionCandidates);
+                        const puVotes = calculatePuVotes(pu, currentElection.id, activeElectionCandidates, results);
                         const lead = puVotes.leadingCandidate;
 
                         return (
