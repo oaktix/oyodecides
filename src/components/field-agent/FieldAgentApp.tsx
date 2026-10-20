@@ -108,16 +108,30 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
   const [sosSent, setSosSent] = useState(false);
 
-  // Prevent background scroll while any full-screen popup modal is visible
+  // Prevent background scroll and touch bleeding while any full-screen popup modal is visible
   useEffect(() => {
     if (showMorningSelfieModal || showSubmissionSelfieModal || reportingCategory || isSosModalOpen) {
-      const prevOverflow = document.body.style.overflow;
-      const prevTouchAction = document.body.style.touchAction;
+      const prevDocOverflow = document.documentElement.style.overflow;
+      const prevBodyOverflow = document.body.style.overflow;
+      const prevBodyOverscroll = document.body.style.overscrollBehavior;
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
+      document.body.style.overscrollBehavior = 'none';
+
+      const handleTouchMove = (e: TouchEvent) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.field-agent-modal-scroll-area') && !target.closest('.camera-modal-scroll-area')) {
+          e.preventDefault();
+        }
+      };
+
+      window.addEventListener('touchmove', handleTouchMove, { passive: false });
+
       return () => {
-        document.body.style.overflow = prevOverflow;
-        document.body.style.touchAction = prevTouchAction;
+        document.documentElement.style.overflow = prevDocOverflow;
+        document.body.style.overflow = prevBodyOverflow;
+        document.body.style.overscrollBehavior = prevBodyOverscroll;
+        window.removeEventListener('touchmove', handleTouchMove);
       };
     }
   }, [showMorningSelfieModal, showSubmissionSelfieModal, reportingCategory, isSosModalOpen]);
@@ -1169,8 +1183,6 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       {mounted && typeof document !== 'undefined' && reportingCategory
         ? createPortal(
             <div
-              role="dialog"
-              aria-modal="true"
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1178,41 +1190,69 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 right: 0,
                 bottom: 0,
                 width: '100vw',
-                height: '100vh',
-                minHeight: '100dvh',
+                height: '100dvh',
                 zIndex: 999980,
-                backgroundColor: 'rgba(42, 28, 22, 0.7)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 'clamp(12px, 3vw, 24px)',
-                overflowY: 'auto',
-                overscrollBehavior: 'contain',
-                boxSizing: 'border-box',
+                pointerEvents: 'auto',
               }}
-              onClick={() => setReportingCategory(null)}
             >
+              {/* Layer 1: Backdrop Overlay */}
               <div
-                className="animate-fade-in"
+                role="presentation"
+                onClick={() => setReportingCategory(null)}
                 style={{
-                  width: '100%',
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100vw',
+                  height: '100dvh',
+                  backgroundColor: 'rgba(20, 12, 8, 0.85)',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  touchAction: 'none',
+                  overscrollBehavior: 'none',
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Layer 2: Mathematically Centered Card */}
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="modal-center-card animate-fade-in"
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  WebkitTransform: 'translate(-50%, -50%)',
+                  width: 'calc(100vw - 28px)',
                   maxWidth: 520,
-                  backgroundColor: '#FFFFFF',
+                  maxHeight: 'calc(100dvh - 36px)',
+                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
                   borderRadius: 'clamp(16px, 2vw, 24px)',
-                  padding: 'clamp(18px, 3vw, 28px)',
-                  border: '1px solid #ECE6DC',
-                  boxShadow: '0 20px 50px -10px rgba(42, 28, 22, 0.25)',
-                  margin: 'auto',
-                  maxHeight: 'min(92vh, 92dvh)',
-                  overflowY: 'auto',
-                  position: 'relative',
+                  border: '1px solid var(--border-default, #ECE6DC)',
+                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  zIndex: 2,
                   boxSizing: 'border-box',
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+                {/* Header (Pinned) */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                  }}
+                >
                   <div>
                     <span
                       className="font-mono"
@@ -1242,8 +1282,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       height: 36,
                       padding: '0 12px',
                       borderRadius: 9999,
-                      border: '1px solid #ECE6DC',
-                      background: '#FAF8F2',
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      background: 'var(--bg-surface-raised, #FAF8F2)',
                       color: 'var(--text-primary)',
                       fontWeight: 600,
                       fontSize: '12px',
@@ -1255,7 +1295,21 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   </button>
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {/* Body (Scrollable inside card if screen is short) */}
+                <div
+                  className="field-agent-modal-scroll-area"
+                  style={{
+                    padding: '18px 20px',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 14,
+                    flex: '1 1 auto',
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehavior: 'contain',
+                  }}
+                >
                   <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
                     Field Observation Notes &amp; Numbers
                   </label>
@@ -1323,8 +1377,6 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       {mounted && typeof document !== 'undefined' && isSosModalOpen
         ? createPortal(
             <div
-              role="dialog"
-              aria-modal="true"
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1332,50 +1384,78 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 right: 0,
                 bottom: 0,
                 width: '100vw',
-                height: '100vh',
-                minHeight: '100dvh',
+                height: '100dvh',
                 zIndex: 999985,
-                backgroundColor: 'rgba(42, 28, 22, 0.75)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 'clamp(12px, 3vw, 24px)',
-                overflowY: 'auto',
-                overscrollBehavior: 'contain',
-                boxSizing: 'border-box',
+                pointerEvents: 'auto',
               }}
-              onClick={() => setIsSosModalOpen(false)}
             >
+              {/* Layer 1: Backdrop Overlay */}
               <div
-                className="animate-fade-in"
+                role="presentation"
+                onClick={() => setIsSosModalOpen(false)}
                 style={{
-                  width: '100%',
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100vw',
+                  height: '100dvh',
+                  backgroundColor: 'rgba(38, 10, 10, 0.88)',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  touchAction: 'none',
+                  overscrollBehavior: 'none',
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Layer 2: Mathematically Centered Dialog Card */}
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="modal-center-card animate-fade-in"
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  WebkitTransform: 'translate(-50%, -50%)',
+                  width: 'calc(100vw - 28px)',
                   maxWidth: 480,
-                  backgroundColor: '#FFFFFF',
+                  maxHeight: 'calc(100dvh - 36px)',
+                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
                   borderRadius: 'clamp(16px, 2vw, 24px)',
-                  padding: 'clamp(18px, 3vw, 28px)',
                   border: '2px solid var(--color-status-critical)',
-                  boxShadow: '0 25px 60px -10px rgba(220, 38, 38, 0.35)',
-                  margin: 'auto',
-                  maxHeight: 'min(92vh, 92dvh)',
-                  overflowY: 'auto',
-                  position: 'relative',
+                  boxShadow: '0 25px 60px -10px rgba(220, 38, 38, 0.45)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  zIndex: 2,
                   boxSizing: 'border-box',
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between mb-3">
+                {/* Header (Pinned) */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                  }}
+                >
                   <div className="flex items-center gap-3">
-                    <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                      <IconAlertOctagon size={24} />
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <IconAlertOctagon size={22} />
                     </div>
                     <div>
-                      <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--color-status-critical)', margin: 0 }}>
+                      <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-status-critical)', margin: 0 }}>
                         Trigger Emergency SOS?
                       </h3>
-                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
                         Immediate Priority Escalation Broadcast
                       </div>
                     </div>
@@ -1388,11 +1468,11 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 4,
-                      height: 36,
+                      height: 34,
                       padding: '0 12px',
                       borderRadius: 9999,
-                      border: '1px solid #ECE6DC',
-                      background: '#FAF8F2',
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      background: 'var(--bg-surface-raised, #FAF8F2)',
                       color: 'var(--text-primary)',
                       fontWeight: 600,
                       fontSize: '12px',
@@ -1404,11 +1484,35 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   </button>
                 </div>
 
-                <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: '14px 0 20px' }}>
-                  This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
-                </p>
+                {/* Body (Scrollable inside card if needed) */}
+                <div
+                  className="field-agent-modal-scroll-area"
+                  style={{
+                    padding: '18px 20px',
+                    flex: '1 1 auto',
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehavior: 'contain',
+                  }}
+                >
+                  <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: 0 }}>
+                    This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
+                  </p>
+                </div>
 
-                <div className="flex justify-end gap-2">
+                {/* Footer (Pinned) */}
+                <div
+                  style={{
+                    padding: '14px 20px',
+                    borderTop: '1px solid var(--border-subtle, #ECE6DC)',
+                    display: 'flex',
+                    justifyContent: 'flex-end',
+                    gap: 10,
+                    flexShrink: 0,
+                    background: 'var(--bg-surface, #FFFFFF)',
+                  }}
+                >
                   <button
                     type="button"
                     onClick={() => setIsSosModalOpen(false)}
@@ -1416,7 +1520,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       height: 42,
                       padding: '0 18px',
                       borderRadius: 9999,
-                      border: '1px solid #ECE6DC',
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
                       background: '#FAF8F2',
                       color: 'var(--text-primary)',
                       fontWeight: 600,
@@ -1446,8 +1550,6 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       {mounted && typeof document !== 'undefined' && showMorningSelfieModal
         ? createPortal(
             <div
-              role="dialog"
-              aria-modal="true"
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1455,41 +1557,69 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 right: 0,
                 bottom: 0,
                 width: '100vw',
-                height: '100vh',
-                minHeight: '100dvh',
+                height: '100dvh',
                 zIndex: 999990,
-                backgroundColor: 'rgba(42, 28, 22, 0.7)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 'clamp(12px, 3vw, 24px)',
-                overflowY: 'auto',
-                overscrollBehavior: 'contain',
-                boxSizing: 'border-box',
+                pointerEvents: 'auto',
               }}
-              onClick={() => setShowMorningSelfieModal(false)}
             >
+              {/* Layer 1: Backdrop Overlay */}
               <div
-                className="animate-fade-in"
+                role="presentation"
+                onClick={() => setShowMorningSelfieModal(false)}
                 style={{
-                  width: '100%',
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100vw',
+                  height: '100dvh',
+                  backgroundColor: 'rgba(20, 12, 8, 0.85)',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  touchAction: 'none',
+                  overscrollBehavior: 'none',
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Layer 2: Mathematically Centered Dialog Card */}
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="modal-center-card animate-fade-in"
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  WebkitTransform: 'translate(-50%, -50%)',
+                  width: 'calc(100vw - 28px)',
                   maxWidth: 500,
-                  backgroundColor: '#FFFFFF',
+                  maxHeight: 'calc(100dvh - 36px)',
+                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
                   borderRadius: 'clamp(16px, 2vw, 24px)',
-                  padding: 'clamp(18px, 3vw, 24px)',
-                  border: '1px solid #ECE6DC',
-                  boxShadow: '0 20px 50px -10px rgba(42, 28, 22, 0.25)',
-                  margin: 'auto',
-                  maxHeight: 'min(92vh, 92dvh)',
-                  overflowY: 'auto',
-                  position: 'relative',
+                  border: '1px solid var(--border-default, #ECE6DC)',
+                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  overflow: 'hidden',
+                  zIndex: 2,
                   boxSizing: 'border-box',
                 }}
                 onClick={(e) => e.stopPropagation()}
               >
-                <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+                {/* Header (Pinned) */}
+                <div
+                  style={{
+                    padding: '16px 20px',
+                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    flexShrink: 0,
+                  }}
+                >
                   <div>
                     <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
                       STEP 1 VERIFICATION
@@ -1509,8 +1639,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                       height: 36,
                       padding: '0 12px',
                       borderRadius: 9999,
-                      border: '1px solid #ECE6DC',
-                      background: '#FAF8F2',
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      background: 'var(--bg-surface-raised, #FAF8F2)',
                       color: 'var(--text-primary)',
                       fontWeight: 600,
                       fontSize: '12px',
@@ -1522,18 +1652,31 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   </button>
                 </div>
 
-                <CameraUpload
-                  label="Live Face Capture at Polling Unit"
-                  helperText="Position your face clearly in the camera view to verify your identity and morning presence."
-                  initialImageUrl={morningSelfieUrl || undefined}
-                  folder="oyo_agent_selfies"
-                  required
-                  onUploadComplete={(url) => {
-                    setMorningSelfieUrl(url);
-                    setMorningSelfieTaken(true);
-                    setShowMorningSelfieModal(false);
+                {/* Body (Scrollable inside card if needed) */}
+                <div
+                  className="field-agent-modal-scroll-area"
+                  style={{
+                    padding: '18px 20px',
+                    flex: '1 1 auto',
+                    minHeight: 0,
+                    overflowY: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehavior: 'contain',
                   }}
-                />
+                >
+                  <CameraUpload
+                    label="Live Face Capture at Polling Unit"
+                    helperText="Position your face clearly in the camera view to verify your identity and morning presence."
+                    initialImageUrl={morningSelfieUrl || undefined}
+                    folder="oyo_agent_selfies"
+                    required
+                    onUploadComplete={(url) => {
+                      setMorningSelfieUrl(url);
+                      setMorningSelfieTaken(true);
+                      setShowMorningSelfieModal(false);
+                    }}
+                  />
+                </div>
               </div>
             </div>,
             document.body

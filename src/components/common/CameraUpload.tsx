@@ -53,16 +53,30 @@ export function CameraUpload({
     setMounted(true);
   }, []);
 
-  // Lock background scroll when camera modal is open so it stays perfectly centered
+  // Lock background scroll and prevent touch scroll bleeding so modal remains perpetually centered
   useEffect(() => {
     if (isModalOpen) {
-      const prevOverflow = document.body.style.overflow;
-      const prevTouchAction = document.body.style.touchAction;
+      const handleTouchMove = (e: TouchEvent) => {
+        const target = e.target as HTMLElement;
+        if (!target.closest('.camera-modal-scroll-area')) {
+          e.preventDefault();
+        }
+      };
+
+      const prevDocOverflow = document.documentElement.style.overflow;
+      const prevBodyOverflow = document.body.style.overflow;
+      const prevBodyOverscroll = document.body.style.overscrollBehavior;
+      document.documentElement.style.overflow = 'hidden';
       document.body.style.overflow = 'hidden';
-      document.body.style.touchAction = 'none';
+      document.body.style.overscrollBehavior = 'none';
+
+      window.addEventListener('touchmove', handleTouchMove, { passive: false });
+
       return () => {
-        document.body.style.overflow = prevOverflow;
-        document.body.style.touchAction = prevTouchAction;
+        document.documentElement.style.overflow = prevDocOverflow;
+        document.body.style.overflow = prevBodyOverflow;
+        document.body.style.overscrollBehavior = prevBodyOverscroll;
+        window.removeEventListener('touchmove', handleTouchMove);
       };
     }
   }, [isModalOpen]);
@@ -362,8 +376,6 @@ export function CameraUpload({
       {mounted && typeof document !== 'undefined' && isModalOpen
         ? createPortal(
             <div
-              role="dialog"
-              aria-modal="true"
               style={{
                 position: 'fixed',
                 top: 0,
@@ -371,37 +383,55 @@ export function CameraUpload({
                 right: 0,
                 bottom: 0,
                 width: '100vw',
-                height: '100vh',
-                minHeight: '100dvh',
+                height: '100dvh',
                 zIndex: 999999,
-                backgroundColor: 'rgba(10, 6, 4, 0.88)',
-                backdropFilter: 'blur(10px)',
-                WebkitBackdropFilter: 'blur(10px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                padding: 'clamp(12px, 3vw, 24px)',
-                overflowY: 'auto',
-                overscrollBehavior: 'contain',
-                boxSizing: 'border-box',
+                pointerEvents: 'auto',
               }}
-              onClick={handleCloseModal}
             >
+              {/* Layer 1: Backdrop Overlay with Deep Dim & Blur */}
               <div
+                role="presentation"
+                onClick={handleCloseModal}
                 style={{
+                  position: 'fixed',
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  width: '100vw',
+                  height: '100dvh',
+                  backgroundColor: 'rgba(10, 6, 4, 0.88)',
+                  backdropFilter: 'blur(14px)',
+                  WebkitBackdropFilter: 'blur(14px)',
+                  touchAction: 'none',
+                  overscrollBehavior: 'none',
+                  zIndex: 1,
+                }}
+              />
+
+              {/* Layer 2: Mathematically Centered Dialog Card */}
+              <div
+                role="dialog"
+                aria-modal="true"
+                className="modal-center-card animate-fade-in"
+                style={{
+                  position: 'fixed',
+                  top: '50%',
+                  left: '50%',
+                  transform: 'translate(-50%, -50%)',
+                  WebkitTransform: 'translate(-50%, -50%)',
                   backgroundColor: '#1F130E',
                   color: '#FAF8F2',
                   borderRadius: 'clamp(16px, 2vw, 24px)',
-                  width: '100%',
-                  maxWidth: 540,
-                  margin: 'auto',
+                  width: 'calc(100vw - 28px)',
+                  maxWidth: 520,
+                  maxHeight: 'calc(100dvh - 36px)',
                   border: '1px solid rgba(201, 154, 39, 0.45)',
-                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.85), 0 0 35px rgba(201, 154, 39, 0.15)',
-                  overflowY: 'auto',
+                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.92), 0 0 35px rgba(201, 154, 39, 0.2)',
                   display: 'flex',
                   flexDirection: 'column',
-                  maxHeight: 'min(92vh, 92dvh)',
-                  position: 'relative',
+                  overflow: 'hidden',
+                  zIndex: 2,
                   boxSizing: 'border-box',
                 }}
                 onClick={(e) => e.stopPropagation()}
@@ -457,6 +487,7 @@ export function CameraUpload({
 
                 {/* Modal Viewfinder Body */}
                 <div
+                  className="camera-modal-scroll-area"
                   style={{
                     padding: '16px',
                     background: '#0D0806',
@@ -466,8 +497,10 @@ export function CameraUpload({
                     justifyContent: 'center',
                     position: 'relative',
                     flex: '1 1 auto',
-                    minHeight: 180,
+                    minHeight: 0,
                     overflowY: 'auto',
+                    WebkitOverflowScrolling: 'touch',
+                    overscrollBehavior: 'contain',
                   }}
                 >
                   {permissionDenied ? (

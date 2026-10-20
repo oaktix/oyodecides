@@ -1615,11 +1615,21 @@ h1, h2, h3, .page-title { letter-spacing: -0.035em; }
   from { opacity: 0; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.animate-fade-in { animation: riseIn 360ms var(--ease-editorial) both; }
+.animate-rise-in { animation: riseIn 360ms var(--ease-editorial) both; }
+
+/* Centered Modal Card Locking Utility (Perpetually centered, immune to scroll and transform overrides) */
+.modal-center-card {
+  position: fixed !important;
+  top: 50% !important;
+  left: 50% !important;
+  transform: translate(-50%, -50%) !important;
+  -webkit-transform: translate(-50%, -50%) !important;
+  margin: 0 !important;
+}
 
 @media (prefers-reduced-motion: reduce) {
   .live-dot::after, .eyebrow-dot::after { animation: none; }
-  .animate-fade-in { animation: none; }
+  .animate-fade-in, .animate-rise-in { animation: none; }
 }
 
 /* ============================================================
