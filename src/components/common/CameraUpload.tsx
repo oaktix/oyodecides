@@ -330,10 +330,10 @@ export function CameraUpload({
       )}
 
       {/* Action Button */}
-      {!isImmutable ? (
+      {!capturedPreview && !isImmutable ? (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
           <button
-            id={capturedPreview ? 'btn-retake-camera' : 'btn-open-camera'}
+            id="btn-open-camera"
             data-testid="camera-open-btn"
             type="button"
             onClick={handleOpenModal}
@@ -353,22 +353,26 @@ export function CameraUpload({
             }}
           >
             <IconCamera size={16} />
-            <span>{capturedPreview ? 'Retake Live Photo' : buttonText}</span>
+            <span>{buttonText}</span>
           </button>
         </div>
       ) : (
         <div
           style={{
             fontSize: '12px',
-            color: 'var(--text-muted)',
-            fontStyle: 'italic',
+            color: 'var(--color-status-verified)',
+            fontWeight: 700,
             display: 'flex',
             alignItems: 'center',
             gap: 6,
+            background: 'var(--color-status-verified-bg)',
+            padding: '8px 12px',
+            borderRadius: 8,
+            border: '1px solid var(--color-status-verified-border)',
           }}
         >
-          <IconLock size={13} style={{ color: 'var(--color-status-verified)' }} />
-          <span>This submission is signed and immutable. Retakes are prohibited unless rejected by the Review Desk.</span>
+          <IconLock size={14} style={{ color: 'var(--color-status-verified)' }} />
+          <span>Image captured &amp; cryptographically sealed. Retakes or re-uploads are prohibited to prevent fraud.</span>
         </div>
       )}
 

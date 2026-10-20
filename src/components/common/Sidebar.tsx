@@ -21,6 +21,7 @@ import {
   IconSearch,
   IconSun,
   IconMoon,
+  IconClock,
 } from './Icons';
 
 import { OYO_LGAS } from '@/data/oyo-data';
@@ -116,7 +117,10 @@ export function Sidebar({
           {
             title: 'POLLING UNIT CONSOLE',
             items: [
-              { id: 'field-agent', label: 'My Polling Unit', icon: IconShield, badge: 'Agent', badgeType: 'mustard' },
+              { id: 'field-agent', label: 'Station Workspace', icon: IconShield, badge: 'Agent', badgeType: 'mustard' },
+              { id: 'results', label: 'Form EC8A Results', icon: IconFileText },
+              { id: 'messages', label: 'Supervisor Comms', icon: IconMessageSquare },
+              { id: 'audit', label: 'Sync Audit Ledger', icon: IconClock },
               { id: 'incidents', label: 'Report Incident / SOS', icon: IconAlertTriangle, badge: 'SOS', badgeType: 'critical' },
             ],
           },
@@ -127,8 +131,9 @@ export function Sidebar({
           {
             title: `FIELD SUPERVISION (${activeLgaName.toUpperCase()})`,
             items: [
-              { id: 'lga-desks', label: `My Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
               { id: 'supervisor', label: 'Field Team Roster', icon: IconUsers, badge: '4', badgeType: 'mustard' },
+              { id: 'messages', label: 'Agent Direct Comms', icon: IconMessageSquare },
+              { id: 'lga-desks', label: `My Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
               { id: 'incidents', label: `${activeLgaName} Incidents`, icon: IconAlertTriangle, badge: activeIncidentsCount > 0 ? `${activeIncidentsCount}` : null, badgeType: 'critical' },
               { id: 'situation-room', label: 'Sector Overview', icon: IconBarChart2 },
             ],
@@ -353,34 +358,12 @@ export function Sidebar({
             </div>
           )}
 
-          {/* Quick System Tools: Online Status & Theme Toggle */}
+          {/* Quick System Tools: Online Status */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11px', color: isOnline ? '#4ADE80' : '#F87171', fontWeight: 600 }}>
               <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: isOnline ? '#4ADE80' : '#F87171' }} />
-              <span>{isOnline ? 'Network Live' : 'Offline Mode'}</span>
+              <span>{isOnline ? 'Network Live (Sync Active)' : 'Offline Local Storage'}</span>
             </div>
-
-            <button
-              type="button"
-              onClick={toggleTheme}
-              style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: 5,
-                height: 28,
-                padding: '0 10px',
-                borderRadius: 9999,
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                color: '#FAF8F2',
-                fontSize: '11px',
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              {theme === 'light' ? <IconMoon size={12} /> : <IconSun size={12} />}
-              <span>{theme === 'light' ? 'Dark Mode' : 'Light Mode'}</span>
-            </button>
           </div>
         </div>
 

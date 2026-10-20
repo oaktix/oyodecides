@@ -161,27 +161,7 @@ export function PublicHeader() {
 
           {/* Action cluster: Theme, Results CTA, Portal Login */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            {/* Theme switcher */}
-            <button
-              type="button"
-              onClick={toggleTheme}
-              aria-label={`Switch to ${theme === 'light' ? 'dark' : 'light'} mode`}
-              style={{
-                width: 38,
-                height: 38,
-                borderRadius: '9999px',
-                border: '1px solid #DED8CE',
-                backgroundColor: '#FFFFFF',
-                color: '#5B616E',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                cursor: 'pointer',
-                transition: 'all 150ms ease',
-              }}
-            >
-              {theme === 'light' ? <IconMoon size={15} /> : <IconSun size={15} />}
-            </button>
+
 
             {!isResultsPage && (
               <Link

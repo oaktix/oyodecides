@@ -370,20 +370,6 @@ export function Header({
             ))}
           </div>
 
-          {/* Theme Toggle (Light / Dark Mode) */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="icon-pill"
-            aria-label={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
-            title={`Switch to ${theme === 'light' ? 'Dark' : 'Light'} Mode`}
-          >
-            {theme === 'light' ? (
-              <IconMoon size={16} style={{ color: 'var(--color-chocolate)' }} />
-            ) : (
-              <IconSun size={16} style={{ color: 'var(--color-mustard)' }} />
-            )}
-          </button>
 
           {/* Persona Dropdown Selector */}
           <div ref={dropdownRef} style={{ position: 'relative' }}>

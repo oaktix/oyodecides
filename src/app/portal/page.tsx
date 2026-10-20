@@ -212,6 +212,7 @@ export default function SituationRoomPortal() {
     if (currentRole === 'SUPERVISOR') {
       switch (activeTab) {
         case 'supervisor':
+        case 'messages':
           return <SupervisorView />;
         case 'incidents':
           return <IncidentsView />;
@@ -524,11 +525,17 @@ export default function SituationRoomPortal() {
         style={{
           background: '#FAF8F2',
           borderBottom: '1px solid #ECE6DC',
-          padding: '8px 20px',
+          padding: '8px clamp(12px, 2vw, 20px)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 10,
           fontSize: '12px',
+          width: '100%',
+          maxWidth: '100vw',
+          overflowX: 'hidden',
+          boxSizing: 'border-box',
         }}
       >
         <div className="flex items-center gap-3">

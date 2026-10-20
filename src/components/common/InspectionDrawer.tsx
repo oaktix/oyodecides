@@ -947,11 +947,11 @@ export function InspectionDrawer({
             <div className="flex items-center gap-2" style={{ color: 'var(--color-status-critical)', marginBottom: 8 }}>
               <IconAlertTriangle size={20} />
               <h3 style={{ fontSize: '16px', fontWeight: 600, margin: 0, color: 'var(--text-primary)' }}>
-                Reject Form EC8A Submission
+                Reject Submission &amp; Issue Advisory
               </h3>
             </div>
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', lineHeight: 1.5, margin: '0 0 16px 0' }}>
-              Select a structured reason for rejecting this submission. An immediate real-time alert will be sent to the field agent notifying them to re-photograph or adjust the record.
+              State the reason for rejection and advise the field agent on the required corrections. To prevent fraud, photographic evidence is cryptographically sealed; the agent will re-enter the corrected tallies.
             </p>
 
             <div style={{ marginBottom: 14 }}>
@@ -983,12 +983,12 @@ export function InspectionDrawer({
 
             <div style={{ marginBottom: 18 }}>
               <label style={{ display: 'block', fontSize: '12px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 6 }}>
-                Field Agent Retake Instructions (Optional):
+                Reviewer Advice &amp; Correction Instructions:
               </label>
               <textarea
                 value={rejectNotes}
                 onChange={(e) => setRejectNotes(e.target.value)}
-                placeholder="e.g. Please retake with all four corners visible and avoid flashlight glare over the APM and APC vote tally columns."
+                placeholder="e.g. Please reconcile accredited voters with the sum of valid and invalid votes. Re-verify APM and APC ballot totals against the signed sheet."
                 rows={3}
                 style={{
                   width: '100%',

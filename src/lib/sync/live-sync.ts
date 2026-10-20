@@ -17,7 +17,8 @@ export type LiveEventType =
   | 'AGENT_CHECKIN'
   | 'SOS_TRIGGERED'
   | 'SUBMISSION_REJECTED'
-  | 'AUDIT_APPROVED';
+  | 'AUDIT_APPROVED'
+  | 'CHAT_MESSAGE_SENT';
 
 export interface LiveSyncEvent {
   type: LiveEventType;

@@ -1,14 +1,15 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import {
   OYO_POLLING_UNITS,
   MOCK_USERS,
-  MOCK_MESSAGES,
   MOCK_INCIDENTS,
   DEMO_AGENT_ASSIGNMENT
 } from '@/data/oyo-data';
 import { Message, Profile } from '@/types';
+import { SupabaseDataService } from '@/lib/supabase/data-service';
+import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 import {
   IconUsers,
   IconCheck,
@@ -24,10 +25,36 @@ import {
 
 export function SupervisorView() {
   const [activeTab, setActiveTab] = useState<'agents' | 'incidents' | 'chat'>('agents');
-  const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES);
+  const [messages, setMessages] = useState<Message[]>([]);
   const [chatInput, setChatInput] = useState('');
   const [broadcastMessage, setBroadcastMessage] = useState('');
   const [broadcastSent, setBroadcastSent] = useState(false);
+
+  // Fetch initial messages and subscribe to real-time events
+  useEffect(() => {
+    let isCancelled = false;
+    SupabaseDataService.fetchMessages('conv-001').then((loaded) => {
+      if (!isCancelled) {
+        setMessages(loaded || []);
+      }
+    });
+
+    const unsub = subscribeToLiveEvents((event) => {
+      if (event.type === 'CHAT_MESSAGE_SENT' && event.payload) {
+        setMessages((prev) => {
+          if (prev.some((m) => m.id === event.payload.id || m.idempotency_key === event.payload.idempotency_key)) {
+            return prev;
+          }
+          return [...prev, event.payload];
+        });
+      }
+    });
+
+    return () => {
+      isCancelled = true;
+      unsub();
+    };
+  }, []);
 
   const mockAgents = [
     {
@@ -76,7 +103,7 @@ export function SupervisorView() {
     },
   ];
 
-  const handleSendMessage = (e: React.FormEvent) => {
+  const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!chatInput.trim()) return;
 
@@ -106,6 +133,13 @@ export function SupervisorView() {
 
     setMessages((prev) => [...prev, newMsg]);
     setChatInput('');
+
+    try {
+      await SupabaseDataService.sendMessage(newMsg);
+      broadcastLiveEvent('CHAT_MESSAGE_SENT', newMsg);
+    } catch (err) {
+      console.warn('Supervisor chat send error:', err);
+    }
   };
 
   const handleSendBroadcast = (e: React.FormEvent) => {
@@ -362,21 +396,29 @@ export function SupervisorView() {
             {/* Live Message Thread with Abayomi Balogun */}
             <div style={{ fontSize: '12.5px', fontWeight: 600, color: 'var(--text-primary)' }}>Direct Thread: Abayomi Balogun (PU 001)</div>
             <div className="chat-messages" style={{ maxHeight: 180, overflowY: 'auto', border: '1px solid #ECE6DC', borderRadius: '16px', padding: '12px', backgroundColor: '#FAF8F2' }}>
-              {messages.map((m) => {
-                const isMe = m.sender_id === 'user-supervisor-1';
-                return (
-                  <div
-                    key={m.id}
-                    className={`chat-bubble ${isMe ? 'chat-bubble-sent' : 'chat-bubble-received'}`}
-                    style={{ fontSize: '12.5px', borderRadius: 14 }}
-                  >
-                    <div>{m.content}</div>
-                    <div style={{ fontSize: '9px', opacity: 0.75, marginTop: '2px', textAlign: isMe ? 'right' : 'left' }}>
-                      {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+              {messages.length === 0 ? (
+                <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
+                  <IconMessageSquare size={24} style={{ margin: '0 auto 8px', opacity: 0.5 }} />
+                  <div style={{ fontWeight: 600 }}>No active messages with Abayomi Balogun</div>
+                  <div style={{ fontSize: '11.5px', marginTop: 4 }}>Type below to send instructions or queries to this polling unit agent.</div>
+                </div>
+              ) : (
+                messages.map((m) => {
+                  const isMe = m.sender_id === 'user-supervisor-1';
+                  return (
+                    <div
+                      key={m.id}
+                      className={`chat-bubble ${isMe ? 'chat-bubble-sent' : 'chat-bubble-received'}`}
+                      style={{ fontSize: '12.5px', borderRadius: 14 }}
+                    >
+                      <div>{m.content}</div>
+                      <div style={{ fontSize: '9px', opacity: 0.75, marginTop: '2px', textAlign: isMe ? 'right' : 'left' }}>
+                        {new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
 
             <form onSubmit={handleSendMessage} className="flex gap-2">
