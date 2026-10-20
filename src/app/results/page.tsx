@@ -41,7 +41,7 @@ function ResultsExplorerContent() {
   const [internalElectionId, setInternalElectionId] = useState<string>('elec-oyo-gov-2027');
   const selectedElectionId = qElection || internalElectionId;
 
-  const { elections, candidatesMap, lgaStatuses, siteContent } = useElectionData();
+  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits } = useElectionData();
 
   // Geographic drill-down state
   const [selectedLgaId, setSelectedLgaId] = useState<string | null>(null);
@@ -64,7 +64,7 @@ function ResultsExplorerContent() {
 
   // Derived current LGA and Ward objects
   const currentLga = OYO_LGAS.find((l) => l.id === selectedLgaId) || null;
-  const currentWard = OYO_WARDS.find((w) => w.id === selectedWardId) || null;
+  const currentWard = (wards || OYO_WARDS).find((w) => w.id === selectedWardId) || null;
 
   // Geographic scopes applicable to current election
   const eligibleLgas = useMemo(() => {
@@ -126,21 +126,23 @@ function ResultsExplorerContent() {
     });
   }, [eligibleLgas, searchQuery, verificationFilter]);
 
-  // Wards for selected LGA
+  // Wards for selected LGA (All 351 wards from Supabase)
   const availableWards = useMemo(() => {
     if (!selectedLgaId) return [];
-    return getWardsForLga(selectedLgaId);
-  }, [selectedLgaId]);
+    const pool = wards && wards.length > 0 ? wards : OYO_WARDS;
+    return pool.filter((w) => w.lga_id === selectedLgaId);
+  }, [wards, selectedLgaId]);
 
-  // Polling units for selected Ward or LGA
+  // Polling units for selected Ward or LGA (All 4,783 units from Supabase)
   const availablePUs = useMemo(() => {
+    const allPus = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
     let pus: PollingUnit[] = [];
     if (selectedWardId) {
-      pus = getPollingUnitsForWard(selectedWardId);
+      pus = allPus.filter((pu) => pu.ward_id === selectedWardId);
     } else if (selectedLgaId) {
-      pus = getPollingUnitsForLga(selectedLgaId);
+      pus = allPus.filter((pu) => pu.lga_id === selectedLgaId);
     } else {
-      pus = OYO_POLLING_UNITS.slice(0, 12);
+      pus = allPus;
     }
 
     const q = searchQuery.toLowerCase().trim();
@@ -153,7 +155,7 @@ function ResultsExplorerContent() {
       );
     }
     return pus;
-  }, [selectedLgaId, selectedWardId, searchQuery]);
+  }, [pollingUnits, selectedLgaId, selectedWardId, searchQuery]);
 
   // Polling unit inspection click
   const handleInspectPu = (pu: PollingUnit) => {
@@ -174,9 +176,9 @@ function ResultsExplorerContent() {
         total_votes_cast: Math.floor((pu.registered_voters || 700) * 0.64),
         valid_votes: Math.floor((pu.registered_voters || 700) * 0.64) - 8,
         invalid_votes: 8,
-        selfie_url: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+        selfie_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg',
         selfie_cloudinary_id: null,
-        result_sheet_url: 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=800&q=80',
+        result_sheet_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
         result_sheet_cloudinary_id: null,
         latitude: pu.latitude,
         longitude: pu.longitude,

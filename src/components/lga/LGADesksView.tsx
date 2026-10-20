@@ -14,7 +14,8 @@ export function LGADesksView({
   currentRole = 'OWNER',
   assignedLgaId = 'lga-ibadan-north',
 }: LGADesksViewProps) {
-  const isScopedRole = currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER';
+  const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
+  const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
   const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || OYO_LGAS[0];
 
   const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
@@ -22,7 +23,8 @@ export function LGADesksView({
   const [selectedLgaDetail, setSelectedLgaDetail] = useState<LGAStatusRow | null>(null);
   const [expandedLgaId, setExpandedLgaId] = useState<string | null>(null);
 
-  // If supervisor/reviewer, strictly filter to assigned LGA only
+  // If supervisor/reviewer with specific LGA, strictly filter to assigned LGA only.
+  // If supervisor assigned to 'all', they can supervise all 33 LGAs.
   const baseRows = isScopedRole
     ? MOCK_LGA_STATUS_ROWS.filter((row) => row.lga.id === assignedLga.id)
     : MOCK_LGA_STATUS_ROWS;
@@ -38,6 +40,55 @@ export function LGADesksView({
 
   return (
     <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
+      {/* ALL LGAS SUPERVISOR NOTICE */}
+      {isAllLgas && (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && (
+        <div
+          style={{
+            marginBottom: 'var(--space-6)',
+            padding: '14px 20px',
+            borderRadius: '16px',
+            backgroundColor: 'rgba(201, 154, 39, 0.1)',
+            border: '1px solid rgba(201, 154, 39, 0.3)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            flexWrap: 'wrap',
+            gap: 12,
+          }}
+        >
+          <div className="flex items-center gap-3">
+            <div
+              style={{
+                width: 36,
+                height: 36,
+                borderRadius: '50%',
+                backgroundColor: 'rgba(201, 154, 39, 0.2)',
+                color: 'var(--color-mustard, #C99A27)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <IconShield size={18} />
+            </div>
+            <div>
+              <div style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-primary)' }}>
+                Statewide Supervisory Jurisdiction: All 33 Local Governments Authorized
+              </div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
+                Full operational oversight active across Oyo South, Oyo Central, and Oyo North. You can inspect and supervise collation desks for any LGA.
+              </div>
+            </div>
+          </div>
+          <span
+            className="badge badge-mustard"
+            style={{ fontSize: '11px', padding: '4px 12px', fontWeight: 700 }}
+          >
+            STATEWIDE SUPERVISOR ACTIVE
+          </span>
+        </div>
+      )}
+
       {/* SCOPED ROLE JURISDICTION NOTICE */}
       {isScopedRole && (
         <div

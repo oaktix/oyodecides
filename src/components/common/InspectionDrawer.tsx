@@ -84,7 +84,7 @@ export function InspectionDrawer({
   };
 
   const handleDownload = () => {
-    const url = object.evidenceUrl || 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=1200&q=80';
+    const url = object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg';
     const link = document.createElement('a');
     link.href = url;
     link.download = getStandardizedFilename();
@@ -339,7 +339,7 @@ export function InspectionDrawer({
                     }}
                   >
                     <img
-                      src={object.evidenceUrl || 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=800&q=80'}
+                      src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
                       alt="Form EC8A Photographic Evidence"
                       style={{ width: '100%', maxHeight: 340, objectFit: 'contain' }}
                     />
@@ -566,7 +566,7 @@ export function InspectionDrawer({
                 }}
               >
                 <img
-                  src={object.evidenceUrl || 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=1200&q=80'}
+                  src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
                   alt="Form EC8A Sheet"
                   style={{ width: '100%', maxHeight: 480, objectFit: 'contain' }}
                 />
@@ -599,7 +599,7 @@ export function InspectionDrawer({
                   </div>
                   <div style={{ borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--border-default)', height: 210, background: '#000' }}>
                     <img
-                      src={object.morningSelfieUrl || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80'}
+                      src={object.morningSelfieUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg'}
                       alt="Morning Attendance Selfie"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
@@ -621,7 +621,7 @@ export function InspectionDrawer({
                   </div>
                   <div style={{ borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--border-default)', height: 210, background: '#000' }}>
                     <img
-                      src={object.submissionSelfieUrl || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'}
+                      src={object.submissionSelfieUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg'}
                       alt="Form EC8A Submission Selfie"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
@@ -902,7 +902,7 @@ export function InspectionDrawer({
             }}
           >
             <img
-              src={object.evidenceUrl || 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=1600&q=80'}
+              src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
               alt="Form EC8A High Resolution Inspection"
               style={{
                 maxWidth: '100%',

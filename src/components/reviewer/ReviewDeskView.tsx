@@ -67,8 +67,8 @@ export function ReviewDeskView() {
       partyEntries,
       agentName: r.agent?.full_name || 'Michael Ade',
       evidenceUrl: r.result_sheet_url || undefined,
-      morningSelfieUrl: r.morning_selfie_url || 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80',
-      submissionSelfieUrl: r.selfie_url || 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80',
+      morningSelfieUrl: r.morning_selfie_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg',
+      submissionSelfieUrl: r.selfie_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg',
       details: {
         accredited_voters: r.accredited_voters || 486,
         valid_votes: r.valid_votes || 474,

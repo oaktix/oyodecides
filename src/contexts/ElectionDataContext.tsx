@@ -16,8 +16,11 @@ import {
   MOCK_RESULTS,
   DemoAccount,
   DEMO_ACCOUNTS,
+  OYO_LGAS,
+  OYO_WARDS,
+  OYO_POLLING_UNITS,
 } from '@/data/oyo-data';
-import { Result } from '@/types';
+import { Result, Ward, PollingUnit, LGA } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
 
@@ -108,6 +111,16 @@ interface ElectionDataContextType {
   deleteUser: (id: string) => void;
   resetUsers: () => void;
 
+  // Administrative Hierarchy (Supabase Source of Truth)
+  lgas: LGA[];
+  wards: Ward[];
+  pollingUnits: PollingUnit[];
+  getWardsForLga: (lgaId?: string) => Ward[];
+  getPollingUnitsForWard: (wardId?: string) => PollingUnit[];
+  getPollingUnitsForLga: (lgaId?: string) => PollingUnit[];
+  loadWardsFromSupabase: (lgaId?: string) => Promise<Ward[] | null>;
+  loadPollingUnitsFromSupabase: (params?: { lgaId?: string; wardId?: string; search?: string; limit?: number; offset?: number }) => Promise<PollingUnit[] | null>;
+
   // State status
   isLoaded: boolean;
 }
@@ -137,6 +150,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(DEFAULT_ANNOUNCEMENTS);
   const [users, setUsers] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
+  const [lgas, setLgas] = useState<LGA[]>(OYO_LGAS);
+  const [wards, setWards] = useState<Ward[]>(OYO_WARDS);
+  const [pollingUnits, setPollingUnits] = useState<PollingUnit[]>(OYO_POLLING_UNITS);
 
   // Load from localStorage & Supabase
   useEffect(() => {
@@ -183,6 +199,13 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         }
       });
 
+      SupabaseDataService.fetchParties().then((remoteParties) => {
+        if (remoteParties && remoteParties.length > 0) {
+          setParties(remoteParties);
+          saveToStorage(STORAGE_KEYS.PARTIES, remoteParties);
+        }
+      });
+
       SupabaseDataService.fetchSiteContent().then((remoteContent) => {
         if (remoteContent) {
           setSiteContent(remoteContent);
@@ -194,6 +217,24 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         if (remoteUsers && remoteUsers.length > 0) {
           setUsers(remoteUsers);
           saveToStorage(STORAGE_KEYS.USERS, remoteUsers);
+        }
+      });
+
+      SupabaseDataService.fetchLGAs().then((remoteLGAs) => {
+        if (remoteLGAs && remoteLGAs.length > 0) {
+          setLgas(remoteLGAs);
+        }
+      });
+
+      SupabaseDataService.fetchWards().then((remoteWards) => {
+        if (remoteWards && remoteWards.length > 0) {
+          setWards(remoteWards);
+        }
+      });
+
+      SupabaseDataService.fetchPollingUnits({ limit: 5000 }).then((remotePUs) => {
+        if (remotePUs && remotePUs.length > 0) {
+          setPollingUnits(remotePUs);
         }
       });
     } catch (e) {
@@ -538,6 +579,48 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     broadcastLiveEvent('USERS_UPDATED', DEMO_ACCOUNTS);
   }, []);
 
+  // ------------------------------------------------------------
+  // HIERARCHY HELPER QUERIES (351 Wards, 4,783 Polling Units)
+  // ------------------------------------------------------------
+  const getWardsForLga = useCallback((lgaId?: string) => {
+    if (!lgaId || lgaId === 'all') return wards;
+    return wards.filter((w) => w.lga_id === lgaId);
+  }, [wards]);
+
+  const getPollingUnitsForWard = useCallback((wardId?: string) => {
+    if (!wardId || wardId === 'all') return pollingUnits;
+    return pollingUnits.filter((pu) => pu.ward_id === wardId);
+  }, [pollingUnits]);
+
+  const getPollingUnitsForLga = useCallback((lgaId?: string) => {
+    if (!lgaId || lgaId === 'all') return pollingUnits;
+    return pollingUnits.filter((pu) => pu.lga_id === lgaId);
+  }, [pollingUnits]);
+
+  const loadWardsFromSupabase = useCallback(async (lgaId?: string) => {
+    const data = await SupabaseDataService.fetchWards(lgaId);
+    if (data && data.length > 0) {
+      setWards((prev) => {
+        const map = new Map(prev.map(w => [w.id, w]));
+        data.forEach(w => map.set(w.id, w));
+        return Array.from(map.values());
+      });
+    }
+    return data;
+  }, []);
+
+  const loadPollingUnitsFromSupabase = useCallback(async (params?: { lgaId?: string; wardId?: string; search?: string; limit?: number; offset?: number }) => {
+    const data = await SupabaseDataService.fetchPollingUnits(params);
+    if (data && data.length > 0) {
+      setPollingUnits((prev) => {
+        const map = new Map(prev.map(pu => [pu.id, pu]));
+        data.forEach(pu => map.set(pu.id, pu));
+        return Array.from(map.values());
+      });
+    }
+    return data;
+  }, []);
+
   const currentElection = elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
   const currentCandidates = candidatesMap[selectedElectionId] || candidatesMap['elec-oyo-gov-2027'] || GUBERNATORIAL_CANDIDATES;
 
@@ -593,6 +676,15 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         updateUser,
         deleteUser,
         resetUsers,
+
+        lgas,
+        wards,
+        pollingUnits,
+        getWardsForLga,
+        getPollingUnitsForWard,
+        getPollingUnitsForLga,
+        loadWardsFromSupabase,
+        loadPollingUnitsFromSupabase,
 
         isLoaded,
       }}

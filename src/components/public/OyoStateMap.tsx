@@ -491,6 +491,7 @@ export function OyoStateMap({
 
   return (
     <div
+      className="oyo-state-map-root"
       style={{
         backgroundColor: 'var(--bg-surface, #FFFFFF)',
         border: '1px solid var(--border-default, #DED8CE)',
@@ -617,6 +618,7 @@ export function OyoStateMap({
 
       {/* 2. FILTER & CONTROLS TOOLBAR */}
       <div
+        className="oyo-state-map-toolbar"
         style={{
           padding: '14px 24px',
           borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
@@ -629,7 +631,7 @@ export function OyoStateMap({
         }}
       >
         {/* District Filter Pills */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+        <div className="oyo-state-map-district-pills" style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <span style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', marginRight: 4 }}>
             District:
           </span>
@@ -755,6 +757,7 @@ export function OyoStateMap({
 
       {/* 3. INTERACTIVE MAP CANVAS CONTAINER */}
       <div
+        className="oyo-state-map-canvas-wrap"
         style={{
           position: 'relative',
           width: '100%',
@@ -767,6 +770,7 @@ export function OyoStateMap({
         }}
       >
         <div
+          className="oyo-state-map-canvas"
           style={{
             position: 'relative',
             width: '100%',

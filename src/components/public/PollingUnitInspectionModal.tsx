@@ -468,7 +468,7 @@ export function PollingUnitInspectionModal({
               >
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src={result.result_sheet_url || 'https://images.unsplash.com/photo-1568667256549-094345857637?auto=format&fit=crop&w=800&q=80'}
+                  src={result.result_sheet_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
                   alt={`Official Form EC8A for ${pu?.name}`}
                   style={{
                     maxWidth: '100%',

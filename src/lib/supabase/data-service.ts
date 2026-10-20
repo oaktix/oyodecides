@@ -11,6 +11,7 @@ import {
   DEFAULT_SITE_CONTENT,
   DEMO_ACCOUNTS,
 } from '@/data/oyo-data';
+import { Ward, PollingUnit, LGA, FederalConstituency, SenatorialDistrict } from '@/types';
 
 const supabase = createClient();
 
@@ -281,6 +282,126 @@ export const SupabaseDataService = {
     } catch (err) {
       console.warn('Supabase deleteUser error:', err);
       return false;
+    }
+  },
+
+  // ============================================================
+  // PARTIES
+  // ============================================================
+  async fetchParties(): Promise<Party[] | null> {
+    try {
+      const { data, error } = await supabase
+        .from('parties')
+        .select('*')
+        .order('name', { ascending: true });
+
+      if (error || !data || data.length === 0) return null;
+      return data.map((p: any) => ({
+        id: p.id,
+        name: p.name,
+        abbreviation: p.abbreviation,
+        colour: p.colour || '#1e40af',
+        logo_url: p.logo_url || null,
+        is_active: p.is_active ?? true,
+        created_at: p.created_at || '2026-01-01',
+      }));
+    } catch (err) {
+      console.warn('Supabase fetchParties error:', err);
+      return null;
+    }
+  },
+
+  // ============================================================
+  // LGAS, WARDS & POLLING UNITS
+  // ============================================================
+  async fetchLGAs(): Promise<LGA[] | null> {
+    try {
+      const { data, error } = await supabase
+        .from('lgas')
+        .select('*')
+        .order('name', { ascending: true });
+      if (error || !data || data.length === 0) return null;
+      return data;
+    } catch (err) {
+      console.warn('Supabase fetchLGAs error:', err);
+      return null;
+    }
+  },
+
+  async fetchWards(lgaId?: string): Promise<Ward[] | null> {
+    try {
+      let query = supabase.from('wards').select('*').order('name', { ascending: true });
+      if (lgaId && lgaId !== 'all') {
+        query = query.eq('lga_id', lgaId);
+      }
+      const { data, error } = await query;
+      if (error || !data || data.length === 0) return null;
+      return data;
+    } catch (err) {
+      console.warn('Supabase fetchWards error:', err);
+      return null;
+    }
+  },
+
+  async fetchPollingUnits(params?: {
+    lgaId?: string;
+    wardId?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+  }): Promise<PollingUnit[] | null> {
+    try {
+      let query = supabase.from('polling_units').select('*').order('code', { ascending: true });
+      if (params?.lgaId && params.lgaId !== 'all') {
+        query = query.eq('lga_id', params.lgaId);
+      }
+      if (params?.wardId && params.wardId !== 'all') {
+        query = query.eq('ward_id', params.wardId);
+      }
+      if (params?.search && params.search.trim()) {
+        const q = params.search.trim();
+        query = query.or(`name.ilike.%${q}%,code.ilike.%${q}%`);
+      }
+      if (params?.limit) {
+        const from = params.offset || 0;
+        query = query.range(from, from + params.limit - 1);
+      } else {
+        query = query.limit(5000);
+      }
+      const { data, error } = await query;
+      if (error || !data || data.length === 0) return null;
+      return data.map((p: any) => ({
+        id: p.id,
+        ward_id: p.ward_id,
+        lga_id: p.lga_id,
+        state_id: p.state_id || 'state-oyo',
+        federal_constituency_id: p.federal_constituency_id || null,
+        senatorial_district_id: p.senatorial_district_id || null,
+        name: p.name,
+        code: p.code,
+        delimitation_code: p.delimitation_code || p.code,
+        address: p.address || p.name,
+        latitude: p.latitude || 7.4,
+        longitude: p.longitude || 3.9,
+        registered_voters: p.registered_voters || 650,
+        is_active: p.is_active ?? true,
+        created_at: p.created_at || '2026-01-01',
+        updated_at: p.updated_at || '2026-01-01',
+      }));
+    } catch (err) {
+      console.warn('Supabase fetchPollingUnits error:', err);
+      return null;
+    }
+  },
+
+  async fetchLGACollationStatus(): Promise<any[] | null> {
+    try {
+      const { data, error } = await supabase.from('lga_collation_status').select('*');
+      if (error || !data || data.length === 0) return null;
+      return data;
+    } catch (err) {
+      console.warn('Supabase fetchLGACollationStatus error:', err);
+      return null;
     }
   },
 };

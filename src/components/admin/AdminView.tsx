@@ -119,6 +119,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     updateUser,
     deleteUser,
     resetUsers,
+    wards,
+    pollingUnits,
   } = useElectionData();
 
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -455,7 +457,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       invalid_votes: Number(resultForm.invalidVotes),
       selfie_url: null,
       selfie_cloudinary_id: null,
-      result_sheet_url: 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?auto=format&fit=crop&w=800&q=80',
+      result_sheet_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
       result_sheet_cloudinary_id: 'ec8a_manual',
       latitude: 7.4112,
       longitude: 3.9059,
@@ -591,10 +593,18 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     password: 'Oyo2027Secure!',
     phone: '+234 803 000 0000',
     assigned_lga_id: 'lga-ibadan-north',
+    assigned_ward_id: '',
+    assigned_polling_unit_id: '',
+    assigned_election_ids: ['all'] as string[],
   });
 
   const handleOpenAddUser = () => {
     setEditingUser(null);
+    const defaultWards = wards.filter((w) => w.lga_id === 'lga-ibadan-north');
+    const firstWardId = defaultWards[0]?.id || '';
+    const defaultPUs = pollingUnits.filter((pu) => pu.ward_id === firstWardId);
+    const firstPuId = defaultPUs[0]?.id || '';
+
     setUserForm({
       name: '',
       email: '',
@@ -603,12 +613,22 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       password: 'Oyo2027Secure!',
       phone: '+234 803 000 0000',
       assigned_lga_id: 'lga-ibadan-north',
+      assigned_ward_id: firstWardId,
+      assigned_polling_unit_id: firstPuId,
+      assigned_election_ids: ['all'],
     });
     setIsUserModalOpen(true);
   };
 
   const handleOpenEditUser = (u: DemoAccount) => {
     setEditingUser(u);
+    const lgaId = u.assigned_lga_id || 'lga-ibadan-north';
+    const wardId = u.assigned_ward_id || (wards.filter((w) => w.lga_id === lgaId)[0]?.id || '');
+    const puId = u.assigned_polling_unit_id || (pollingUnits.filter((pu) => pu.ward_id === wardId)[0]?.id || '');
+    const electionIds = u.assigned_election_ids && u.assigned_election_ids.length > 0
+      ? u.assigned_election_ids
+      : ['all'];
+
     setUserForm({
       name: u.name,
       email: u.email,
@@ -616,7 +636,10 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       title: u.title,
       password: u.password || 'password123',
       phone: u.phone || '+234 803 000 0000',
-      assigned_lga_id: u.assigned_lga_id || 'lga-ibadan-north',
+      assigned_lga_id: lgaId,
+      assigned_ward_id: wardId,
+      assigned_polling_unit_id: puId,
+      assigned_election_ids: electionIds,
     });
     setIsUserModalOpen(true);
   };
@@ -625,13 +648,26 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     e.preventDefault();
     if (!userForm.name.trim() || !userForm.email.trim()) return;
 
-    const assignedLgaName = OYO_LGAS.find((l) => l.id === userForm.assigned_lga_id)?.name || 'Ibadan North';
-    const jurisdictionDesc =
-      userForm.role === 'SUPERVISOR' || userForm.role === 'REVIEWER'
-        ? `${assignedLgaName} LGA (${userForm.role === 'SUPERVISOR' ? 'Field Supervision' : 'Verification Desk'})`
-        : userForm.role === 'FIELD_AGENT'
-        ? `${assignedLgaName} — PU 001 Observation`
-        : 'Statewide Operations (33 LGAs)';
+    const assignedLga = OYO_LGAS.find((l) => l.id === userForm.assigned_lga_id);
+    const assignedWard = wards.find((w) => w.id === userForm.assigned_ward_id);
+    const assignedPU = pollingUnits.find((pu) => pu.id === userForm.assigned_polling_unit_id);
+
+    let jurisdictionDesc = 'Statewide Operations (33 LGAs)';
+    if (userForm.role === 'SUPERVISOR') {
+      if (userForm.assigned_lga_id === 'all') {
+        jurisdictionDesc = 'All Local Governments (Statewide Supervision — 33 LGAs)';
+      } else {
+        jurisdictionDesc = `${assignedLga?.name || 'Local Government'} (Field Supervision Desk)`;
+      }
+    } else if (userForm.role === 'REVIEWER') {
+      if (userForm.assigned_lga_id === 'all') {
+        jurisdictionDesc = 'All Local Governments (Statewide Verification Desk)';
+      } else {
+        jurisdictionDesc = `${assignedLga?.name || 'Local Government'} (EC8A Audit Queue)`;
+      }
+    } else if (userForm.role === 'FIELD_AGENT') {
+      jurisdictionDesc = `${assignedLga?.name || 'LGA'} &bull; ${assignedWard?.name || 'Ward'} &bull; ${assignedPU?.name || 'PU'}`;
+    }
 
     if (editingUser) {
       updateUser(editingUser.id, {
@@ -642,6 +678,9 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
         password: userForm.password,
         phone: userForm.phone.trim(),
         assigned_lga_id: userForm.assigned_lga_id,
+        assigned_ward_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_ward_id : null,
+        assigned_polling_unit_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_polling_unit_id : null,
+        assigned_election_ids: userForm.assigned_election_ids,
         jurisdiction: jurisdictionDesc,
       });
       showToast(`Updated account: ${userForm.name}`);
@@ -655,6 +694,9 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
         password: userForm.password,
         phone: userForm.phone.trim(),
         assigned_lga_id: userForm.assigned_lga_id,
+        assigned_ward_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_ward_id : null,
+        assigned_polling_unit_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_polling_unit_id : null,
+        assigned_election_ids: userForm.assigned_election_ids,
         jurisdiction: jurisdictionDesc,
       };
       addUser(newUser);
@@ -1931,7 +1973,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <th>Staff Identity &amp; Title</th>
                   <th>Official Email</th>
                   <th>Role</th>
-                  <th>Assigned Jurisdiction (LGA)</th>
+                  <th>Assigned Jurisdiction (LGA / Ward / PU)</th>
+                  <th>Assigned Election(s)</th>
                   <th>Access Password</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -1945,12 +1988,16 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       u.name.toLowerCase().includes(q) ||
                       u.email.toLowerCase().includes(q) ||
                       u.role.toLowerCase().includes(q) ||
-                      (u.assigned_lga_id && u.assigned_lga_id.toLowerCase().includes(q))
+                      (u.assigned_lga_id && u.assigned_lga_id.toLowerCase().includes(q)) ||
+                      (u.jurisdiction && u.jurisdiction.toLowerCase().includes(q))
                     );
                   })
                   .map((u) => {
+                    const isAllLgas = u.assigned_lga_id === 'all' || !u.assigned_lga_id;
                     const assignedLga = OYO_LGAS.find((l) => l.id === u.assigned_lga_id);
-                    const isScoped = u.role === 'SUPERVISOR' || u.role === 'REVIEWER';
+                    const assignedWard = wards.find((w) => w.id === u.assigned_ward_id);
+                    const assignedPU = pollingUnits.find((pu) => pu.id === u.assigned_polling_unit_id);
+                    const isScoped = (u.role === 'SUPERVISOR' || u.role === 'REVIEWER') && !isAllLgas;
 
                     return (
                       <tr key={u.id}>
@@ -1992,7 +2039,42 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           </span>
                         </td>
                         <td>
-                          {isScoped ? (
+                          {u.role === 'FIELD_AGENT' ? (
+                            <div>
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="badge badge-neutral" style={{ fontSize: '11px', fontWeight: 700 }}>
+                                  {assignedLga ? assignedLga.name : 'Ibadan North'}
+                                </span>
+                                {assignedWard && (
+                                  <span className="badge badge-review" style={{ fontSize: '10.5px' }}>
+                                    {assignedWard.name}
+                                  </span>
+                                )}
+                              </div>
+                              {assignedPU ? (
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 3 }}>
+                                  <span className="font-mono" style={{ color: 'var(--color-mustard)' }}>[{assignedPU.code}]</span> {assignedPU.name}
+                                </div>
+                              ) : (
+                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                                  PU Observation Agent
+                                </div>
+                              )}
+                            </div>
+                          ) : (u.role === 'SUPERVISOR' || u.role === 'REVIEWER') && isAllLgas ? (
+                            <span
+                              className="badge badge-mustard"
+                              style={{
+                                fontSize: '11px',
+                                fontWeight: 700,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              🌟 All 33 Local Governments (Statewide)
+                            </span>
+                          ) : isScoped ? (
                             <div className="flex items-center gap-2">
                               <span
                                 className="badge badge-verified"
@@ -2012,6 +2094,29 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                             <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
                               {u.jurisdiction || 'Statewide (33 LGAs)'}
                             </span>
+                          )}
+                        </td>
+                        <td>
+                          {(!u.assigned_election_ids || u.assigned_election_ids.includes('all') || u.assigned_election_ids.length === 0) ? (
+                            <span className="badge badge-neutral" style={{ fontSize: '10.5px', fontWeight: 600 }}>
+                              All Elections
+                            </span>
+                          ) : (
+                            <div className="flex items-center gap-1 flex-wrap">
+                              {u.assigned_election_ids.slice(0, 2).map((eid) => {
+                                const el = elections.find((e) => e.id === eid);
+                                return (
+                                  <span key={eid} className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                                    {el ? el.name.split(' ')[0] : eid}
+                                  </span>
+                                );
+                              })}
+                              {u.assigned_election_ids.length > 2 && (
+                                <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                                  +{u.assigned_election_ids.length - 2} more
+                                </span>
+                              )}
+                            </div>
                           )}
                         </td>
                         <td>
@@ -2795,58 +2900,313 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 </div>
               </div>
 
-              {/* Assigned LGA Selector (Crucial for Supervisor / Reviewer isolation) */}
+              {/* ============================================================ */}
+              {/* ASSIGNED ELECTIONS MULTI-SELECT (Task: Single/Multiple Election Assignment) */}
+              {/* ============================================================ */}
               <div className="form-group mt-3">
-                <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                  <span>Assigned Local Government (33 LGAs) *</span>
-                  <span style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
-                    Strict Role Isolation
-                  </span>
-                </label>
-                <select
-                  className="form-input"
-                  value={userForm.assigned_lga_id}
-                  onChange={(e) => setUserForm({ ...userForm, assigned_lga_id: e.target.value })}
-                >
-                  <optgroup label="Oyo South (9 LGAs)">
-                    {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-south').map((lga) => (
-                      <option key={lga.id} value={lga.id}>
-                        {lga.name} ({lga.code})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Oyo Central (11 LGAs)">
-                    {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-central').map((lga) => (
-                      <option key={lga.id} value={lga.id}>
-                        {lga.name} ({lga.code})
-                      </option>
-                    ))}
-                  </optgroup>
-                  <optgroup label="Oyo North (13 LGAs)">
-                    {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-north').map((lga) => (
-                      <option key={lga.id} value={lga.id}>
-                        {lga.name} ({lga.code})
-                      </option>
-                    ))}
-                  </optgroup>
-                </select>
+                <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
+                  <label className="form-label" style={{ marginBottom: 0 }}>
+                    Assigned Election(s) *
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (userForm.assigned_election_ids.includes('all')) {
+                        setUserForm({ ...userForm, assigned_election_ids: [elections[0]?.id || 'elec-oyo-gov-2027'] });
+                      } else {
+                        setUserForm({ ...userForm, assigned_election_ids: ['all'] });
+                      }
+                    }}
+                    className="btn btn-ghost btn-sm"
+                    style={{ fontSize: '11px', padding: '2px 8px', color: 'var(--color-mustard)' }}
+                  >
+                    {userForm.assigned_election_ids.includes('all') ? 'Customize Elections' : 'Select All Elections (Statewide)'}
+                  </button>
+                </div>
 
-                {(userForm.role === 'SUPERVISOR' || userForm.role === 'REVIEWER') && (
+                {userForm.assigned_election_ids.includes('all') ? (
                   <div
                     style={{
-                      marginTop: 6,
-                      padding: '8px 12px',
-                      borderRadius: 8,
-                      backgroundColor: 'rgba(5, 177, 105, 0.1)',
-                      border: '1px solid rgba(5, 177, 105, 0.25)',
-                      fontSize: '11px',
-                      color: 'var(--color-status-verified)',
+                      padding: '10px 14px',
+                      borderRadius: 10,
+                      backgroundColor: 'rgba(201, 154, 39, 0.08)',
+                      border: '1px solid rgba(201, 154, 39, 0.25)',
+                      fontSize: '11.5px',
+                      color: 'var(--text-primary)',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
                     }}
                   >
-                    <strong>LGA Scope Enforcement:</strong> This {userForm.role.toLowerCase()} will only be able to view and manage their assigned local government ({OYO_LGAS.find((l) => l.id === userForm.assigned_lga_id)?.name}). Access to other 32 LGAs is strictly isolated.
+                    <span>🌟 <strong>All Elections Attached:</strong> Gubernatorial, 3 Senatorial Districts &amp; 14 Reps Constituencies</span>
+                    <span className="badge badge-mustard" style={{ fontSize: '10px' }}>18 Elections</span>
+                  </div>
+                ) : (
+                  <div
+                    style={{
+                      maxHeight: 140,
+                      overflowY: 'auto',
+                      padding: 8,
+                      borderRadius: 10,
+                      backgroundColor: 'var(--bg-elevated, rgba(0,0,0,0.02))',
+                      border: '1px solid var(--border-subtle)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 4,
+                    }}
+                  >
+                    {elections.map((elec) => {
+                      const isChecked = userForm.assigned_election_ids.includes(elec.id);
+                      return (
+                        <label
+                          key={elec.id}
+                          className="flex items-center gap-2"
+                          style={{
+                            fontSize: '11.5px',
+                            cursor: 'pointer',
+                            padding: '4px 8px',
+                            borderRadius: 6,
+                            backgroundColor: isChecked ? 'rgba(201, 154, 39, 0.12)' : 'transparent',
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={isChecked}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              let updated = userForm.assigned_election_ids.filter((id) => id !== 'all');
+                              if (checked) {
+                                updated = [...updated, elec.id];
+                              } else {
+                                updated = updated.filter((id) => id !== elec.id);
+                              }
+                              if (updated.length === 0) updated = [elec.id];
+                              setUserForm({ ...userForm, assigned_election_ids: updated });
+                            }}
+                          />
+                          <span style={{ fontWeight: isChecked ? 700 : 400 }}>{elec.name}</span>
+                          <span className="badge badge-neutral" style={{ fontSize: '9.5px', marginLeft: 'auto' }}>
+                            {elec.type.split('_')[0]}
+                          </span>
+                        </label>
+                      );
+                    })}
                   </div>
                 )}
               </div>
+
+              {/* ============================================================ */}
+              {/* JURISDICTION & DELIMITATION ALLOCATION */}
+              {/* ============================================================ */}
+              {(userForm.role === 'SUPERVISOR' || userForm.role === 'REVIEWER') && (
+                <div className="form-group mt-3">
+                  <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span>Assigned Supervisory Jurisdiction *</span>
+                    <span style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
+                      All LGAs or Specific LGA
+                    </span>
+                  </label>
+                  <select
+                    className="form-input"
+                    value={userForm.assigned_lga_id}
+                    onChange={(e) => setUserForm({ ...userForm, assigned_lga_id: e.target.value })}
+                  >
+                    <option value="all" style={{ fontWeight: 800, color: 'var(--color-mustard)' }}>
+                      🌟 All Local Governments (Statewide Supervision — All 33 LGAs)
+                    </option>
+                    <optgroup label="Oyo South (9 LGAs)">
+                      {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-south').map((lga) => (
+                        <option key={lga.id} value={lga.id}>
+                          {lga.name} ({lga.code})
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Oyo Central (11 LGAs)">
+                      {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-central').map((lga) => (
+                        <option key={lga.id} value={lga.id}>
+                          {lga.name} ({lga.code})
+                        </option>
+                      ))}
+                    </optgroup>
+                    <optgroup label="Oyo North (13 LGAs)">
+                      {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-north').map((lga) => (
+                        <option key={lga.id} value={lga.id}>
+                          {lga.name} ({lga.code})
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+
+                  {userForm.assigned_lga_id === 'all' ? (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        backgroundColor: 'rgba(201, 154, 39, 0.1)',
+                        border: '1px solid rgba(201, 154, 39, 0.25)',
+                        fontSize: '11px',
+                        color: 'var(--text-primary)',
+                      }}
+                    >
+                      🌟 <strong>Statewide Oversight:</strong> This {userForm.role.toLowerCase()} will have full supervisory access to all 33 Local Governments simultaneously.
+                    </div>
+                  ) : (
+                    <div
+                      style={{
+                        marginTop: 6,
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        backgroundColor: 'rgba(5, 177, 105, 0.1)',
+                        border: '1px solid rgba(5, 177, 105, 0.25)',
+                        fontSize: '11px',
+                        color: 'var(--color-status-verified)',
+                      }}
+                    >
+                      <strong>LGA Isolation Active:</strong> This {userForm.role.toLowerCase()} will be restricted to {OYO_LGAS.find((l) => l.id === userForm.assigned_lga_id)?.name}.
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {userForm.role === 'FIELD_AGENT' && (
+                <div style={{ marginTop: 12, padding: 12, borderRadius: 10, backgroundColor: 'rgba(0,0,0,0.02)', border: '1px solid var(--border-subtle)' }}>
+                  <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-primary)', marginBottom: 8 }}>
+                    Field Agent Delimitation Allocation (LGA &bull; Ward &bull; Polling Unit)
+                  </div>
+
+                  {/* Step 1: LGA Selection */}
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label" style={{ fontSize: '11.5px' }}>1. Local Government (33 LGAs) *</label>
+                    <select
+                      className="form-input"
+                      value={userForm.assigned_lga_id === 'all' ? 'lga-ibadan-north' : userForm.assigned_lga_id}
+                      onChange={(e) => {
+                        const newLgaId = e.target.value;
+                        const matchingWards = wards.filter((w) => w.lga_id === newLgaId);
+                        const firstWardId = matchingWards[0]?.id || '';
+                        const matchingPUs = pollingUnits.filter((pu) => pu.ward_id === firstWardId);
+                        const firstPuId = matchingPUs[0]?.id || '';
+                        setUserForm({
+                          ...userForm,
+                          assigned_lga_id: newLgaId,
+                          assigned_ward_id: firstWardId,
+                          assigned_polling_unit_id: firstPuId,
+                        });
+                      }}
+                    >
+                      <optgroup label="Oyo South (9 LGAs)">
+                        {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-south').map((lga) => (
+                          <option key={lga.id} value={lga.id}>{lga.name} ({lga.code})</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Oyo Central (11 LGAs)">
+                        {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-central').map((lga) => (
+                          <option key={lga.id} value={lga.id}>{lga.name} ({lga.code})</option>
+                        ))}
+                      </optgroup>
+                      <optgroup label="Oyo North (13 LGAs)">
+                        {OYO_LGAS.filter((l) => l.senatorial_district_id === 'sd-north').map((lga) => (
+                          <option key={lga.id} value={lga.id}>{lga.name} ({lga.code})</option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+
+                  {/* Step 2: Ward Selection */}
+                  <div className="form-group" style={{ marginBottom: 10 }}>
+                    <label className="form-label" style={{ fontSize: '11.5px' }}>2. Electoral Ward *</label>
+                    <select
+                      className="form-input"
+                      value={userForm.assigned_ward_id}
+                      onChange={(e) => {
+                        const newWardId = e.target.value;
+                        const matchingPUs = pollingUnits.filter((pu) => pu.ward_id === newWardId);
+                        const firstPuId = matchingPUs[0]?.id || '';
+                        setUserForm({
+                          ...userForm,
+                          assigned_ward_id: newWardId,
+                          assigned_polling_unit_id: firstPuId,
+                        });
+                      }}
+                    >
+                      {wards
+                        .filter((w) => w.lga_id === (userForm.assigned_lga_id === 'all' ? 'lga-ibadan-north' : userForm.assigned_lga_id))
+                        .map((w) => (
+                          <option key={w.id} value={w.id}>
+                            {w.name} ({w.code})
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  {/* Step 3: Polling Unit Selection */}
+                  <div className="form-group">
+                    <label className="form-label" style={{ fontSize: '11.5px', display: 'flex', justifyContent: 'space-between' }}>
+                      <span>3. Assigned Polling Unit *</span>
+                      <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                        {pollingUnits.filter((pu) => pu.ward_id === userForm.assigned_ward_id).length} PUs available in Ward
+                      </span>
+                    </label>
+                    <select
+                      className="form-input"
+                      style={{ maxHeight: 160 }}
+                      value={userForm.assigned_polling_unit_id}
+                      onChange={(e) => setUserForm({ ...userForm, assigned_polling_unit_id: e.target.value })}
+                    >
+                      {pollingUnits
+                        .filter((pu) => pu.ward_id === userForm.assigned_ward_id)
+                        .map((pu) => (
+                          <option key={pu.id} value={pu.id}>
+                            [{pu.code}] {pu.name}
+                          </option>
+                        ))}
+                    </select>
+                  </div>
+
+                  {/* Delimitation Details Card */}
+                  {(() => {
+                    const selectedPU = pollingUnits.find((pu) => pu.id === userForm.assigned_polling_unit_id);
+                    if (!selectedPU) return null;
+                    return (
+                      <div
+                        style={{
+                          marginTop: 8,
+                          padding: '8px 12px',
+                          borderRadius: 8,
+                          backgroundColor: 'rgba(201, 154, 39, 0.08)',
+                          border: '1px solid rgba(201, 154, 39, 0.2)',
+                          fontSize: '11px',
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span style={{ fontWeight: 700, color: 'var(--color-mustard)' }}>
+                            INEC Delimitation: {selectedPU.delimitation_code || selectedPU.code}
+                          </span>
+                          <span>Registered Voters: {selectedPU.registered_voters || 650}</span>
+                        </div>
+                        <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>{selectedPU.address}</div>
+                      </div>
+                    );
+                  })()}
+                </div>
+              )}
+
+              {(userForm.role === 'SUPER_ADMIN' || userForm.role === 'OWNER') && (
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: '10px 14px',
+                    borderRadius: 10,
+                    backgroundColor: 'rgba(0, 0, 0, 0.03)',
+                    border: '1px solid var(--border-subtle)',
+                    fontSize: '11.5px',
+                    color: 'var(--text-secondary)',
+                  }}
+                >
+                  🛡️ <strong>Statewide Operations Authority:</strong> Unrestricted master governance across all 33 LGAs, 351 Wards, and 4,783 Polling Units.
+                </div>
+              )}
 
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div className="form-group">

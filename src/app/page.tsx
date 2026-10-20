@@ -1588,6 +1588,7 @@ export default function OyoElectionMonitorLandingPage() {
             Clicking an LGA inspects it; button clearly points to details page.
            ============================================================ */}
         <section
+          className="public-map-section"
           style={{
             padding: 'clamp(64px, 8vw, 96px) 24px',
             backgroundColor: '#FAF8F2',
@@ -1660,8 +1661,9 @@ export default function OyoElectionMonitorLandingPage() {
               </Link>
             </div>
 
-            {/* Interactive SVG Oyo Map Card */}
+            {/* Interactive SVG Oyo Map Card (Unconstrained on Mobile per User instructions) */}
             <div
+              className="public-map-card"
               style={{
                 backgroundColor: '#FFFFFF',
                 borderRadius: '24px',

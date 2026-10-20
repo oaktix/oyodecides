@@ -61,14 +61,14 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
 
   // Dual-Selfie State (Task 18)
   const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=400&q=80'
+    'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg'
   );
   const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(true);
   const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
 
   // Live submission selfie for Form EC8A
   const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(
-    'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=400&q=80'
+    'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg'
   );
   const [submissionSelfieTaken, setSubmissionSelfieTaken] = useState<boolean>(true);
   const [showSubmissionSelfieModal, setShowSubmissionSelfieModal] = useState<boolean>(false);

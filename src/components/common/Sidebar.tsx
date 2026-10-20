@@ -93,8 +93,9 @@ export function Sidebar({
 }: SidebarProps) {
   const { theme, toggleTheme } = useTheme();
   const { isOnline } = useConnectivity();
+  const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE';
   const lga = OYO_LGAS.find((item) => item.id === assignedLgaId);
-  const activeLgaName = assignedLgaName || lga?.name || 'Ibadan North';
+  const activeLgaName = assignedLgaName || (isAllLgas ? 'All LGAs' : (lga?.name || 'Ibadan North'));
 
   // Close on Escape key press
   useEffect(() => {

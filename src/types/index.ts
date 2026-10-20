@@ -28,8 +28,10 @@ export interface DemoAccount {
   primaryTab?: string;
   accessibleTabs?: string[];
   assigned_lga_id?: string;
+  assigned_lga_ids?: string[];
   assigned_ward_id?: string | null;
   assigned_polling_unit_id?: string | null;
+  assigned_election_ids?: string[];
   account_status?: AccountStatus;
   full_name?: string;
   avatar_url?: string | null;
