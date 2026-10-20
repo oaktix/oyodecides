@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import {
   IncidentCategory,
   IncidentSeverity,
@@ -34,9 +35,14 @@ type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
 export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = {}) {
   const { isOnline, pendingCount, syncNow, isSyncing } = useConnectivity();
+  const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
   const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (externalTab) {
@@ -101,6 +107,20 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
   // Emergency SOS modal
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
   const [sosSent, setSosSent] = useState(false);
+
+  // Prevent background scroll while any full-screen popup modal is visible
+  useEffect(() => {
+    if (showMorningSelfieModal || showSubmissionSelfieModal || reportingCategory || isSosModalOpen) {
+      const prevOverflow = document.body.style.overflow;
+      const prevTouchAction = document.body.style.touchAction;
+      document.body.style.overflow = 'hidden';
+      document.body.style.touchAction = 'none';
+      return () => {
+        document.body.style.overflow = prevOverflow;
+        document.body.style.touchAction = prevTouchAction;
+      };
+    }
+  }, [showMorningSelfieModal, showSubmissionSelfieModal, reportingCategory, isSosModalOpen]);
 
   // Chat messages
   const [messages, setMessages] = useState<Message[]>(MOCK_MESSAGES);
@@ -363,6 +383,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
             return (
               <button
                 key={tab.id}
+                id={`tab-${tab.id}`}
+                data-testid={`tab-${tab.id}`}
                 type="button"
                 onClick={() => setActiveTab(tab.id as AgentViewTab)}
                 style={{
@@ -478,6 +500,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                     </div>
                   </div>
                   <button
+                    id="btn-morning-attendance-retake"
+                    data-testid="morning-attendance-retake"
                     type="button"
                     onClick={() => setShowMorningSelfieModal(true)}
                     className="btn btn-secondary btn-sm"
@@ -488,6 +512,8 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                 </div>
               ) : (
                 <button
+                  id="btn-morning-attendance-snap"
+                  data-testid="morning-attendance-snap"
                   type="button"
                   onClick={() => setShowMorningSelfieModal(true)}
                   className="btn btn-primary btn-sm"
@@ -1140,281 +1166,379 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       </main>
 
       {/* QUICK REPORT BOTTOM SHEET MODAL */}
-      {/* QUICK REPORT BOTTOM SHEET MODAL */}
-      {reportingCategory && (
-        <div className="drawer-overlay" style={{ zIndex: 280, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div
-            className="animate-fade-in"
-            style={{
-              width: '100%',
-              maxWidth: 520,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--radius-xl, 24px)',
-              padding: '28px',
-              border: '1px solid #ECE6DC',
-              boxShadow: '0 12px 32px -8px rgba(42, 28, 22, 0.12)',
-              zIndex: 290,
-            }}
-          >
-            <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
-              <div>
-                <span
-                  className="font-mono"
-                  style={{
-                    fontSize: '10.5px',
-                    fontWeight: 700,
-                    padding: '2px 8px',
-                    borderRadius: 9999,
-                    backgroundColor: 'rgba(201, 154, 39, 0.15)',
-                    color: 'var(--color-mustard, #C99A27)',
-                  }}
-                >
-                  FIELD OBSERVATION
-                </span>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 500, color: 'var(--text-primary)', margin: '4px 0 0 0', letterSpacing: '-0.02em' }}>
-                  {reportingCategory.replace(/_/g, ' ')}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setReportingCategory(null)}
-                aria-label="Back and Cancel"
+      {mounted && typeof document !== 'undefined' && reportingCategory
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100vh',
+                minHeight: '100dvh',
+                zIndex: 999980,
+                backgroundColor: 'rgba(42, 28, 22, 0.7)',
+                backdropFilter: 'blur(8px)',
+                WebkitBackdropFilter: 'blur(8px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 'clamp(12px, 3vw, 24px)',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                boxSizing: 'border-box',
+              }}
+              onClick={() => setReportingCategory(null)}
+            >
+              <div
+                className="animate-fade-in"
                 style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  height: 36,
-                  padding: '0 12px',
-                  borderRadius: 9999,
+                  width: '100%',
+                  maxWidth: 520,
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 'clamp(16px, 2vw, 24px)',
+                  padding: 'clamp(18px, 3vw, 28px)',
                   border: '1px solid #ECE6DC',
-                  background: '#FAF8F2',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '12px',
-                  cursor: 'pointer',
+                  boxShadow: '0 20px 50px -10px rgba(42, 28, 22, 0.25)',
+                  margin: 'auto',
+                  maxHeight: 'min(92vh, 92dvh)',
+                  overflowY: 'auto',
+                  position: 'relative',
+                  boxSizing: 'border-box',
                 }}
+                onClick={(e) => e.stopPropagation()}
               >
-                <span>&larr;</span>
-                <span>Back</span>
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                Field Observation Notes &amp; Numbers
-              </label>
-              <textarea
-                rows={4}
-                placeholder="Provide accurate, neutral description of situation, queue length, or BVAS message..."
-                value={reportNote}
-                onChange={(e) => setReportNote(e.target.value)}
-                className="input"
-                style={{ height: 'auto', padding: '12px', resize: 'vertical', borderRadius: 14, border: '1px solid #ECE6DC' }}
-              />
-
-              <div style={{ marginTop: 6, marginBottom: 6 }}>
-                <CameraUpload
-                  label="Attach Incident / Situation Evidence Photo (Optional)"
-                  helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
-                  initialImageUrl={incidentPhotoUrl || undefined}
-                  folder="oyo_incidents"
-                  onUploadComplete={(url) => {
-                    setIncidentPhotoUrl(url);
-                  }}
-                />
-              </div>
-
-              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
-              </div>
-
-              <div className="flex justify-end gap-2 mt-2">
-                <button
-                  type="button"
-                  onClick={() => setReportingCategory(null)}
-                  style={{
-                    height: 42,
-                    padding: '0 18px',
-                    borderRadius: 9999,
-                    border: '1px solid #ECE6DC',
-                    background: '#FAF8F2',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600,
-                    fontSize: '13px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  &larr; Back
-                </button>
-                <button
-                  type="button"
-                  disabled={isSubmitting}
-                  onClick={() => handleQuickReport(reportingCategory)}
-                  className="coinbase-pill-primary"
-                  style={{ height: 42, padding: '0 20px', fontWeight: 500, fontSize: '13px' }}
-                >
-                  {isSubmitting ? 'Recording...' : 'Submit to Offline Ledger'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 1-TAP EMERGENCY SOS MODAL */}
-      {isSosModalOpen && (
-        <div className="drawer-overlay" style={{ zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div
-            className="animate-fade-in"
-            style={{
-              width: '100%',
-              maxWidth: 480,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--radius-xl, 24px)',
-              padding: '28px',
-              border: '2px solid var(--color-status-critical)',
-              boxShadow: '0 12px 32px -8px rgba(220, 38, 38, 0.2)',
-              zIndex: 310,
-            }}
-          >
-            <div className="flex items-center justify-between mb-3">
-              <div className="flex items-center gap-3">
-                <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                  <IconAlertOctagon size={24} />
+                <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+                  <div>
+                    <span
+                      className="font-mono"
+                      style={{
+                        fontSize: '10.5px',
+                        fontWeight: 700,
+                        padding: '2px 8px',
+                        borderRadius: 9999,
+                        backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                        color: 'var(--color-mustard, #C99A27)',
+                      }}
+                    >
+                      FIELD OBSERVATION
+                    </span>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: 500, color: 'var(--text-primary)', margin: '4px 0 0 0', letterSpacing: '-0.02em' }}>
+                      {reportingCategory.replace(/_/g, ' ')}
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReportingCategory(null)}
+                    aria-label="Back and Cancel"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      height: 36,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: '1px solid #ECE6DC',
+                      background: '#FAF8F2',
+                      color: 'var(--text-primary)',
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>&larr;</span>
+                    <span>Back</span>
+                  </button>
                 </div>
-                <div>
-                  <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--color-status-critical)', margin: 0 }}>
-                    Trigger Emergency SOS?
-                  </h3>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Immediate Priority Escalation Broadcast
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    Field Observation Notes &amp; Numbers
+                  </label>
+                  <textarea
+                    rows={4}
+                    placeholder="Provide accurate, neutral description of situation, queue length, or BVAS message..."
+                    value={reportNote}
+                    onChange={(e) => setReportNote(e.target.value)}
+                    className="input"
+                    style={{ height: 'auto', padding: '12px', resize: 'vertical', borderRadius: 14, border: '1px solid #ECE6DC' }}
+                  />
+
+                  <div style={{ marginTop: 6, marginBottom: 6 }}>
+                    <CameraUpload
+                      label="Attach Incident / Situation Evidence Photo (Optional)"
+                      helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
+                      initialImageUrl={incidentPhotoUrl || undefined}
+                      folder="oyo_incidents"
+                      onUploadComplete={(url) => {
+                        setIncidentPhotoUrl(url);
+                      }}
+                    />
+                  </div>
+
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                    Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
+                  </div>
+
+                  <div className="flex justify-end gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => setReportingCategory(null)}
+                      style={{
+                        height: 42,
+                        padding: '0 18px',
+                        borderRadius: 9999,
+                        border: '1px solid #ECE6DC',
+                        background: '#FAF8F2',
+                        color: 'var(--text-primary)',
+                        fontWeight: 600,
+                        fontSize: '13px',
+                        cursor: 'pointer',
+                      }}
+                    >
+                      &larr; Back
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isSubmitting}
+                      onClick={() => handleQuickReport(reportingCategory)}
+                      className="coinbase-pill-primary"
+                      style={{ height: 42, padding: '0 20px', fontWeight: 500, fontSize: '13px' }}
+                    >
+                      {isSubmitting ? 'Recording...' : 'Submit to Offline Ledger'}
+                    </button>
                   </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setIsSosModalOpen(false)}
-                aria-label="Back and Cancel"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  height: 36,
-                  padding: '0 12px',
-                  borderRadius: 9999,
-                  border: '1px solid #ECE6DC',
-                  background: '#FAF8F2',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>&larr;</span>
-                <span>Back</span>
-              </button>
-            </div>
+            </div>,
+            document.body
+          )
+        : null}
 
-            <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: '14px 0 20px' }}>
-              This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
-            </p>
-
-            <div className="flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setIsSosModalOpen(false)}
+      {/* 1-TAP EMERGENCY SOS MODAL */}
+      {mounted && typeof document !== 'undefined' && isSosModalOpen
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100vh',
+                minHeight: '100dvh',
+                zIndex: 999985,
+                backgroundColor: 'rgba(42, 28, 22, 0.75)',
+                backdropFilter: 'blur(8px)',
+                WebkitBackdropFilter: 'blur(8px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 'clamp(12px, 3vw, 24px)',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                boxSizing: 'border-box',
+              }}
+              onClick={() => setIsSosModalOpen(false)}
+            >
+              <div
+                className="animate-fade-in"
                 style={{
-                  height: 42,
-                  padding: '0 18px',
-                  borderRadius: 9999,
-                  border: '1px solid #ECE6DC',
-                  background: '#FAF8F2',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '13px',
-                  cursor: 'pointer',
+                  width: '100%',
+                  maxWidth: 480,
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 'clamp(16px, 2vw, 24px)',
+                  padding: 'clamp(18px, 3vw, 28px)',
+                  border: '2px solid var(--color-status-critical)',
+                  boxShadow: '0 25px 60px -10px rgba(220, 38, 38, 0.35)',
+                  margin: 'auto',
+                  maxHeight: 'min(92vh, 92dvh)',
+                  overflowY: 'auto',
+                  position: 'relative',
+                  boxSizing: 'border-box',
                 }}
+                onClick={(e) => e.stopPropagation()}
               >
-                &larr; Back
-              </button>
-              <button
-                type="button"
-                onClick={handleTriggerSOS}
-                disabled={isSubmitting}
-                className="btn btn-danger"
-                style={{ height: 42, padding: '0 20px', borderRadius: 9999, fontWeight: 700, fontSize: '13px' }}
-              >
-                {isSubmitting ? 'Broadcasting...' : 'CONFIRM & BROADCAST SOS'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center gap-3">
+                    <div style={{ width: 44, height: 44, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                      <IconAlertOctagon size={24} />
+                    </div>
+                    <div>
+                      <h3 style={{ fontSize: '1.2rem', fontWeight: 600, color: 'var(--color-status-critical)', margin: 0 }}>
+                        Trigger Emergency SOS?
+                      </h3>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                        Immediate Priority Escalation Broadcast
+                      </div>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSosModalOpen(false)}
+                    aria-label="Back and Cancel"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      height: 36,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: '1px solid #ECE6DC',
+                      background: '#FAF8F2',
+                      color: 'var(--text-primary)',
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>&larr;</span>
+                    <span>Back</span>
+                  </button>
+                </div>
+
+                <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: '14px 0 20px' }}>
+                  This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
+                </p>
+
+                <div className="flex justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setIsSosModalOpen(false)}
+                    style={{
+                      height: 42,
+                      padding: '0 18px',
+                      borderRadius: 9999,
+                      border: '1px solid #ECE6DC',
+                      background: '#FAF8F2',
+                      color: 'var(--text-primary)',
+                      fontWeight: 600,
+                      fontSize: '13px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    &larr; Back
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleTriggerSOS}
+                    disabled={isSubmitting}
+                    className="btn btn-danger"
+                    style={{ height: 42, padding: '0 20px', borderRadius: 9999, fontWeight: 700, fontSize: '13px' }}
+                  >
+                    {isSubmitting ? 'Broadcasting...' : 'CONFIRM & BROADCAST SOS'}
+                  </button>
+                </div>
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {/* MORNING ATTENDANCE SELFIE MODAL (Task 18) */}
-      {showMorningSelfieModal && (
-        <div className="drawer-overlay" style={{ zIndex: 300, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
-          <div
-            className="animate-fade-in"
-            style={{
-              width: '100%',
-              maxWidth: 500,
-              backgroundColor: '#FFFFFF',
-              borderRadius: 'var(--radius-xl, 24px)',
-              padding: '24px',
-              border: '1px solid #ECE6DC',
-              boxShadow: '0 12px 32px -8px rgba(42, 28, 22, 0.12)',
-              zIndex: 310,
-            }}
-          >
-            <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
-              <div>
-                <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
-                  STEP 1 VERIFICATION
-                </span>
-                <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
-                  Morning Attendance Biometric Check-In
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowMorningSelfieModal(false)}
-                aria-label="Back and Cancel"
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  height: 36,
-                  padding: '0 12px',
-                  borderRadius: 9999,
-                  border: '1px solid #ECE6DC',
-                  background: '#FAF8F2',
-                  color: 'var(--text-primary)',
-                  fontWeight: 600,
-                  fontSize: '12px',
-                  cursor: 'pointer',
-                }}
-              >
-                <span>&larr;</span>
-                <span>Back</span>
-              </button>
-            </div>
-
-            <CameraUpload
-              label="Live Face Capture at Polling Unit"
-              helperText="Position your face clearly in the camera view to verify your identity and morning presence."
-              initialImageUrl={morningSelfieUrl || undefined}
-              folder="oyo_agent_selfies"
-              required
-              onUploadComplete={(url) => {
-                setMorningSelfieUrl(url);
-                setMorningSelfieTaken(true);
-                setShowMorningSelfieModal(false);
+      {mounted && typeof document !== 'undefined' && showMorningSelfieModal
+        ? createPortal(
+            <div
+              role="dialog"
+              aria-modal="true"
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100vh',
+                minHeight: '100dvh',
+                zIndex: 999990,
+                backgroundColor: 'rgba(42, 28, 22, 0.7)',
+                backdropFilter: 'blur(8px)',
+                WebkitBackdropFilter: 'blur(8px)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                padding: 'clamp(12px, 3vw, 24px)',
+                overflowY: 'auto',
+                overscrollBehavior: 'contain',
+                boxSizing: 'border-box',
               }}
-            />
-          </div>
-        </div>
-      )}
+              onClick={() => setShowMorningSelfieModal(false)}
+            >
+              <div
+                className="animate-fade-in"
+                style={{
+                  width: '100%',
+                  maxWidth: 500,
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 'clamp(16px, 2vw, 24px)',
+                  padding: 'clamp(18px, 3vw, 24px)',
+                  border: '1px solid #ECE6DC',
+                  boxShadow: '0 20px 50px -10px rgba(42, 28, 22, 0.25)',
+                  margin: 'auto',
+                  maxHeight: 'min(92vh, 92dvh)',
+                  overflowY: 'auto',
+                  position: 'relative',
+                  boxSizing: 'border-box',
+                }}
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between mb-4 pb-3" style={{ borderBottom: '1px solid #ECE6DC' }}>
+                  <div>
+                    <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+                      STEP 1 VERIFICATION
+                    </span>
+                    <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
+                      Morning Attendance Biometric Check-In
+                    </h3>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setShowMorningSelfieModal(false)}
+                    aria-label="Back and Cancel"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      height: 36,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: '1px solid #ECE6DC',
+                      background: '#FAF8F2',
+                      color: 'var(--text-primary)',
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>&larr;</span>
+                    <span>Back</span>
+                  </button>
+                </div>
+
+                <CameraUpload
+                  label="Live Face Capture at Polling Unit"
+                  helperText="Position your face clearly in the camera view to verify your identity and morning presence."
+                  initialImageUrl={morningSelfieUrl || undefined}
+                  folder="oyo_agent_selfies"
+                  required
+                  onUploadComplete={(url) => {
+                    setMorningSelfieUrl(url);
+                    setMorningSelfieTaken(true);
+                    setShowMorningSelfieModal(false);
+                  }}
+                />
+              </div>
+            </div>,
+            document.body
+          )
+        : null}
 
       {/* Floating 1-Tap Emergency SOS FAB for Mobile Screen Quick-Access */}
       <div

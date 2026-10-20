@@ -30,6 +30,12 @@ import {
 import { Result, PollingUnit } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
+  calculatePuVotes,
+  calculateWardVotes,
+  calculateLgaVotes,
+  getPuResultForInspection,
+} from '@/lib/results/pu-vote-calculator';
+import {
   IconSearch,
   IconChevronRight,
   IconArrowLeft,
@@ -57,6 +63,25 @@ function ResultsExplorerContent() {
   const currentElection =
     elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
 
+  // Candidates for current active election
+  const activeElectionCandidates = useMemo(() => {
+    return (
+      candidatesMap[currentElection.id] ??
+      ELECTION_CANDIDATES_MAP[currentElection.id] ??
+      GUBERNATORIAL_CANDIDATES
+    );
+  }, [candidatesMap, currentElection.id]);
+
+  // Complete reactive pool of all 4,783 Polling Units (from Supabase or local authoritative hierarchy)
+  const allCurrentPus = useMemo(() => {
+    return pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
+  }, [pollingUnits]);
+
+  // Complete reactive pool of all 351 Wards (from Supabase or local authoritative hierarchy)
+  const allCurrentWards = useMemo(() => {
+    return wards && wards.length > 0 ? wards : OYO_WARDS;
+  }, [wards]);
+
   // Search & Filter state
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [verificationFilter, setVerificationFilter] = useState<string>('all');
@@ -64,23 +89,30 @@ function ResultsExplorerContent() {
 
   // Derived current LGA and Ward objects
   const currentLga = OYO_LGAS.find((l) => l.id === selectedLgaId) || null;
-  const currentWard = (wards || OYO_WARDS).find((w) => w.id === selectedWardId) || null;
+  const currentWard = allCurrentWards.find((w) => w.id === selectedWardId) || null;
 
-  // Geographic scopes applicable to current election
+  // Geographic scopes applicable to current election across all 18 elections
   const eligibleLgas = useMemo(() => {
-    if (currentElection.type === 'SENATORIAL') {
+    if (currentElection.type === 'SENATORIAL' || currentElection.id.includes('sen')) {
       if (currentElection.id.includes('south')) return getLgasForSenatorialDistrict('sd-south');
       if (currentElection.id.includes('central')) return getLgasForSenatorialDistrict('sd-central');
       if (currentElection.id.includes('north')) return getLgasForSenatorialDistrict('sd-north');
     }
-    if (currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES') {
+    if (currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' || currentElection.id.includes('rep')) {
       const code = currentElection.constituencyCode;
       const fc = OYO_FEDERAL_CONSTITUENCIES.find(
-        (f) => f.code === code || currentElection.id.includes(f.id.replace('fc-', ''))
+        (f) =>
+          f.code === code ||
+          currentElection.id.includes(f.id.replace('fc-', '')) ||
+          (f.code === 'FC/OY/10' && currentElection.id.includes('ogo-oluwa-surulere'))
       );
       if (fc) return getLgasForFederalConstituency(fc.id);
     }
-    if (currentElection.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' && currentElection.constituencyCode && currentElection.constituencyCode !== 'LG/30/CHAIR') {
+    if (
+      currentElection.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' &&
+      currentElection.constituencyCode &&
+      currentElection.constituencyCode !== 'LG/30/CHAIR'
+    ) {
       const lga = OYO_LGAS.find((l) => l.code === currentElection.constituencyCode);
       if (lga) return [lga];
     }
@@ -94,22 +126,24 @@ function ResultsExplorerContent() {
   // Filtered LGA status rows
   const filteredLgaRows = useMemo(() => {
     return eligibleLgas.map((lga) => {
+      const lgaPUs = allCurrentPus.filter((p) => p.lga_id === lga.id);
+      const lgaVotes = calculateLgaVotes(lga, currentElection.id, lgaPUs, activeElectionCandidates);
       const row = MOCK_LGA_STATUS_ROWS.find((r) => r.lga.id === lga.id);
-      return (
-        row || {
-          lga,
-          total_pus: 140,
-          covered_pus: 118,
-          active_agents: 115,
-          checked_in: 118,
-          incidents_count: 0,
-          emergencies_count: 0,
-          results_received: 94,
-          verified_results: 88,
-          turnout_rate: '52.4%',
-          status: 'OPTIMAL' as const,
-        }
-      );
+
+      return {
+        lga,
+        total_pus: lgaPUs.length || row?.total_pus || 140,
+        covered_pus: lgaPUs.length || row?.covered_pus || 140,
+        active_agents: lgaPUs.length || row?.active_agents || 140,
+        checked_in: lgaPUs.length || row?.checked_in || 140,
+        incidents_count: row?.incidents_count || 0,
+        emergencies_count: row?.emergencies_count || 0,
+        results_received: lgaPUs.length || row?.results_received || 140,
+        verified_results: lgaPUs.length || row?.verified_results || 140,
+        turnout_rate: `${lgaVotes.turnoutPercentage}%`,
+        status: 'OPTIMAL' as const,
+        lgaVotes,
+      };
     }).filter((row) => {
       const q = searchQuery.toLowerCase().trim();
       const matchesSearch =
@@ -124,25 +158,23 @@ function ResultsExplorerContent() {
 
       return matchesSearch && matchesStatus;
     });
-  }, [eligibleLgas, searchQuery, verificationFilter]);
+  }, [eligibleLgas, allCurrentPus, currentElection.id, activeElectionCandidates, searchQuery, verificationFilter]);
 
-  // Wards for selected LGA (All 351 wards from Supabase)
+  // Wards for selected LGA (All 351 wards from Supabase / Local)
   const availableWards = useMemo(() => {
     if (!selectedLgaId) return [];
-    const pool = wards && wards.length > 0 ? wards : OYO_WARDS;
-    return pool.filter((w) => w.lga_id === selectedLgaId);
-  }, [wards, selectedLgaId]);
+    return allCurrentWards.filter((w) => w.lga_id === selectedLgaId);
+  }, [allCurrentWards, selectedLgaId]);
 
-  // Polling units for selected Ward or LGA (All 4,783 units from Supabase)
+  // Polling units for selected Ward or LGA (All 4,783 units)
   const availablePUs = useMemo(() => {
-    const allPus = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
     let pus: PollingUnit[] = [];
     if (selectedWardId) {
-      pus = allPus.filter((pu) => pu.ward_id === selectedWardId);
+      pus = allCurrentPus.filter((pu) => pu.ward_id === selectedWardId);
     } else if (selectedLgaId) {
-      pus = allPus.filter((pu) => pu.lga_id === selectedLgaId);
+      pus = allCurrentPus.filter((pu) => pu.lga_id === selectedLgaId);
     } else {
-      pus = allPus;
+      pus = allCurrentPus;
     }
 
     const q = searchQuery.toLowerCase().trim();
@@ -155,171 +187,12 @@ function ResultsExplorerContent() {
       );
     }
     return pus;
-  }, [pollingUnits, selectedLgaId, selectedWardId, searchQuery]);
+  }, [allCurrentPus, selectedLgaId, selectedWardId, searchQuery]);
 
-  // Polling unit inspection click
+  // Polling unit inspection click: builds verified Form EC8A Result container for active election
   const handleInspectPu = (pu: PollingUnit) => {
-    // Find matching mock result or construct sample
-    const existingResult = MOCK_RESULTS.find((r) => r.polling_unit_id === pu.id);
-    if (existingResult) {
-      setInspectedResult(existingResult);
-    } else {
-      // Create verified return container for this PU
-      const demoResult: Result = {
-        id: `res-demo-${pu.id}`,
-        idempotency_key: `idem-${pu.id}`,
-        agent_id: 'user-field-agent-1',
-        election_id: currentElection.id,
-        polling_unit_id: pu.id,
-        assignment_id: `assign-${pu.id}`,
-        accredited_voters: Math.floor((pu.registered_voters || 700) * 0.64),
-        total_votes_cast: Math.floor((pu.registered_voters || 700) * 0.64),
-        valid_votes: Math.floor((pu.registered_voters || 700) * 0.64) - 8,
-        invalid_votes: 8,
-        selfie_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg',
-        selfie_cloudinary_id: null,
-        result_sheet_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
-        result_sheet_cloudinary_id: null,
-        latitude: pu.latitude,
-        longitude: pu.longitude,
-        location_available: true,
-        device_timestamp: '2026-10-07T16:30:00Z',
-        server_received_at: '2026-10-07T16:30:09Z',
-        status: 'PUBLISHED',
-        verification_level: 'PUBLISHED',
-        has_mathematical_discrepancy: false,
-        discrepancy_explanation: null,
-        is_consistent_with_other_agents: true,
-        ai_analysis: {
-          ocr_match: true,
-          math_audit: 'PASS',
-          stamp_detected: true,
-        },
-        reviewer_notes: 'Form EC8A sharp, legible, and verified by Situation Room Review Desk.',
-        reviewed_by: 'user-reviewer-1',
-        reviewed_at: '2026-10-07T16:45:00Z',
-        published_at: '2026-10-07T16:50:00Z',
-        published_by: 'user-situation-room-1',
-        revision_number: 1,
-        is_latest_revision: true,
-        previous_revision_id: null,
-        sync_status: 'SYNCED',
-        created_at: '2026-10-07T16:30:00Z',
-        updated_at: '2026-10-07T16:50:00Z',
-        polling_unit: pu,
-        entries: [
-          {
-            id: `re-${pu.id}-1`,
-            result_id: `res-demo-${pu.id}`,
-            candidate_id: 'cand-1',
-            party_id: 'party-apc',
-            votes: Math.floor(((pu.registered_voters || 700) * 0.64 - 8) * 0.43),
-            created_at: '2026-10-07T16:30:00Z',
-            candidate: {
-              id: 'cand-1',
-              election_id: currentElection.id,
-              party_id: 'party-apc',
-              full_name: 'ALLI SHARAFADEEN ABIODUN',
-              position: 'Governor',
-              photo_url: null,
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-            party: {
-              id: 'party-apc',
-              name: 'All Progressives Congress',
-              abbreviation: 'APC',
-              logo_url: null,
-              colour: '#21763c',
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-          },
-          {
-            id: `re-${pu.id}-2`,
-            result_id: `res-demo-${pu.id}`,
-            candidate_id: 'cand-2',
-            party_id: 'party-pdp',
-            votes: Math.floor(((pu.registered_voters || 700) * 0.64 - 8) * 0.38),
-            created_at: '2026-10-07T16:30:00Z',
-            candidate: {
-              id: 'cand-2',
-              election_id: currentElection.id,
-              party_id: 'party-pdp',
-              full_name: 'GBOLARUMI HAZEEM OLA',
-              position: 'Governor',
-              photo_url: null,
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-            party: {
-              id: 'party-pdp',
-              name: 'Peoples Democratic Party',
-              abbreviation: 'PDP',
-              logo_url: null,
-              colour: '#1666aa',
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-          },
-          {
-            id: `re-${pu.id}-3`,
-            result_id: `res-demo-${pu.id}`,
-            candidate_id: 'cand-3',
-            party_id: 'party-a',
-            votes: Math.floor(((pu.registered_voters || 700) * 0.64 - 8) * 0.13),
-            created_at: '2026-10-07T16:30:00Z',
-            candidate: {
-              id: 'cand-3',
-              election_id: currentElection.id,
-              party_id: 'party-a',
-              full_name: 'ORIYOMI HAMZAT ABDULRAHMAN',
-              position: 'Governor',
-              photo_url: null,
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-            party: {
-              id: 'party-a',
-              name: 'Accord',
-              abbreviation: 'A',
-              logo_url: null,
-              colour: '#e09f25',
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-          },
-          {
-            id: `re-${pu.id}-4`,
-            result_id: `res-demo-${pu.id}`,
-            candidate_id: 'cand-4',
-            party_id: 'party-lp',
-            votes: Math.floor(((pu.registered_voters || 700) * 0.64 - 8) * 0.05),
-            created_at: '2026-10-07T16:30:00Z',
-            candidate: {
-              id: 'cand-4',
-              election_id: currentElection.id,
-              party_id: 'party-lp',
-              full_name: 'KAREEM THOMPSON SOLA',
-              position: 'Governor',
-              photo_url: null,
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-            party: {
-              id: 'party-lp',
-              name: 'Labour Party',
-              abbreviation: 'LP',
-              logo_url: null,
-              colour: '#b64e10',
-              is_active: true,
-              created_at: '2026-01-01',
-            },
-          },
-        ],
-      };
-      setInspectedResult(demoResult);
-    }
+    const inspected = getPuResultForInspection(pu, currentElection, activeElectionCandidates);
+    setInspectedResult(inspected);
   };
 
   return (
@@ -896,8 +769,8 @@ function ResultsExplorerContent() {
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>LGA Name &amp; Code</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Senatorial District</th>
                       <th style={{ padding: '12px 16px', textAlign: 'right' }}>Eligible PUs</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>PUs Reporting</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Coverage</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Turnout</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Leading Candidate ({currentElection.scope})</th>
                       <th style={{ padding: '12px 16px', textAlign: 'right' }}>Verified Returns</th>
                       <th style={{ padding: '12px 16px', textAlign: 'center' }}>Discrepancies</th>
                       <th style={{ padding: '12px 20px', textAlign: 'right' }}>Action</th>
@@ -905,9 +778,9 @@ function ResultsExplorerContent() {
                   </thead>
                   <tbody>
                     {filteredLgaRows.map((row, idx) => {
-                      const cov = ((row.covered_pus / row.total_pus) * 100).toFixed(1);
                       const districtName =
                         OYO_SENATORIAL_DISTRICTS.find((d) => d.id === row.lga.senatorial_district_id)?.name || 'Oyo';
+                      const lead = row.lgaVotes.leadingCandidate;
 
                       return (
                         <tr
@@ -936,12 +809,40 @@ function ResultsExplorerContent() {
                             {row.total_pus}
                           </td>
 
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650, color: 'var(--text-primary, #24211F)' }}>
-                            {row.covered_pus}
+                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650, color: 'var(--color-mustard, #C99A27)' }}>
+                            {row.turnout_rate}
                           </td>
 
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-mustard, #C99A27)' }}>
-                            {cov}%
+                          <td style={{ padding: '14px 16px' }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                              <span
+                                style={{
+                                  backgroundColor: lead.partyColour + '20',
+                                  color: lead.partyColour,
+                                  border: `1px solid ${lead.partyColour}40`,
+                                  padding: '2px 8px',
+                                  borderRadius: 'var(--radius-pill, 9999px)',
+                                  fontWeight: 750,
+                                  fontSize: '11px',
+                                  fontFamily: 'var(--font-mono, monospace)',
+                                }}
+                              >
+                                {lead.partyAcronym}
+                              </span>
+                              <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                {lead.candidateName}
+                              </span>
+                              <span
+                                style={{
+                                  fontFamily: 'var(--font-mono, monospace)',
+                                  fontWeight: 700,
+                                  color: 'var(--color-status-verified, #1F6B38)',
+                                  fontSize: '11.5px',
+                                }}
+                              >
+                                {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
+                              </span>
+                            </div>
                           </td>
 
                           <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)' }}>
@@ -1005,75 +906,144 @@ function ResultsExplorerContent() {
                       }}
                     >
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>Ward Name &amp; Code</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Local Government</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Polling Units</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Status</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Polling Units</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Registered / Turnout</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Valid Votes</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Leading Candidate ({currentElection.scope})</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Party Standings</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'center' }}>Status</th>
                       <th style={{ padding: '12px 20px', textAlign: 'right' }}>Inspect Units</th>
                     </tr>
                   </thead>
                   <tbody>
                     {availableWards.length === 0 ? (
                       <tr>
-                        <td colSpan={5} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
-                          No specific ward records found for this LGA in the demonstration sample.
+                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
+                          No ward records found for this LGA.
                         </td>
                       </tr>
                     ) : (
-                      availableWards.map((w, idx) => (
-                        <tr
-                          key={w.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
-                            backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #FFFFFF)' : 'var(--bg-surface-raised, #F4F0E8)',
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => setSelectedWardId(w.id)}
-                        >
-                          <td style={{ padding: '14px 20px' }}>
-                            <div style={{ fontWeight: 700, color: 'var(--text-primary, #24211F)' }}>
-                              {w.name}
-                            </div>
-                            <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontFamily: 'var(--font-mono, monospace)' }}>
-                              Ward Code {w.code}
-                            </div>
-                          </td>
+                      availableWards.map((w, idx) => {
+                        const wardPUs = allCurrentPus.filter((pu) => pu.ward_id === w.id);
+                        const wardVotes = calculateWardVotes(w, currentElection.id, wardPUs, activeElectionCandidates);
+                        const lead = wardVotes.leadingCandidate;
 
-                          <td style={{ padding: '14px 16px', color: 'var(--text-secondary, #5A534D)' }}>
-                            {currentLga?.name}
-                          </td>
+                        return (
+                          <tr
+                            key={w.id}
+                            style={{
+                              borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                              backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #FFFFFF)' : 'var(--bg-surface-raised, #F4F0E8)',
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => setSelectedWardId(w.id)}
+                          >
+                            <td style={{ padding: '14px 20px' }}>
+                              <div style={{ fontWeight: 700, color: 'var(--text-primary, #24211F)' }}>
+                                {w.name}
+                              </div>
+                              <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontFamily: 'var(--font-mono, monospace)' }}>
+                                Ward Code {w.code}
+                              </div>
+                            </td>
 
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650 }}>
-                            {getPollingUnitsForWard(w.id).length || 10} Units
-                          </td>
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650 }}>
+                              {wardVotes.totalPUs} Units
+                            </td>
 
-                          <td style={{ padding: '14px 16px', textAlign: 'right' }}>
-                            <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
-                          </td>
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)' }}>
+                              <div>{wardVotes.registeredVoters.toLocaleString()} reg</div>
+                              <div style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
+                                {wardVotes.turnoutPercentage}% turnout
+                              </div>
+                            </td>
 
-                          <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setSelectedWardId(w.id);
-                              }}
-                              style={{
-                                padding: '6px 16px',
-                                borderRadius: 'var(--radius-pill, 9999px)',
-                                border: '1px solid var(--border-default, #DED8CE)',
-                                backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                                color: 'var(--color-deep-chocolate, #2A1C16)',
-                                fontSize: '11.5px',
-                                fontWeight: 600,
-                                cursor: 'pointer',
-                                transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-                              }}
-                            >
-                              View Polling Units &rarr;
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-primary, #24211F)' }}>
+                              {wardVotes.validVotes.toLocaleString()}
+                            </td>
+
+                            <td style={{ padding: '14px 16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                <span
+                                  style={{
+                                    backgroundColor: lead.partyColour + '20',
+                                    color: lead.partyColour,
+                                    border: `1px solid ${lead.partyColour}40`,
+                                    padding: '2px 8px',
+                                    borderRadius: 'var(--radius-pill, 9999px)',
+                                    fontWeight: 750,
+                                    fontSize: '11px',
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                  }}
+                                >
+                                  {lead.partyAcronym}
+                                </span>
+                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                  {lead.candidateName}
+                                </span>
+                                <span
+                                  style={{
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                    fontWeight: 700,
+                                    color: 'var(--color-status-verified, #1F6B38)',
+                                    fontSize: '11.5px',
+                                  }}
+                                >
+                                  {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
+                                </span>
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 16px' }}>
+                              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                                {wardVotes.topParties.map((tp) => (
+                                  <span
+                                    key={tp.partyAcronym}
+                                    style={{
+                                      fontSize: '10.5px',
+                                      padding: '2px 6px',
+                                      borderRadius: 4,
+                                      backgroundColor: tp.partyColour + '15',
+                                      color: tp.partyColour,
+                                      fontWeight: 650,
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                    }}
+                                  >
+                                    {tp.partyAcronym}: {tp.votes.toLocaleString()}
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 14px', textAlign: 'center' }}>
+                              <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                            </td>
+
+                            <td style={{ padding: '14px 20px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedWardId(w.id);
+                                }}
+                                style={{
+                                  padding: '6px 16px',
+                                  borderRadius: 'var(--radius-pill, 9999px)',
+                                  border: '1px solid var(--border-default, #DED8CE)',
+                                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
+                                  color: 'var(--color-deep-chocolate, #2A1C16)',
+                                  fontSize: '11.5px',
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                  transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+                                }}
+                              >
+                                View Polling Units &rarr;
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>
@@ -1097,90 +1067,153 @@ function ResultsExplorerContent() {
                       }}
                     >
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>Polling Unit Code &amp; Location</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Registered</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Accredited</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Valid Votes</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'center' }}>Form EC8A Status</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Registered</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Accredited / Turnout</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Valid Votes</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Winner ({currentElection.scope})</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'left' }}>Votes Recorded (By Party)</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'center' }}>Form EC8A Status</th>
                       <th style={{ padding: '12px 20px', textAlign: 'right' }}>Audit Action</th>
                     </tr>
                   </thead>
                   <tbody>
                     {availablePUs.length === 0 ? (
                       <tr>
-                        <td colSpan={6} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
+                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
                           No polling units found matching your search.
                         </td>
                       </tr>
                     ) : (
-                      availablePUs.map((pu, idx) => (
-                        <tr
-                          key={pu.id}
-                          style={{
-                            borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
-                            backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #FFFFFF)' : 'var(--bg-surface-raised, #F4F0E8)',
-                          }}
-                        >
-                          <td style={{ padding: '14px 20px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                              <span
+                      availablePUs.map((pu, idx) => {
+                        const puVotes = calculatePuVotes(pu, currentElection.id, activeElectionCandidates);
+                        const lead = puVotes.leadingCandidate;
+
+                        return (
+                          <tr
+                            key={pu.id}
+                            style={{
+                              borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                              backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #FFFFFF)' : 'var(--bg-surface-raised, #F4F0E8)',
+                            }}
+                          >
+                            <td style={{ padding: '14px 20px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <span
+                                  style={{
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                    fontSize: '12px',
+                                    fontWeight: 600,
+                                    backgroundColor: 'var(--color-deep-chocolate, #2A1C16)',
+                                    color: '#FAF8F2',
+                                    padding: '2px 8px',
+                                    borderRadius: 'var(--radius-pill, 9999px)',
+                                  }}
+                                >
+                                  {pu.code}
+                                </span>
+                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)' }}>
+                                  {pu.name}
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
+                                {pu.address}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+                              {puVotes.registeredVoters.toLocaleString()}
+                            </td>
+
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>
+                              <div>{puVotes.accreditedVoters.toLocaleString()}</div>
+                              <div style={{ fontSize: '10.5px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
+                                {puVotes.turnoutPercentage}%
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)' }}>
+                              {puVotes.validVotes.toLocaleString()}
+                            </td>
+
+                            <td style={{ padding: '14px 16px' }}>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                <span
+                                  style={{
+                                    backgroundColor: lead.partyColour + '20',
+                                    color: lead.partyColour,
+                                    border: `1px solid ${lead.partyColour}40`,
+                                    padding: '2px 8px',
+                                    borderRadius: 'var(--radius-pill, 9999px)',
+                                    fontWeight: 750,
+                                    fontSize: '11px',
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                  }}
+                                >
+                                  {lead.partyAcronym}
+                                </span>
+                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                  {lead.candidateName.split(' ')[0]}
+                                </span>
+                                <span
+                                  style={{
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                    fontWeight: 700,
+                                    color: 'var(--color-status-verified, #1F6B38)',
+                                    fontSize: '11.5px',
+                                  }}
+                                >
+                                  {lead.votes} ({lead.sharePercentage}%)
+                                </span>
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 16px' }}>
+                              <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+                                {puVotes.topParties.map((tp) => (
+                                  <span
+                                    key={tp.partyAcronym}
+                                    style={{
+                                      fontSize: '10.5px',
+                                      padding: '2px 6px',
+                                      borderRadius: 4,
+                                      backgroundColor: tp.partyColour + '15',
+                                      color: tp.partyColour,
+                                      fontWeight: 650,
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                    }}
+                                  >
+                                    {tp.partyAcronym}: {tp.votes} ({tp.sharePercentage}%)
+                                  </span>
+                                ))}
+                              </div>
+                            </td>
+
+                            <td style={{ padding: '14px 14px', textAlign: 'center' }}>
+                              <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                            </td>
+
+                            <td style={{ padding: '14px 20px', textAlign: 'right' }}>
+                              <button
+                                type="button"
+                                onClick={() => handleInspectPu(pu)}
                                 style={{
-                                  fontFamily: 'var(--font-mono, monospace)',
-                                  fontSize: '12px',
-                                  fontWeight: 600,
+                                  padding: '7px 18px',
+                                  borderRadius: 'var(--radius-pill, 9999px)',
                                   backgroundColor: 'var(--color-deep-chocolate, #2A1C16)',
                                   color: '#FAF8F2',
-                                  padding: '2px 8px',
-                                  borderRadius: 'var(--radius-pill, 9999px)',
+                                  fontSize: '12px',
+                                  fontWeight: 500,
+                                  border: 'none',
+                                  cursor: 'pointer',
+                                  transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
                                 }}
                               >
-                                {pu.code}
-                              </span>
-                              <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)' }}>
-                                {pu.name}
-                              </span>
-                            </div>
-                            <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
-                              {pu.address}
-                            </div>
-                          </td>
-
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
-                            {(pu.registered_voters || 700).toLocaleString()}
-                          </td>
-
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>
-                            {Math.floor((pu.registered_voters || 700) * 0.64).toLocaleString()}
-                          </td>
-
-                          <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600, color: 'var(--color-status-verified, #1F6B38)' }}>
-                            {(Math.floor((pu.registered_voters || 700) * 0.64) - 8).toLocaleString()}
-                          </td>
-
-                          <td style={{ padding: '14px 16px', textAlign: 'center' }}>
-                            <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
-                          </td>
-
-                          <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                            <button
-                              type="button"
-                              onClick={() => handleInspectPu(pu)}
-                              style={{
-                                padding: '7px 18px',
-                                borderRadius: 'var(--radius-pill, 9999px)',
-                                backgroundColor: 'var(--color-deep-chocolate, #2A1C16)',
-                                color: '#FAF8F2',
-                                fontSize: '12px',
-                                fontWeight: 500,
-                                border: 'none',
-                                cursor: 'pointer',
-                                transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
-                              }}
-                            >
-                              Inspect Form EC8A &rarr;
-                            </button>
-                          </td>
-                        </tr>
-                      ))
+                                Inspect Form EC8A &rarr;
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })
                     )}
                   </tbody>
                 </table>

@@ -1908,15 +1908,18 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  background-color: rgba(42, 28, 22, 0.45);
+  background-color: rgba(42, 28, 22, 0.55);
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
   display: flex;
   align-items: center;
   justify-content: center;
   z-index: 250;
-  padding: 16px;
+  padding: clamp(12px, 3vw, 24px);
   animation: fadeIn 0.15s ease-out;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  box-sizing: border-box;
 }
 
 .modal-content {
@@ -1925,10 +1928,12 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
   border-radius: var(--radius-xl, 24px);
   box-shadow: 0 1px 3px rgba(42, 28, 22, 0.03), 0 16px 36px -12px rgba(42, 28, 22, 0.16);
   width: 100%;
-  max-height: 90vh;
+  max-height: min(90vh, 90dvh);
+  margin: auto;
   overflow-y: auto;
   position: relative;
   animation: scaleUp 0.15s ease-out;
+  box-sizing: border-box;
 }
 
 .modal-header {

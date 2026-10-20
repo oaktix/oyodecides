@@ -351,26 +351,48 @@ export const SupabaseDataService = {
     offset?: number;
   }): Promise<PollingUnit[] | null> {
     try {
-      let query = supabase.from('polling_units').select('*').order('code', { ascending: true });
-      if (params?.lgaId && params.lgaId !== 'all') {
-        query = query.eq('lga_id', params.lgaId);
+      const maxBatch = 1000;
+      const targetLimit = params?.limit || 5000;
+      let allData: any[] = [];
+      let currentOffset = params?.offset || 0;
+
+      while (allData.length < targetLimit) {
+        const batchSize = Math.min(maxBatch, targetLimit - allData.length);
+        let query = supabase
+          .from('polling_units')
+          .select('*')
+          .order('code', { ascending: true })
+          .range(currentOffset, currentOffset + batchSize - 1);
+
+        if (params?.lgaId && params.lgaId !== 'all') {
+          query = query.eq('lga_id', params.lgaId);
+        }
+        if (params?.wardId && params.wardId !== 'all') {
+          query = query.eq('ward_id', params.wardId);
+        }
+        if (params?.search && params.search.trim()) {
+          const q = params.search.trim();
+          query = query.or(`name.ilike.%${q}%,code.ilike.%${q}%`);
+        }
+
+        const { data, error } = await query;
+        if (error || !data || data.length === 0) {
+          break;
+        }
+
+        allData = allData.concat(data);
+
+        // If returned rows are fewer than requested batchSize, we've reached the end
+        if (data.length < batchSize) {
+          break;
+        }
+
+        currentOffset += data.length;
       }
-      if (params?.wardId && params.wardId !== 'all') {
-        query = query.eq('ward_id', params.wardId);
-      }
-      if (params?.search && params.search.trim()) {
-        const q = params.search.trim();
-        query = query.or(`name.ilike.%${q}%,code.ilike.%${q}%`);
-      }
-      if (params?.limit) {
-        const from = params.offset || 0;
-        query = query.range(from, from + params.limit - 1);
-      } else {
-        query = query.limit(5000);
-      }
-      const { data, error } = await query;
-      if (error || !data || data.length === 0) return null;
-      return data.map((p: any) => ({
+
+      if (allData.length === 0) return null;
+
+      return allData.map((p: any) => ({
         id: p.id,
         ward_id: p.ward_id,
         lga_id: p.lga_id,
