@@ -44,13 +44,13 @@
   --color-status-declared-bg: #F4F0E8;
   --color-status-declared-border: #DED8CE;
 
-  /* === 3. CANVAS & SURFACE ASSIGNMENTS === */
-  --bg-canvas: var(--color-ivory);
+  /* === 3. CANVAS & SURFACE ASSIGNMENTS (Purity UI Clean Light Canvas) === */
+  --bg-canvas: #F8F9FA;
   --bg-surface: #FFFFFF;
-  --bg-surface-raised: var(--color-warm-surface);
-  --bg-surface-sunken: #EFEAE0;
-  --bg-sidebar: var(--color-deep-chocolate);
-  --bg-sidebar-active: #3B2921;
+  --bg-surface-raised: #FAF8F2;
+  --bg-surface-sunken: #F4F0E8;
+  --bg-sidebar: #FFFFFF;
+  --bg-sidebar-active: #FFFFFF;
 
   --border-subtle: #ECE6DC;
   --border-default: var(--border-color);
@@ -58,8 +58,8 @@
   --border-active: var(--color-mustard);
 
   --text-on-dark: #FAF8F2;
-  --text-on-sidebar: #B8AFA6;
-  --text-on-sidebar-active: #FAF8F2;
+  --text-on-sidebar: #5A534D;
+  --text-on-sidebar-active: var(--color-primary);
   --text-muted: var(--text-secondary);
 
   --accent-mustard: var(--color-mustard);
@@ -108,6 +108,14 @@
   --shadow-console: 0 1px 0 rgba(255,255,255,0.6) inset, 0 30px 60px -30px rgba(42, 28, 22, 0.35), 0 10px 24px -12px rgba(42, 28, 22, 0.15);
   --shadow-overlay: 0 12px 36px rgba(42, 28, 22, 0.16), 0 2px 8px rgba(42, 28, 22, 0.08);
   --shadow-drawer: -6px 0 32px rgba(42, 28, 22, 0.18);
+
+  /* Purity UI (Chakra UI) Specific Shadows */
+  --shadow-purity-card: 0px 3.5px 5.5px rgba(42, 28, 22, 0.02), 0px 20px 27px 0px rgba(42, 28, 22, 0.04);
+  --shadow-purity-float: 0px 7px 23px rgba(42, 28, 22, 0.05);
+  --shadow-purity-icon: 0px 4px 10px rgba(201, 154, 39, 0.28);
+  --radius-purity-card: 20px;
+  --radius-purity-pill: 15px;
+  --radius-purity-icon: 12px;
 
   /* === 8. TYPOGRAPHY === */
   --font-sans: "Plus Jakarta Sans", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
@@ -250,12 +258,43 @@ h1, h2, h3, h4, h5, h6 {
 
 @media (min-width: 1025px) {
   .sidebar {
+    width: var(--sidebar-width, 256px);
+    height: calc(100dvh - 32px) !important;
+    background: #FFFFFF !important;
+    color: var(--text-primary, #24211F) !important;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    left: 16px;
+    top: 16px;
+    bottom: 16px;
+    z-index: 150;
+    overflow-y: auto;
+    border: 1px solid #ECE6DC !important;
+    border-radius: var(--radius-purity-card, 20px) !important;
+    box-shadow: var(--shadow-purity-float, 0px 7px 23px rgba(42, 28, 22, 0.05)) !important;
     transform: translateX(0) !important;
     transition: transform var(--transition-base) !important;
   }
 
+  .content-area {
+    margin-left: calc(var(--sidebar-width, 256px) + 32px) !important;
+    padding: 16px 28px 36px 8px !important;
+  }
+
   .sidebar.sidebar-collapsed-desktop {
-    transform: translateX(-100%) !important;
+    transform: translateX(-120%) !important;
+  }
+
+  .topbar {
+    height: auto !important;
+    min-height: auto !important;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border-bottom: none !important;
+    padding: 0 0 16px 0 !important;
+    position: static !important;
   }
 }
 
@@ -375,32 +414,35 @@ h1, h2, h3, h4, h5, h6 {
   background: var(--color-deep-chocolate);
 }
 
-/* === SIDEBAR (DEEP CHOCOLATE #2A1C16) === */
+/* === PURITY UI FLOATING WHITE SIDEBAR === */
 .sidebar {
-  width: var(--sidebar-width);
-  height: 100dvh;
-  background: var(--bg-sidebar);
-  color: var(--text-on-sidebar);
+  width: var(--sidebar-width, 256px);
+  background: #FFFFFF !important;
+  color: var(--text-primary, #24211F);
   display: flex;
   flex-direction: column;
   position: fixed;
-  left: 0;
-  top: 0;
+  left: 16px;
+  top: 16px;
+  bottom: 16px;
+  height: calc(100dvh - 32px);
   z-index: 150;
   overflow-y: auto;
-  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid #ECE6DC;
+  border-radius: var(--radius-purity-card, 20px);
+  box-shadow: var(--shadow-purity-float, 0px 7px 23px rgba(42, 28, 22, 0.05));
 }
 
 .sidebar-header {
-  padding: var(--space-4) var(--space-5);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  padding: 20px 20px 16px;
+  border-bottom: 1px solid #ECE6DC;
   display: flex;
   align-items: center;
   justify-content: space-between;
 }
 
 .sidebar-nav {
-  padding: var(--space-3) var(--space-3);
+  padding: 16px 14px;
   flex: 1;
 }
 
@@ -409,55 +451,49 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .sidebar-section-label {
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 700;
-  color: #8C7F75;
+  color: #8C8278;
   text-transform: uppercase;
   letter-spacing: 0.08em;
   padding: 4px 10px;
-  margin-bottom: 3px;
+  margin-bottom: 4px;
 }
 
 .sidebar-link {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 12px;
   padding: 9px 12px;
-  border-radius: 12px;
+  border-radius: 15px;
   font-size: 13px;
   font-weight: 500;
-  color: var(--text-on-sidebar);
+  color: #5A534D;
   text-decoration: none;
   transition: all var(--transition-fast);
   position: relative;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   width: 100%;
   text-align: left;
   cursor: pointer;
 }
 
 .sidebar-link:hover {
-  background: rgba(255, 255, 255, 0.05);
-  color: #FAF8F2;
+  background: rgba(42, 28, 22, 0.04);
+  color: var(--color-primary, #2A1C16);
 }
 
 .sidebar-link-active {
-  background: var(--bg-sidebar-active) !important;
-  color: #FAF8F2 !important;
-  font-weight: 600;
+  background: #FFFFFF !important;
+  border: 1px solid #ECE6DC !important;
+  box-shadow: 0px 3.5px 5.5px rgba(42, 28, 22, 0.06) !important;
+  color: var(--color-primary, #2A1C16) !important;
+  font-weight: 700;
 }
 
 .sidebar-link-active::before {
-  content: "";
-  position: absolute;
-  left: -12px;
-  top: 8px;
-  bottom: 8px;
-  width: 4px;
-  background: var(--color-mustard);
-  border-radius: 0 4px 4px 0;
-  box-shadow: 0 0 12px rgba(201, 154, 39, 0.6);
+  display: none;
 }
 
 /* === EDITORIAL STATISTICS STRIP === */
@@ -1635,19 +1671,22 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
 .nav-secondary-item.active::before { display: none; }
 .nav-secondary-item svg { flex-shrink: 0; }
 
-/* Sidebar: bigger, calmer */
+/* Sidebar: Purity UI sleek pill items */
 .sidebar-link {
-  min-height: 48px;
-  font-size: 15px;
+  min-height: 40px;
+  font-size: 13px;
   gap: 12px;
-  padding: 10px 14px;
+  padding: 8px 12px;
+  border-radius: 15px;
 }
 .sidebar-section-label {
-  font-size: 11.5px;
-  color: #A89B90;
-  padding: 8px 14px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #8C8278;
+  letter-spacing: 0.08em;
+  padding: 4px 12px;
 }
-.sidebar-section { margin-bottom: var(--space-5); }
+.sidebar-section { margin-bottom: var(--space-4); }
 
 /* Breadcrumb ("you are here") */
 .breadcrumb {
@@ -2165,6 +2204,134 @@ html.lenis, html.lenis body {
 
 .magnetic-button {
   transition: box-shadow 200ms ease, background-color 200ms ease;
+}
+
+/* ============================================================
+   PURITY UI (CHAKRA UI) DASHBOARD COMPONENT UTILITIES
+   Retaining Core Brand Palette: Deep Chocolate, Mustard, Warm Canvas
+   ============================================================ */
+
+.purity-card {
+  background-color: #FFFFFF;
+  border-radius: var(--radius-purity-card, 20px);
+  box-shadow: var(--shadow-purity-card, 0px 3.5px 5.5px rgba(42, 28, 22, 0.02), 0px 20px 27px 0px rgba(42, 28, 22, 0.04));
+  border: 1px solid var(--border-subtle, #ECE6DC);
+  padding: 24px;
+  position: relative;
+  transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1), box-shadow 200ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.purity-card-hover:hover {
+  transform: translateY(-2px);
+  box-shadow: 0px 8px 24px rgba(42, 28, 22, 0.08);
+}
+
+.purity-stat-card {
+  background-color: #FFFFFF;
+  border-radius: var(--radius-purity-pill, 15px);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-purity-card, 0px 3.5px 5.5px rgba(42, 28, 22, 0.02), 0px 20px 27px 0px rgba(42, 28, 22, 0.04));
+  border: 1px solid var(--border-subtle, #ECE6DC);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  transition: transform 180ms ease, box-shadow 180ms ease;
+}
+
+.purity-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0px 6px 18px rgba(42, 28, 22, 0.07);
+}
+
+.purity-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--radius-purity-icon, 12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: var(--shadow-purity-icon, 0px 4px 10px rgba(201, 154, 39, 0.28));
+}
+
+.purity-icon-box-sm {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.purity-segmented-control {
+  background-color: var(--bg-surface-raised, #F4F0E8);
+  padding: 4px;
+  border-radius: var(--radius-purity-pill, 15px);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--border-subtle, #ECE6DC);
+}
+
+.purity-segmented-item {
+  padding: 8px 16px;
+  border-radius: 12px;
+  border: none;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  background: transparent;
+  color: var(--text-secondary, #5A534D);
+  transition: all 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.purity-segmented-item.active {
+  background-color: #FFFFFF;
+  color: var(--color-deep-chocolate, #2A1C16);
+  box-shadow: 0px 2px 6px rgba(42, 28, 22, 0.08);
+}
+
+.purity-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.purity-table th {
+  padding: 12px 18px;
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--text-muted, #8C8278);
+  border-bottom: 1px solid var(--border-subtle, #ECE6DC);
+}
+
+.purity-table td {
+  padding: 16px 18px;
+  font-size: 13px;
+  border-bottom: 1px solid var(--border-subtle, #ECE6DC);
+  transition: background-color 140ms ease;
+}
+
+.purity-table tr:hover td {
+  background-color: rgba(244, 240, 232, 0.45);
+}
+
+.purity-floating-sidebar {
+  margin: 16px;
+  border-radius: var(--radius-purity-card, 20px);
+  background: #FFFFFF;
+  border: 1px solid var(--border-subtle, #ECE6DC);
+  box-shadow: var(--shadow-purity-float, 0px 7px 23px rgba(42, 28, 22, 0.05));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
 }
 
 .magnetic-button:active {

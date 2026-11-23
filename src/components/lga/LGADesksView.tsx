@@ -1,7 +1,9 @@
 'use client';
 
-import React, { useState } from 'react';
-import { OYO_LGAS, OYO_SENATORIAL_DISTRICTS, MOCK_LGA_STATUS_ROWS, LGAStatusRow } from '@/data/oyo-data';
+import React, { useState, useMemo } from 'react';
+import { OYO_LGAS, OYO_SENATORIAL_DISTRICTS, LGAStatusRow } from '@/data/oyo-data';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
 import { IconMapPin, IconSearch, IconX, IconCheck, IconEye, IconShield, IconLock, IconChevronDown, IconChevronUp } from '@/components/common/Icons';
 import { UserRole } from '@/types';
 
@@ -14,6 +16,7 @@ export function LGADesksView({
   currentRole = 'OWNER',
   assignedLgaId = 'lga-ibadan-north',
 }: LGADesksViewProps) {
+  const { results, pollingUnits, currentCandidates } = useElectionData();
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
   const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
   const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || OYO_LGAS[0];
@@ -23,11 +26,69 @@ export function LGADesksView({
   const [selectedLgaDetail, setSelectedLgaDetail] = useState<LGAStatusRow | null>(null);
   const [expandedLgaId, setExpandedLgaId] = useState<string | null>(null);
 
+  // Compute live LGA status rows from live reactive polling units and results
+  const liveLgaRows = useMemo<LGAStatusRow[]>(() => {
+    return OYO_LGAS.map((lga) => {
+      const lgaPUs = pollingUnits.filter((p) => p.lga_id === lga.id);
+      const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
+      const lgaResults = results.filter(
+        (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
+               (r.status !== 'REJECTED')
+      );
+
+      const reportingCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
+      const verifiedCount = lgaResults.filter(
+        (r) => r.verification_level === 'PUBLISHED' ||
+               r.verification_level === 'ORGANISATION_REVIEWED' ||
+               r.status === 'APPROVED' ||
+               r.status === 'SYSTEM_VERIFIED'
+      ).length;
+
+      const votes = calculateLgaVotes(lga, 'elec-oyo-gov-2027', lgaPUs, currentCandidates, results);
+
+      let deskStatus: 'OPTIMAL' | 'ATTENTION' | 'CRITICAL' = 'OPTIMAL';
+      if (lgaResults.some((r) => r.has_mathematical_discrepancy || r.status === 'CLARIFICATION_REQUIRED')) {
+        deskStatus = 'ATTENTION';
+      }
+
+      const getVotesForParty = (acronym: string) => {
+        const item = votes.candidateTotals?.find((c) => c.partyAcronym.toUpperCase() === acronym.toUpperCase());
+        return item ? item.votes : 0;
+      };
+
+      return {
+        lga,
+        total_pus: lgaPUs.length || 0,
+        covered_pus: reportingCount,
+        active_agents: reportingCount,
+        checked_in: reportingCount,
+        incidents_count: 0,
+        emergencies_count: 0,
+        results_received: lgaResults.length,
+        verified_results: verifiedCount,
+        turnout_rate: votes.turnoutPercentage > 0 ? `${votes.turnoutPercentage}%` : '0.0%',
+        status: deskStatus,
+        leading_party: (votes.validVotes > 0 && votes.leadingCandidate ? votes.leadingCandidate.partyAcronym : 'AWAITING') as any,
+        leading_candidate: (votes.validVotes > 0 && votes.leadingCandidate) ? votes.leadingCandidate.candidateName : 'Awaiting returns',
+        apm_votes: getVotesForParty('APM'),
+        apc_votes: getVotesForParty('APC'),
+        pdp_votes: getVotesForParty('PDP'),
+        accord_votes: getVotesForParty('ACCORD') || getVotesForParty('A'),
+        lp_votes: getVotesForParty('LP'),
+        total_valid_votes: votes.validVotes,
+        rejected_votes: votes.invalidVotes,
+        registered_voters: votes.registeredVoters,
+        accredited_voters: votes.accreditedVoters,
+        collation_status: reportingCount > 0 ? `${reportingCount} Returns Received` : 'AWAITING RETURNS',
+      };
+    });
+  }, [pollingUnits, results, currentCandidates]);
+
   // If supervisor/reviewer with specific LGA, strictly filter to assigned LGA only.
   // If supervisor assigned to 'all', they can supervise all 33 LGAs.
   const baseRows = isScopedRole
-    ? MOCK_LGA_STATUS_ROWS.filter((row) => row.lga.id === assignedLga.id)
-    : MOCK_LGA_STATUS_ROWS;
+    ? liveLgaRows.filter((row) => row.lga.id === assignedLga.id)
+    : liveLgaRows;
 
   const filteredLgas = baseRows.filter((row) => {
     if (isScopedRole) return true;
@@ -269,25 +330,26 @@ export function LGADesksView({
             })}
           </div>
 
-          <div style={{ position: 'relative', width: 240 }}>
+          <div style={{ position: 'relative', width: 260 }}>
             <input
               type="text"
               placeholder="Search LGA name or code..."
               style={{
-                height: 38,
+                height: 40,
                 fontSize: '12.5px',
-                paddingLeft: 34,
+                paddingLeft: 36,
                 paddingRight: 14,
-                borderRadius: 9999,
+                borderRadius: 'var(--radius-purity-pill, 15px)',
                 border: '1px solid #ECE6DC',
-                backgroundColor: '#FAF8F2',
+                backgroundColor: '#FFFFFF',
+                boxShadow: 'var(--shadow-purity-card, 0px 3.5px 5.5px rgba(42, 28, 22, 0.02))',
                 width: '100%',
                 outline: 'none',
               }}
               value={searchLga}
               onChange={(e) => setSearchLga(e.target.value)}
             />
-            <IconSearch size={14} style={{ position: 'absolute', left: 12, top: 12, color: 'var(--text-muted)' }} />
+            <IconSearch size={15} style={{ position: 'absolute', left: 13, top: 13, color: 'var(--text-muted)' }} />
           </div>
         </div>
       ) : (
@@ -296,10 +358,11 @@ export function LGADesksView({
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
-            padding: '12px 18px',
+            padding: '14px 20px',
             backgroundColor: '#FFFFFF',
             border: '1px solid #ECE6DC',
-            borderRadius: '16px',
+            borderRadius: 'var(--radius-purity-pill, 15px)',
+            boxShadow: 'var(--shadow-purity-card)',
             marginBottom: 'var(--space-6)',
           }}
         >
@@ -318,14 +381,14 @@ export function LGADesksView({
         </div>
       )}
 
-      {/* 3. EDITORIAL DATA TABLE / MOBILE ACCORDION */}
+      {/* 3. PURITY DATA TABLE / MOBILE ACCORDION */}
       <div className="table-desktop-view">
         <div
           className="table-container"
           style={{
-            borderRadius: 'var(--radius-xl, 24px)',
+            borderRadius: 'var(--radius-purity-card, 20px)',
             border: '1px solid #ECE6DC',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
+            boxShadow: 'var(--shadow-purity-card, 0px 3.5px 5.5px rgba(42, 28, 22, 0.02), 0px 20px 27px 0px rgba(42, 28, 22, 0.04))',
             overflow: 'hidden',
             backgroundColor: '#FFFFFF',
           }}

@@ -2,8 +2,9 @@
 
 import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
-import { OYO_LGAS, LGA, LGAStatusRow } from '@/data/oyo-data';
+import { OYO_LGAS, LGA } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { calculateLgaVotes, getPartyColour } from '@/lib/results/pu-vote-calculator';
 import {
   IconMapPin,
   IconSearch,
@@ -43,377 +44,47 @@ export const OYO_MAP_HOTSPOTS: LgaMapHotspot[] = [
   // ------------------------------------------------------------
   // OYO NORTH / OKE-OGUN (13 LGAs) - Purple & Peach zones
   // ------------------------------------------------------------
-  {
-    id: 'lga-irepo',
-    name: 'Irepo',
-    code: 'OY/22',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 805,
-    cy: 110,
-    rx: 85,
-    ry: 50,
-  },
-  {
-    id: 'lga-oorelope',
-    name: 'Oorelope',
-    code: 'OY/30',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 760,
-    cy: 220,
-    rx: 75,
-    ry: 45,
-  },
-  {
-    id: 'lga-olorunsogo',
-    name: 'Olorunsogo',
-    code: 'OY/29',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 915,
-    cy: 250,
-    rx: 80,
-    ry: 50,
-  },
-  {
-    id: 'lga-saki-east',
-    name: 'Saki East',
-    code: 'OY/32',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 615,
-    cy: 300,
-    rx: 90,
-    ry: 55,
-  },
-  {
-    id: 'lga-saki-west',
-    name: 'Saki West',
-    code: 'OY/33',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 345,
-    cy: 360,
-    rx: 130,
-    ry: 75,
-  },
-  {
-    id: 'lga-atisbo',
-    name: 'Atisbo',
-    code: 'OY/03',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 400,
-    cy: 530,
-    rx: 110,
-    ry: 65,
-  },
-  {
-    id: 'lga-itesiwaju',
-    name: 'Itesiwaju',
-    code: 'OY/24',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 600,
-    cy: 615,
-    rx: 85,
-    ry: 55,
-  },
-  {
-    id: 'lga-iwajowa',
-    name: 'Iwajowa',
-    code: 'OY/25',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 270,
-    cy: 710,
-    rx: 100,
-    ry: 70,
-  },
-  {
-    id: 'lga-kajola',
-    name: 'Kajola',
-    code: 'OY/27',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 475,
-    cy: 715,
-    rx: 70,
-    ry: 60,
-  },
-  {
-    id: 'lga-iseyin',
-    name: 'Iseyin',
-    code: 'OY/23',
-    district: 'sd-north',
-    zone: 'Oke-Ogun',
-    cx: 625,
-    cy: 840,
-    rx: 110,
-    ry: 65,
-  },
-  {
-    id: 'lga-oriire',
-    name: 'Oriire',
-    code: 'OY/31',
-    district: 'sd-north',
-    zone: 'Ogbomoso',
-    cx: 990,
-    cy: 520,
-    rx: 110,
-    ry: 75,
-  },
-  {
-    id: 'lga-ogbomoso-north',
-    name: 'Ogbomoso North',
-    code: 'OY/20',
-    district: 'sd-north',
-    zone: 'Ogbomoso',
-    cx: 1055,
-    cy: 670,
-    rx: 50,
-    ry: 40,
-  },
-  {
-    id: 'lga-ogbomoso-south',
-    name: 'Ogbomoso South',
-    code: 'OY/21',
-    district: 'sd-north',
-    zone: 'Ogbomoso',
-    cx: 1045,
-    cy: 740,
-    rx: 48,
-    ry: 38,
-  },
+  { id: 'lga-irepo', name: 'Irepo', code: 'OY/22', district: 'sd-north', zone: 'Oke-Ogun', cx: 805, cy: 110, rx: 85, ry: 50 },
+  { id: 'lga-oorelope', name: 'Oorelope', code: 'OY/30', district: 'sd-north', zone: 'Oke-Ogun', cx: 760, cy: 220, rx: 75, ry: 45 },
+  { id: 'lga-olorunsogo', name: 'Olorunsogo', code: 'OY/29', district: 'sd-north', zone: 'Oke-Ogun', cx: 915, cy: 250, rx: 80, ry: 50 },
+  { id: 'lga-saki-east', name: 'Saki East', code: 'OY/32', district: 'sd-north', zone: 'Oke-Ogun', cx: 615, cy: 300, rx: 90, ry: 55 },
+  { id: 'lga-saki-west', name: 'Saki West', code: 'OY/33', district: 'sd-north', zone: 'Oke-Ogun', cx: 345, cy: 360, rx: 130, ry: 75 },
+  { id: 'lga-atisbo', name: 'Atisbo', code: 'OY/03', district: 'sd-north', zone: 'Oke-Ogun', cx: 400, cy: 530, rx: 110, ry: 65 },
+  { id: 'lga-itesiwaju', name: 'Itesiwaju', code: 'OY/24', district: 'sd-north', zone: 'Oke-Ogun', cx: 600, cy: 615, rx: 85, ry: 55 },
+  { id: 'lga-iwajowa', name: 'Iwajowa', code: 'OY/25', district: 'sd-north', zone: 'Oke-Ogun', cx: 320, cy: 750, rx: 120, ry: 70 },
+  { id: 'lga-kajola', name: 'Kajola', code: 'OY/26', district: 'sd-north', zone: 'Oke-Ogun', cx: 585, cy: 750, rx: 80, ry: 50 },
+  { id: 'lga-iseyin', name: 'Iseyin', code: 'OY/23', district: 'sd-north', zone: 'Oke-Ogun', cx: 660, cy: 875, rx: 110, ry: 65 },
+  { id: 'lga-ogbomoso-north', name: 'Ogbomoso North', code: 'OY/27', district: 'sd-north', zone: 'Ogbomoso', cx: 1250, cy: 520, rx: 55, ry: 35 },
+  { id: 'lga-ogbomoso-south', name: 'Ogbomoso South', code: 'OY/28', district: 'sd-north', zone: 'Ogbomoso', cx: 1290, cy: 590, rx: 55, ry: 35 },
+  { id: 'lga-oriire', name: 'Oriire', code: 'OY/31', district: 'sd-north', zone: 'Ogbomoso', cx: 1060, cy: 560, rx: 120, ry: 75 },
 
   // ------------------------------------------------------------
-  // OYO CENTRAL (11 LGAs) - Light Green & Peach & North Ibadan
+  // OYO CENTRAL (11 LGAs) - Light Green & Yellow zones
   // ------------------------------------------------------------
-  {
-    id: 'lga-atiba',
-    name: 'Atiba',
-    code: 'OY/04',
-    district: 'sd-central',
-    zone: 'Oyo',
-    cx: 805,
-    cy: 600,
-    rx: 75,
-    ry: 70,
-  },
-  {
-    id: 'lga-surulere',
-    name: 'Surulere',
-    code: 'OY/34',
-    district: 'sd-central',
-    zone: 'Ogbomoso',
-    cx: 1145,
-    cy: 730,
-    rx: 65,
-    ry: 50,
-  },
-  {
-    id: 'lga-ogo-oluwa',
-    name: 'Ogo-Oluwa',
-    code: 'OY/28',
-    district: 'sd-central',
-    zone: 'Ogbomoso',
-    cx: 1015,
-    cy: 805,
-    rx: 65,
-    ry: 45,
-  },
-  {
-    id: 'lga-oyo-west',
-    name: 'Oyo West',
-    code: 'OY/36',
-    district: 'sd-central',
-    zone: 'Oyo',
-    cx: 775,
-    cy: 775,
-    rx: 55,
-    ry: 45,
-  },
-  {
-    id: 'lga-oyo-east',
-    name: 'Oyo East',
-    code: 'OY/35',
-    district: 'sd-central',
-    zone: 'Oyo',
-    cx: 900,
-    cy: 800,
-    rx: 50,
-    ry: 42,
-  },
-  {
-    id: 'lga-afijio',
-    name: 'Afijio',
-    code: 'OY/01',
-    district: 'sd-central',
-    zone: 'Oyo',
-    cx: 825,
-    cy: 910,
-    rx: 75,
-    ry: 50,
-  },
-  {
-    id: 'lga-akinyele',
-    name: 'Akinyele',
-    code: 'OY/02',
-    district: 'sd-central',
-    zone: 'Ibadan',
-    cx: 820,
-    cy: 1045,
-    rx: 75,
-    ry: 55,
-  },
-  {
-    id: 'lga-lagelu',
-    name: 'Lagelu',
-    code: 'OY/26',
-    district: 'sd-central',
-    zone: 'Ibadan',
-    cx: 935,
-    cy: 1075,
-    rx: 65,
-    ry: 48,
-  },
-  {
-    id: 'lga-egbeda',
-    name: 'Egbeda',
-    code: 'OY/08',
-    district: 'sd-central',
-    zone: 'Ibadan',
-    cx: 935,
-    cy: 1145,
-    rx: 60,
-    ry: 44,
-  },
-  {
-    id: 'lga-ona-ara',
-    name: 'Ona Ara',
-    code: 'OY/18',
-    district: 'sd-central',
-    zone: 'Ibadan',
-    cx: 920,
-    cy: 1215,
-    rx: 65,
-    ry: 48,
-  },
-  {
-    id: 'lga-oluyole',
-    name: 'Oluyole',
-    code: 'OY/17',
-    district: 'sd-central',
-    zone: 'Ibadan',
-    cx: 825,
-    cy: 1270,
-    rx: 75,
-    ry: 55,
-  },
+  { id: 'lga-surulere', name: 'Surulere', code: 'OY/34', district: 'sd-central', zone: 'Ogbomoso', cx: 1390, cy: 650, rx: 90, ry: 55 },
+  { id: 'lga-ogo-oluwa', name: 'Ogo Oluwa', code: 'OY/28', district: 'sd-central', zone: 'Ogbomoso', cx: 1190, cy: 710, rx: 80, ry: 50 },
+  { id: 'lga-atiba', name: 'Atiba', code: 'OY/02', district: 'sd-central', zone: 'Oyo', cx: 960, cy: 790, rx: 95, ry: 60 },
+  { id: 'lga-oyo-east', name: 'Oyo East', code: 'OY/32', district: 'sd-central', zone: 'Oyo', cx: 1040, cy: 850, rx: 50, ry: 35 },
+  { id: 'lga-oyo-west', name: 'Oyo West', code: 'OY/33', district: 'sd-central', zone: 'Oyo', cx: 895, cy: 855, rx: 55, ry: 38 },
+  { id: 'lga-afijio', name: 'Afijio', code: 'OY/01', district: 'sd-central', zone: 'Oyo', cx: 940, cy: 950, rx: 75, ry: 45 },
+  { id: 'lga-akinyele', name: 'Akinyele', code: 'OY/04', district: 'sd-central', zone: 'Ibadan', cx: 900, cy: 1070, rx: 70, ry: 45 },
+  { id: 'lga-lagelu', name: 'Lagelu', code: 'OY/27', district: 'sd-central', zone: 'Ibadan', cx: 1080, cy: 1060, rx: 75, ry: 50 },
+  { id: 'lga-egbeda', name: 'Egbeda', code: 'OY/07', district: 'sd-central', zone: 'Ibadan', cx: 1060, cy: 1175, rx: 65, ry: 40 },
+  { id: 'lga-ona-ara', name: 'Ona Ara', code: 'OY/29', district: 'sd-central', zone: 'Ibadan', cx: 1100, cy: 1260, rx: 85, ry: 55 },
+  { id: 'lga-oluyole', name: 'Oluyole', code: 'OY/30', district: 'sd-central', zone: 'Ibadan', cx: 860, cy: 1300, rx: 90, ry: 55 },
 
   // ------------------------------------------------------------
-  // OYO SOUTH (9 LGAs) - Mint Green Ibarapa & Metro Ibadan
+  // OYO SOUTH / IBARAPA & IBADAN METRO (9 LGAs)
   // ------------------------------------------------------------
-  {
-    id: 'lga-ibarapa-north',
-    name: 'Ibarapa North',
-    code: 'OY/11',
-    district: 'sd-south',
-    zone: 'Ibarapa',
-    cx: 350,
-    cy: 990,
-    rx: 85,
-    ry: 60,
-  },
-  {
-    id: 'lga-ibarapa-central',
-    name: 'Ibarapa Central',
-    code: 'OY/09',
-    district: 'sd-south',
-    zone: 'Ibarapa',
-    cx: 410,
-    cy: 1115,
-    rx: 70,
-    ry: 55,
-  },
-  {
-    id: 'lga-ibarapa-east',
-    name: 'Ibarapa East',
-    code: 'OY/10',
-    district: 'sd-south',
-    zone: 'Ibarapa',
-    cx: 535,
-    cy: 1045,
-    rx: 75,
-    ry: 55,
-  },
-  {
-    id: 'lga-ido',
-    name: 'Ido',
-    code: 'OY/16',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 710,
-    cy: 1090,
-    rx: 80,
-    ry: 60,
-  },
-  {
-    id: 'lga-ibadan-north',
-    name: 'Ibadan North',
-    code: 'OY/12',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 795,
-    cy: 1165,
-    rx: 38,
-    ry: 28,
-  },
-  {
-    id: 'lga-ibadan-north-west',
-    name: 'Ibadan North-West',
-    code: 'OY/14',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 760,
-    cy: 1180,
-    rx: 34,
-    ry: 26,
-  },
-  {
-    id: 'lga-ibadan-south-west',
-    name: 'Ibadan South-West',
-    code: 'OY/15',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 760,
-    cy: 1225,
-    rx: 38,
-    ry: 28,
-  },
-  {
-    id: 'lga-ibadan-north-east',
-    name: 'Ibadan North-East',
-    code: 'OY/13',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 835,
-    cy: 1175,
-    rx: 36,
-    ry: 26,
-  },
-  {
-    id: 'lga-ibadan-south-east',
-    name: 'Ibadan South-East',
-    code: 'OY/19',
-    district: 'sd-south',
-    zone: 'Ibadan',
-    cx: 835,
-    cy: 1215,
-    rx: 36,
-    ry: 26,
-  },
+  { id: 'lga-ibarapa-north', name: 'Ibarapa North', code: 'OY/13', district: 'sd-south', zone: 'Ibarapa', cx: 485, cy: 960, rx: 85, ry: 55 },
+  { id: 'lga-ibarapa-central', name: 'Ibarapa Central', code: 'OY/11', district: 'sd-south', zone: 'Ibarapa', cx: 560, cy: 1060, rx: 70, ry: 45 },
+  { id: 'lga-ibarapa-east', name: 'Ibarapa East', code: 'OY/12', district: 'sd-south', zone: 'Ibarapa', cx: 685, cy: 1100, rx: 80, ry: 50 },
+  { id: 'lga-ido', name: 'Ido', code: 'OY/14', district: 'sd-south', zone: 'Ibadan', cx: 775, cy: 1130, rx: 75, ry: 48 },
+  { id: 'lga-ibadan-north', name: 'Ibadan North', code: 'OY/08', district: 'sd-south', zone: 'Ibadan', cx: 905, cy: 1150, rx: 38, ry: 26 },
+  { id: 'lga-ibadan-north-west', name: 'Ibadan North West', code: 'OY/10', district: 'sd-south', zone: 'Ibadan', cx: 855, cy: 1170, rx: 34, ry: 24 },
+  { id: 'lga-ibadan-north-east', name: 'Ibadan North East', code: 'OY/09', district: 'sd-south', zone: 'Ibadan', cx: 960, cy: 1180, rx: 36, ry: 26 },
+  { id: 'lga-ibadan-south-east', name: 'Ibadan South East', code: 'OY/15', district: 'sd-south', zone: 'Ibadan', cx: 915, cy: 1220, rx: 38, ry: 26 },
+  { id: 'lga-ibadan-south-west', name: 'Ibadan South West', code: 'OY/16', district: 'sd-south', zone: 'Ibadan', cx: 835, cy: 1215, rx: 36, ry: 26 },
 ];
 
 export function OyoStateMap({
@@ -423,7 +94,7 @@ export function OyoStateMap({
   allowedLgaIds,
   electionName,
 }: OyoStateMapProps) {
-  const { lgaStatuses, elections, currentElection, setSelectedElectionId } = useElectionData();
+  const { currentCandidates, currentElection, results, pollingUnits } = useElectionData();
 
   const [activeSelectedId, setActiveSelectedId] = useState<string | null>(selectedLgaId || null);
   const [hoveredHotspot, setHoveredHotspot] = useState<LgaMapHotspot | null>(null);
@@ -438,42 +109,67 @@ export function OyoStateMap({
     if (onSelectLga) onSelectLga(next);
   };
 
-  const selectedLgaData = OYO_LGAS.find((l) => l.id === activeSelectedId);
-  const selectedLgaStatus = lgaStatuses.find((r) => r.lga.id === activeSelectedId);
+  // Derive dynamic LGA vote and audit breakdowns from pure live submitted results
+  const lgaVoteBreakdowns = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof calculateLgaVotes> & {
+      reportingPUs: number;
+      verifiedReturns: number;
+      flaggedCount: number;
+    }>();
 
-  // Party brand color helper (APM Royal Blue)
-  const getPartyColor = (party: string) => {
-    switch (party?.toUpperCase()) {
-      case 'APM':
-        return '#1e40af'; // Royal Sapphire Blue (APM Brand Color)
-      case 'APC':
-        return '#0284c7';
-      case 'PDP':
-        return '#15803d';
-      case 'A':
-      case 'ACCORD':
-        return '#d97706';
-      case 'LP':
-        return '#b91c1c';
-      default:
-        return '#1e40af';
-    }
-  };
+    const activePus = pollingUnits && pollingUnits.length > 0 ? pollingUnits : [];
 
-  // Winning count summary
-  const partyWinCounts = useMemo(() => {
-    let apm = 0;
-    let apc = 0;
-    let pdp = 0;
-    let accord = 0;
-    lgaStatuses.forEach((row) => {
-      if (row.leading_party === 'APM') apm++;
-      else if (row.leading_party === 'APC') apc++;
-      else if (row.leading_party === 'PDP') pdp++;
-      else accord++;
+    OYO_LGAS.forEach((lga) => {
+      const lgaPUs = activePus.filter((p) => p.lga_id === lga.id);
+      const votes = calculateLgaVotes(lga, electionId, lgaPUs, currentCandidates, results);
+
+      const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
+      const lgaResults = results.filter(
+        (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
+               (!r.election_id || r.election_id === electionId || electionId.includes('gov')) &&
+               (r.status !== 'REJECTED')
+      );
+
+      const reportingPUs = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
+      const verifiedReturns = lgaResults.filter(
+        (r) => r.verification_level === 'PUBLISHED' ||
+               r.verification_level === 'ORGANISATION_REVIEWED' ||
+               r.status === 'APPROVED' ||
+               r.status === 'SYSTEM_VERIFIED'
+      ).length;
+      const flaggedCount = lgaResults.filter(
+        (r) => r.status === 'CLARIFICATION_REQUIRED' || Boolean(r.has_mathematical_discrepancy)
+      ).length;
+
+      map.set(lga.id, {
+        ...votes,
+        reportingPUs,
+        verifiedReturns,
+        flaggedCount,
+      });
     });
-    return { APM: apm, APC: apc, PDP: pdp, A: accord };
-  }, [lgaStatuses]);
+
+    return map;
+  }, [electionId, currentCandidates, results, pollingUnits]);
+
+  const selectedLgaData = OYO_LGAS.find((l) => l.id === activeSelectedId);
+  const selectedLgaVote = activeSelectedId ? lgaVoteBreakdowns.get(activeSelectedId) : null;
+
+  // Real live summary of leading parties across LGAs with submitted returns
+  const partyWinCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    let totalReportingLGAs = 0;
+
+    lgaVoteBreakdowns.forEach((breakdown) => {
+      if (breakdown.validVotes > 0 && breakdown.leadingCandidate) {
+        totalReportingLGAs++;
+        const party = breakdown.leadingCandidate.partyAcronym;
+        counts[party] = (counts[party] || 0) + 1;
+      }
+    });
+
+    return { counts, totalReportingLGAs };
+  }, [lgaVoteBreakdowns]);
 
   // Filter hotspots based on search and district
   const filteredHotspots = useMemo(() => {
@@ -520,8 +216,8 @@ export function OyoStateMap({
                 width: 8,
                 height: 8,
                 borderRadius: '50%',
-                backgroundColor: '#1e40af',
-                boxShadow: '0 0 10px #1e40af',
+                backgroundColor: partyWinCounts.totalReportingLGAs > 0 ? '#10B981' : '#C99A27',
+                boxShadow: `0 0 10px ${partyWinCounts.totalReportingLGAs > 0 ? '#10B981' : '#C99A27'}`,
                 display: 'inline-block',
               }}
             />
@@ -531,7 +227,7 @@ export function OyoStateMap({
                 fontWeight: 800,
                 letterSpacing: '0.08em',
                 textTransform: 'uppercase',
-                color: '#1e40af',
+                color: 'var(--color-deep-chocolate, #2A1C16)',
               }}
             >
               AUTHENTIC OYO STATE GEOGRAPHIC LEDGER
@@ -550,7 +246,7 @@ export function OyoStateMap({
           </h2>
         </div>
 
-        {/* APM Dominance Pill */}
+        {/* Live Collation Tally Pill */}
         <div
           style={{
             display: 'flex',
@@ -563,27 +259,51 @@ export function OyoStateMap({
             boxShadow: '0 2px 6px rgba(0,0,0,0.04)',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span
-              style={{
-                fontSize: '11px',
-                fontWeight: 900,
-                backgroundColor: '#1e40af',
-                color: '#FFFFFF',
-                padding: '2px 8px',
-                borderRadius: 4,
-              }}
-            >
-              APM
-            </span>
-            <span style={{ fontSize: '12px', fontWeight: 700, color: '#1e40af' }}>
-              Leading in {partyWinCounts.APM} of 33 LGAs
-            </span>
-          </div>
-          <span style={{ color: '#DED8CE' }}>•</span>
-          <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-            100% Certified Returns
-          </span>
+          {partyWinCounts.totalReportingLGAs > 0 ? (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {Object.entries(partyWinCounts.counts).map(([party, lgaCount]) => (
+                <div key={party} style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+                  <span
+                    style={{
+                      fontSize: '10.5px',
+                      fontWeight: 800,
+                      backgroundColor: getPartyColour(party),
+                      color: '#FFFFFF',
+                      padding: '2px 7px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    {party}
+                  </span>
+                  <span style={{ fontSize: '11.5px', fontWeight: 700, color: '#2A1C16' }}>
+                    {lgaCount} {lgaCount === 1 ? 'LGA' : 'LGAs'}
+                  </span>
+                </div>
+              ))}
+              <span style={{ color: '#DED8CE' }}>•</span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                {partyWinCounts.totalReportingLGAs} of 33 LGAs Reporting
+              </span>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span
+                style={{
+                  fontSize: '11px',
+                  fontWeight: 700,
+                  backgroundColor: '#F4F0E8',
+                  color: '#7C828A',
+                  padding: '2px 8px',
+                  borderRadius: 4,
+                }}
+              >
+                AWAITING RETURNS
+              </span>
+              <span style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                33 LGAs • 0 Returns Ingested
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -650,9 +370,9 @@ export function OyoStateMap({
                 borderRadius: '9999px',
                 fontSize: '12px',
                 fontWeight: districtFilter === d.id ? 800 : 500,
-                border: districtFilter === d.id ? '1px solid #1e40af' : '1px solid var(--border-default, #DED8CE)',
-                backgroundColor: districtFilter === d.id ? '#1e40af' : 'var(--bg-canvas, #FAF8F2)',
-                color: districtFilter === d.id ? '#FFFFFF' : 'var(--text-primary, #24211F)',
+                border: districtFilter === d.id ? '1px solid #2A1C16' : '1px solid var(--border-default, #DED8CE)',
+                backgroundColor: districtFilter === d.id ? '#2A1C16' : 'var(--bg-canvas, #FAF8F2)',
+                color: districtFilter === d.id ? '#FAF8F2' : 'var(--text-primary, #24211F)',
                 cursor: 'pointer',
                 transition: 'all 0.15s ease',
               }}
@@ -713,7 +433,7 @@ export function OyoStateMap({
                 padding: '6px 10px',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: viewMode === 'interactive' ? '#1e40af' : '#fff',
+                backgroundColor: viewMode === 'interactive' ? '#2A1C16' : '#fff',
                 color: viewMode === 'interactive' ? '#fff' : 'var(--text-secondary)',
                 border: 'none',
                 cursor: 'pointer',
@@ -728,7 +448,7 @@ export function OyoStateMap({
                 padding: '6px 10px',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: viewMode === 'badges' ? '#1e40af' : '#fff',
+                backgroundColor: viewMode === 'badges' ? '#2A1C16' : '#fff',
                 color: viewMode === 'badges' ? '#fff' : 'var(--text-secondary)',
                 border: 'none',
                 cursor: 'pointer',
@@ -743,7 +463,7 @@ export function OyoStateMap({
                 padding: '6px 10px',
                 fontSize: '11px',
                 fontWeight: 700,
-                backgroundColor: viewMode === 'clean' ? '#1e40af' : '#fff',
+                backgroundColor: viewMode === 'clean' ? '#2A1C16' : '#fff',
                 color: viewMode === 'clean' ? '#fff' : 'var(--text-secondary)',
                 border: 'none',
                 cursor: 'pointer',
@@ -820,13 +540,15 @@ export function OyoStateMap({
             </defs>
 
             {OYO_MAP_HOTSPOTS.map((hotspot) => {
-              const status = lgaStatuses.find((r) => r.lga.id === hotspot.id);
+              const breakdown = lgaVoteBreakdowns.get(hotspot.id);
               const isSelected = activeSelectedId === hotspot.id;
               const isHovered = hoveredHotspot?.id === hotspot.id;
               const isAllowed = !allowedLgaIds || allowedLgaIds.length === 0 || allowedLgaIds.includes(hotspot.id);
               const isMatchingFilter = filteredHotspots.some((h) => h.id === hotspot.id);
 
-              const partyColor = getPartyColor(status?.leading_party || 'APM');
+              const hasReturns = (breakdown?.validVotes ?? 0) > 0;
+              const leadParty = hasReturns && breakdown?.leadingCandidate ? breakdown.leadingCandidate.partyAcronym : null;
+              const partyColor = leadParty ? getPartyColour(leadParty) : '#7C828A';
               const opacity = isAllowed ? (isMatchingFilter ? 1 : 0.35) : 0.12;
 
               return (
@@ -861,16 +583,16 @@ export function OyoStateMap({
                       ry={hotspot.ry}
                       fill={
                         isSelected
-                          ? 'rgba(30, 64, 175, 0.35)'
+                          ? `${partyColor}40`
                           : isHovered
-                          ? 'rgba(30, 64, 175, 0.22)'
+                          ? `${partyColor}25`
                           : 'rgba(255, 255, 255, 0.02)'
                       }
                       stroke={
                         isSelected
-                          ? '#1e40af'
+                          ? partyColor
                           : isHovered
-                          ? '#1e40af'
+                          ? partyColor
                           : 'transparent'
                       }
                       strokeWidth={isSelected ? 4 : isHovered ? 2.5 : 0}
@@ -895,15 +617,15 @@ export function OyoStateMap({
                       )}
 
                       {/* Pill Badge */}
-                      {viewMode === 'badges' || isSelected || isHovered ? (
+                      {hasReturns && (viewMode === 'badges' || isSelected || isHovered) ? (
                         <g>
                           <rect
-                            x={-42}
+                            x={-38}
                             y={-14}
-                            width={84}
+                            width={76}
                             height={28}
                             rx={14}
-                            fill="#1e40af"
+                            fill={partyColor}
                             stroke="#FFFFFF"
                             strokeWidth="2"
                             filter="drop-shadow(0px 3px 6px rgba(0,0,0,0.35))"
@@ -917,7 +639,7 @@ export function OyoStateMap({
                             fontWeight="800"
                             fontFamily="var(--font-sans, sans-serif)"
                           >
-                            APM ★
+                            {leadParty} ★
                           </text>
                         </g>
                       ) : (
@@ -926,11 +648,11 @@ export function OyoStateMap({
                           <circle
                             r={9}
                             fill="#FFFFFF"
-                            stroke="#1e40af"
+                            stroke={hasReturns ? partyColor : '#7C828A'}
                             strokeWidth="3.5"
                             filter="drop-shadow(0px 2px 4px rgba(0,0,0,0.3))"
                           />
-                          <circle r={3} fill="#1e40af" />
+                          <circle r={3} fill={hasReturns ? partyColor : '#7C828A'} />
                         </g>
                       )}
                     </g>
@@ -944,7 +666,10 @@ export function OyoStateMap({
         {/* Floating Tooltip On Hover */}
         {hoveredHotspot && (
           (() => {
-            const status = lgaStatuses.find((r) => r.lga.id === hoveredHotspot.id);
+            const breakdown = lgaVoteBreakdowns.get(hoveredHotspot.id);
+            const hasReturns = (breakdown?.validVotes ?? 0) > 0;
+            const lead = breakdown?.leadingCandidate;
+
             return (
               <div
                 style={{
@@ -967,33 +692,56 @@ export function OyoStateMap({
                   <span style={{ fontSize: '11px', fontWeight: 700, color: '#E2C675', textTransform: 'uppercase' }}>
                     {hoveredHotspot.zone} Zone • {hoveredHotspot.code}
                   </span>
-                  <span
-                    style={{
-                      fontSize: '10px',
-                      fontWeight: 800,
-                      backgroundColor: '#1e40af',
-                      color: '#fff',
-                      padding: '2px 6px',
-                      borderRadius: 4,
-                    }}
-                  >
-                    APM LEADS
-                  </span>
+                  {hasReturns && lead ? (
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 800,
+                        backgroundColor: lead.partyColour,
+                        color: '#fff',
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                      }}
+                    >
+                      {lead.partyAcronym} LEADS
+                    </span>
+                  ) : (
+                    <span
+                      style={{
+                        fontSize: '10px',
+                        fontWeight: 700,
+                        backgroundColor: 'rgba(255,255,255,0.15)',
+                        color: '#FAF8F2',
+                        padding: '2px 6px',
+                        borderRadius: 4,
+                      }}
+                    >
+                      AWAITING
+                    </span>
+                  )}
                 </div>
                 <h4 style={{ fontSize: '1.15rem', fontWeight: 800, margin: '2px 0 6px', color: '#FAF8F2' }}>
                   {hoveredHotspot.name} LGA
                 </h4>
                 <div style={{ fontSize: '12px', color: '#D8D0C7', display: 'flex', flexDirection: 'column', gap: 3 }}>
-                  <div>
-                    Leading: <strong style={{ color: '#93c5fd' }}>APM (ADEKANMBI ABIMBOLA)</strong>
-                  </div>
-                  <div>
-                    APM Tallies: <strong style={{ color: '#FAF8F2' }}>{status?.apm_votes.toLocaleString()} votes</strong>
-                  </div>
-                  <div>
-                    Turnout: <strong style={{ color: '#FAF8F2' }}>{status?.turnout_rate}</strong> • Verified PUs:{' '}
-                    <strong style={{ color: '#34d399' }}>{status?.verified_results} / {status?.total_pus}</strong>
-                  </div>
+                  {hasReturns && lead ? (
+                    <>
+                      <div>
+                        Leading: <strong style={{ color: '#93c5fd' }}>{lead.candidateName} ({lead.partyAcronym})</strong>
+                      </div>
+                      <div>
+                        Valid Votes: <strong style={{ color: '#FAF8F2' }}>{breakdown.validVotes.toLocaleString()} votes</strong>
+                      </div>
+                      <div>
+                        Reporting PUs: <strong style={{ color: '#34d399' }}>{breakdown.reportingPUs} / {breakdown.totalPUs}</strong>
+                      </div>
+                    </>
+                  ) : (
+                    <div>
+                      Scope: <strong style={{ color: '#FAF8F2' }}>{breakdown?.totalPUs || 0} Registered Polling Units</strong>
+                      <div style={{ marginTop: 2, color: '#A89F95' }}>Awaiting first verified field returns</div>
+                    </div>
+                  )}
                 </div>
                 <div style={{ fontSize: '10.5px', color: '#A89F95', marginTop: 8, borderTop: '1px solid rgba(255,255,255,0.1)', paddingTop: 6 }}>
                   Click to inspect full ward results and EC8A sheets
@@ -1005,32 +753,47 @@ export function OyoStateMap({
       </div>
 
       {/* 4. SELECTED LGA DETAIL DRAWER / INSPECTION PANEL */}
-      {selectedLgaData && selectedLgaStatus && (
+      {selectedLgaData && selectedLgaVote && (
         <div
           style={{
             padding: '22px 28px',
             backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-            borderTop: '2px solid #1e40af',
+            borderTop: `2px solid ${selectedLgaVote.validVotes > 0 && selectedLgaVote.leadingCandidate ? selectedLgaVote.leadingCandidate.partyColour : '#2A1C16'}`,
             animation: 'slideUp 0.2s ease-out',
           }}
         >
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
             <div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 800,
-                    backgroundColor: '#1e40af',
-                    color: '#fff',
-                    padding: '2px 8px',
-                    borderRadius: 4,
-                  }}
-                >
-                  APM PROJECTED WINNER
-                </span>
+                {selectedLgaVote.validVotes > 0 && selectedLgaVote.leadingCandidate ? (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 800,
+                      backgroundColor: selectedLgaVote.leadingCandidate.partyColour,
+                      color: '#fff',
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    {selectedLgaVote.leadingCandidate.partyAcronym} LEADING TALLY
+                  </span>
+                ) : (
+                  <span
+                    style={{
+                      fontSize: '11px',
+                      fontWeight: 700,
+                      backgroundColor: '#ECE6DC',
+                      color: '#7C828A',
+                      padding: '2px 8px',
+                      borderRadius: 4,
+                    }}
+                  >
+                    AWAITING FIELD RETURNS
+                  </span>
+                )}
                 <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                  {selectedLgaData.code} • 100% Dual-Desk Audited Returns
+                  {selectedLgaData.code} • {selectedLgaVote.totalPUs} Polling Units Mapped
                 </span>
               </div>
               <h3
@@ -1074,7 +837,7 @@ export function OyoStateMap({
             </div>
           </div>
 
-          {/* Results Comparison Grid */}
+          {/* Dynamic Results Comparison Grid based on Pure Submitted Results */}
           <div
             style={{
               display: 'grid',
@@ -1083,75 +846,53 @@ export function OyoStateMap({
               marginTop: 18,
             }}
           >
-            {/* APM Card */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 12,
-                padding: '14px 18px',
-                border: '2px solid #1e40af',
-                boxShadow: '0 4px 12px rgba(30, 64, 175, 0.08)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: '11px', fontWeight: 800, color: '#1e40af' }}>APM (Leading Winner)</span>
-                <span style={{ fontSize: '11px', fontWeight: 800, backgroundColor: 'rgba(30, 64, 175, 0.1)', color: '#1e40af', padding: '1px 6px', borderRadius: 4 }}>
-                  {Math.round((selectedLgaStatus.apm_votes / selectedLgaStatus.total_valid_votes) * 100)}%
-                </span>
+            {selectedLgaVote.validVotes > 0 ? (
+              selectedLgaVote.topParties.map((partyVote) => (
+                <div
+                  key={partyVote.partyAcronym}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 12,
+                    padding: '14px 18px',
+                    border: `1px solid ${partyVote.votes > 0 ? partyVote.partyColour : 'var(--border-default)'}`,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+                    <span style={{ fontSize: '11px', fontWeight: 800, color: partyVote.partyColour }}>
+                      {partyVote.partyAcronym} ({partyVote.candidateName.split(' ')[0]})
+                    </span>
+                    <span style={{ fontSize: '11px', fontWeight: 800, backgroundColor: `${partyVote.partyColour}15`, color: partyVote.partyColour, padding: '1px 6px', borderRadius: 4 }}>
+                      {partyVote.sharePercentage}%
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {partyVote.votes.toLocaleString()} votes
+                  </div>
+                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {partyVote.candidateName}
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div
+                style={{
+                  gridColumn: '1 / -1',
+                  backgroundColor: '#FFFFFF',
+                  borderRadius: 12,
+                  padding: '18px 24px',
+                  border: '1px solid var(--border-default)',
+                  textAlign: 'center',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                <div style={{ fontWeight: 600, fontSize: '13px', color: 'var(--text-primary)' }}>
+                  No returns submitted yet for {selectedLgaData.name} LGA
+                </div>
+                <div style={{ fontSize: '12px', marginTop: 4 }}>
+                  As field agents upload Form EC8A results from polling units in this LGA, candidate standings will populate automatically in real time without refreshing.
+                </div>
               </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: '#1e40af' }}>
-                {selectedLgaStatus.apm_votes.toLocaleString()} votes
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                ADEKANMBI ABIMBOLA
-              </div>
-            </div>
-
-            {/* APC Card */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 12,
-                padding: '14px 18px',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>APC (2nd Place)</span>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {Math.round((selectedLgaStatus.apc_votes / selectedLgaStatus.total_valid_votes) * 100)}%
-                </span>
-              </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {selectedLgaStatus.apc_votes.toLocaleString()} votes
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                ALLI SHARAFADEEN ABIODUN
-              </div>
-            </div>
-
-            {/* PDP Card */}
-            <div
-              style={{
-                backgroundColor: '#FFFFFF',
-                borderRadius: 12,
-                padding: '14px 18px',
-                border: '1px solid var(--border-default)',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>PDP (3rd Place)</span>
-                <span style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)' }}>
-                  {Math.round((selectedLgaStatus.pdp_votes / selectedLgaStatus.total_valid_votes) * 100)}%
-                </span>
-              </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)' }}>
-                {selectedLgaStatus.pdp_votes.toLocaleString()} votes
-              </div>
-              <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                GBOLARUMI HAZEEM OLA
-              </div>
-            </div>
+            )}
 
             {/* Turnout & Verification Card */}
             <div
@@ -1165,11 +906,11 @@ export function OyoStateMap({
               <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
                 Audited Turnout &amp; Returns
               </div>
-              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--color-status-verified)' }}>
-                {selectedLgaStatus.turnout_rate}
+              <div style={{ fontSize: '1.25rem', fontWeight: 800, color: selectedLgaVote.validVotes > 0 ? 'var(--color-status-verified)' : '#7C828A' }}>
+                {selectedLgaVote.turnoutPercentage > 0 ? `${selectedLgaVote.turnoutPercentage}%` : '0.0%'}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                {selectedLgaStatus.verified_results} of {selectedLgaStatus.total_pus} PUs Certified
+                {selectedLgaVote.verifiedReturns} of {selectedLgaVote.totalPUs} PUs Certified ({selectedLgaVote.reportingPUs} reporting)
               </div>
             </div>
           </div>

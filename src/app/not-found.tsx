@@ -97,7 +97,7 @@ export default function NotFound() {
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginTop: 4 }}>
             <Link
-              href="/field-agent"
+              href="/results"
               className="btn btn-secondary"
               style={{
                 height: 40,
@@ -108,7 +108,7 @@ export default function NotFound() {
                 borderRadius: 10,
               }}
             >
-              Field Agent App
+              Live Results
             </Link>
             <Link
               href="/portal"

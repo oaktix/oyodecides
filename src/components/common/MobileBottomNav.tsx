@@ -40,10 +40,8 @@ export function MobileBottomNav({
       switch (currentRole) {
         case 'FIELD_AGENT':
           return [
-            { id: 'field-agent', label: 'Workspace', icon: IconShield },
-            { id: 'results', label: 'Form EC8A', icon: IconFileText },
-            { id: 'incidents', label: 'Incidents', icon: IconAlertTriangle },
-            { id: 'messages', label: 'Comms', icon: IconMessageSquare },
+            { id: 'field-agent', label: 'My Station', icon: IconFileText },
+            { id: 'messages', label: 'Supervisor', icon: IconMessageSquare },
           ];
         case 'REVIEWER':
           return [
@@ -247,12 +245,6 @@ export function MobileBottomNav({
       href: '/portal',
       icon: IconShield,
       isActive: pathname === '/portal',
-    },
-    {
-      label: 'PU Agent',
-      href: '/field-agent',
-      icon: IconFileText,
-      isActive: pathname === '/field-agent',
     },
     {
       label: 'Incidents',

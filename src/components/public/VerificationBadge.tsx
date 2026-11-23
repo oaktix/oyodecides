@@ -9,6 +9,7 @@ import {
   IconShield,
   IconFileText,
   IconXCircle,
+  IconBarChart2,
 } from '@/components/common/Icons';
 
 interface VerificationBadgeProps {
@@ -43,13 +44,33 @@ export function VerificationBadge({
       IconComponent = IconCheckCircle;
       break;
 
+    case 'PROJECTED_WINNER':
+    case 'PROJECTED':
+      label = 'Projected Winner';
+      bg = '#E0F2FE';
+      color = '#0369A1';
+      border = '#BAE6FD';
+      IconComponent = IconBarChart2;
+      break;
+
+    case 'WON_NOT_DECLARED':
+    case 'WON':
+      label = 'Won (Awaiting Declaration)';
+      bg = '#FEF3C7';
+      color = '#B45309';
+      border = '#FCD34D';
+      IconComponent = IconClock;
+      break;
+
+    case 'DECLARED_WINNER':
+    case 'DECLARED':
     case 'OFFICIALLY_DECLARED':
     case 'OFFICIAL':
-      label = 'Officially Declared (INEC)';
-      bg = 'rgba(102, 62, 158, 0.1)';
-      color = '#663E9E';
-      border = 'rgba(102, 62, 158, 0.28)';
-      IconComponent = IconShield;
+      label = 'Officially Declared Winner';
+      bg = '#DCFCE7';
+      color = '#15803D';
+      border = '#86EFAC';
+      IconComponent = IconCheckCircle;
       break;
 
     case 'UNDER_REVIEW':

@@ -1,24 +1,16 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
-import { useElectionData } from '@/contexts/ElectionDataContext';
-import { GUBERNATORIAL_CANDIDATES } from '@/data/oyo-data';
 import { SpotlightCard, ShimmerBadge, GradientText, RollingNumber } from '@/components/common/ReactBits';
+import { HeroLiveCollationSimulation } from '@/components/public/HeroLiveCollationSimulation';
 
 export default function OyoElectionMonitorLandingPage() {
-  const { candidatesMap } = useElectionData();
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>('lga-ibadan-north');
-
-  // Gubernatorial Standings (APM default winner per user instructions)
-  const govCandidates = candidatesMap['elec-oyo-gov-2027'] || GUBERNATORIAL_CANDIDATES;
-  const apmCandidate = govCandidates.find((c) => c.partyAcronym === 'APM') || GUBERNATORIAL_CANDIDATES[0];
-  const apcCandidate = govCandidates.find((c) => c.partyAcronym === 'APC') || GUBERNATORIAL_CANDIDATES[1];
-  const pdpCandidate = govCandidates.find((c) => c.partyAcronym === 'PDP') || GUBERNATORIAL_CANDIDATES[2];
 
   const faqItems = [
     {
@@ -200,7 +192,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    <RollingNumber value={4783} duration={1400} />
+                    <RollingNumber value={6289} duration={1400} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Polling units mapped
@@ -274,572 +266,7 @@ export default function OyoElectionMonitorLandingPage() {
             </div>
 
             {/* Right Live Collation Console Preview with SpotlightCard */}
-            <div style={{ position: 'relative' }}>
-              <SpotlightCard
-                spotlightColor="rgba(201, 154, 39, 0.14)"
-                spotlightRadius={450}
-                borderRadius="24px"
-                borderColor="#DED8CE"
-                style={{
-                  boxShadow: '0 20px 48px -12px rgba(42, 28, 22, 0.16)',
-                }}
-              >
-                {/* Console Bar */}
-                <div
-                  style={{
-                    padding: '14px 20px',
-                    backgroundColor: '#2A1C16',
-                    color: '#FAF8F2',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                  }}
-                >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                    <div
-                      style={{
-                        width: 22,
-                        height: 22,
-                        borderRadius: '50%',
-                        backgroundColor: '#C99A27',
-                        color: '#2A1C16',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        fontWeight: 800,
-                        fontSize: '11px',
-                      }}
-                    >
-                      OY
-                    </div>
-                    <span style={{ fontSize: '13px', fontWeight: 600, letterSpacing: '-0.01em' }}>
-                      Oyo Election Intelligence
-                    </span>
-                  </div>
-
-                  <ShimmerBadge variant="green" label="LIVE DATA" size="sm" />
-                </div>
-
-
-                {/* Console Head */}
-                <div
-                  style={{
-                    padding: '20px 24px',
-                    borderBottom: '1px solid #ECE6DC',
-                    display: 'flex',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    gap: 16,
-                  }}
-                >
-                  <div>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.05em',
-                        color: '#C99A27',
-                        display: 'block',
-                        marginBottom: 4,
-                      }}
-                    >
-                      Oyo Governorship · 2027
-                    </span>
-                    <h2
-                      style={{
-                        fontSize: '22px',
-                        fontWeight: 500,
-                        margin: '0 0 4px 0',
-                        color: '#0A0B0D',
-                        letterSpacing: '-0.02em',
-                      }}
-                    >
-                      State collation
-                    </h2>
-                    <p style={{ fontSize: '13px', color: '#5B616E', margin: 0 }}>
-                      33 LGAs · 351 wards · 4,783 polling units
-                    </p>
-                  </div>
-
-                  {/* Coverage Ring / Pill */}
-                  <div
-                    style={{
-                      textAlign: 'center',
-                      padding: '8px 14px',
-                      borderRadius: '16px',
-                      backgroundColor: '#F4F0E8',
-                      border: '1px solid #DED8CE',
-                    }}
-                  >
-                    <div
-                      style={{
-                        fontSize: '18px',
-                        fontWeight: 600,
-                        fontFamily: "'JetBrains Mono', monospace",
-                        color: '#05B169',
-                      }}
-                    >
-                      72.7%
-                    </div>
-                    <div style={{ fontSize: '10px', color: '#7C828A', textTransform: 'uppercase' }}>
-                      Reporting
-                    </div>
-                  </div>
-                </div>
-
-                {/* Status Metrics Strip */}
-                <div
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(3, 1fr)',
-                    gap: 1,
-                    backgroundColor: '#ECE6DC',
-                    borderBottom: '1px solid #ECE6DC',
-                  }}
-                >
-                  <div style={{ padding: '12px 16px', backgroundColor: '#FFFFFF' }}>
-                    <span style={{ fontSize: '10px', color: '#7C828A', display: 'block' }}>
-                      PUs reporting
-                    </span>
-                    <strong
-                      style={{
-                        fontSize: '13px',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: 600,
-                        color: '#0A0B0D',
-                      }}
-                    >
-                      3,480 / 4,783
-                    </strong>
-                  </div>
-
-                  <div style={{ padding: '12px 16px', backgroundColor: '#FFFFFF' }}>
-                    <span style={{ fontSize: '10px', color: '#7C828A', display: 'block' }}>
-                      Evidence status
-                    </span>
-                    <strong
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: '#05B169',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                      }}
-                    >
-                      ✓ Verified EC8A
-                    </strong>
-                  </div>
-
-                  <div style={{ padding: '12px 16px', backgroundColor: '#FFFFFF' }}>
-                    <span style={{ fontSize: '10px', color: '#7C828A', display: 'block' }}>
-                      Last refresh
-                    </span>
-                    <strong
-                      style={{
-                        fontSize: '13px',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: 600,
-                        color: '#0A0B0D',
-                      }}
-                    >
-                      14:15 WAT
-                    </strong>
-                  </div>
-                </div>
-
-                {/* Candidate Results Table (APM Leading per User Instructions) */}
-                <div style={{ padding: '16px 20px' }}>
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.4fr 0.6fr 1fr 1fr',
-                      gap: 8,
-                      fontSize: '11px',
-                      fontWeight: 600,
-                      color: '#7C828A',
-                      paddingBottom: 8,
-                      borderBottom: '1px solid #ECE6DC',
-                      textTransform: 'uppercase',
-                      letterSpacing: '0.04em',
-                    }}
-                  >
-                    <span>Candidate</span>
-                    <span>Party</span>
-                    <span style={{ textAlign: 'right' }}>Votes</span>
-                    <span style={{ textAlign: 'right' }}>Share</span>
-                  </div>
-
-                  {/* APM Row (Leader) */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.4fr 0.6fr 1fr 1fr',
-                      gap: 8,
-                      alignItems: 'center',
-                      padding: '10px 0',
-                      borderBottom: '1px solid #ECE6DC',
-                      backgroundColor: 'rgba(30, 64, 175, 0.03)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: '50%',
-                          backgroundColor: '#1E40AF',
-                          color: '#FFFFFF',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        AA
-                      </span>
-                      <div>
-                        <strong style={{ fontSize: '12px', color: '#1E40AF', display: 'block' }}>
-                          {apmCandidate.candidateName}
-                        </strong>
-                        <small style={{ fontSize: '10px', color: '#05B169', fontWeight: 600 }}>
-                          Declared Leader (24 LGAs)
-                        </small>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          backgroundColor: '#1E40AF',
-                          color: '#FFFFFF',
-                          padding: '2px 8px',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        APM
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        textAlign: 'right',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: 600,
-                        fontSize: '13px',
-                        color: '#0A0B0D',
-                      }}
-                    >
-                      {apmCandidate.verifiedVotes.toLocaleString()}
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <div
-                        style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontWeight: 600,
-                          fontSize: '13px',
-                          color: '#1E40AF',
-                        }}
-                      >
-                        {apmCandidate.percentageShare}%
-                      </div>
-                      <div
-                        style={{
-                          height: 4,
-                          backgroundColor: '#ECE6DC',
-                          borderRadius: 2,
-                          overflow: 'hidden',
-                          marginTop: 3,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${apmCandidate.percentageShare}%`,
-                            height: '100%',
-                            backgroundColor: '#1E40AF',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* APC Row */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.4fr 0.6fr 1fr 1fr',
-                      gap: 8,
-                      alignItems: 'center',
-                      padding: '10px 0',
-                      borderBottom: '1px solid #ECE6DC',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: '50%',
-                          backgroundColor: '#F4F0E8',
-                          color: '#0A0B0D',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        FA
-                      </span>
-                      <div>
-                        <strong style={{ fontSize: '12px', color: '#0A0B0D', display: 'block' }}>
-                          {apcCandidate.candidateName}
-                        </strong>
-                        <small style={{ fontSize: '10px', color: '#7C828A' }}>
-                          Challenger (6 LGAs)
-                        </small>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          backgroundColor: '#E05A1B',
-                          color: '#FFFFFF',
-                          padding: '2px 8px',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        APC
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        textAlign: 'right',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: 500,
-                        fontSize: '13px',
-                        color: '#5B616E',
-                      }}
-                    >
-                      {apcCandidate.verifiedVotes.toLocaleString()}
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <div
-                        style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontWeight: 500,
-                          fontSize: '13px',
-                          color: '#5B616E',
-                        }}
-                      >
-                        {apcCandidate.percentageShare}%
-                      </div>
-                      <div
-                        style={{
-                          height: 4,
-                          backgroundColor: '#ECE6DC',
-                          borderRadius: 2,
-                          overflow: 'hidden',
-                          marginTop: 3,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${apcCandidate.percentageShare}%`,
-                            height: '100%',
-                            backgroundColor: '#E05A1B',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* PDP Row */}
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: '1.4fr 0.6fr 1fr 1fr',
-                      gap: 8,
-                      alignItems: 'center',
-                      padding: '10px 0',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                      <span
-                        style={{
-                          width: 24,
-                          height: 24,
-                          borderRadius: '50%',
-                          backgroundColor: '#F4F0E8',
-                          color: '#0A0B0D',
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                        }}
-                      >
-                        AA
-                      </span>
-                      <div>
-                        <strong style={{ fontSize: '12px', color: '#0A0B0D', display: 'block' }}>
-                          {pdpCandidate.candidateName}
-                        </strong>
-                        <small style={{ fontSize: '10px', color: '#7C828A' }}>
-                          Candidate (3 LGAs)
-                        </small>
-                      </div>
-                    </div>
-
-                    <div>
-                      <span
-                        style={{
-                          fontSize: '10px',
-                          fontWeight: 700,
-                          backgroundColor: '#166534',
-                          color: '#FFFFFF',
-                          padding: '2px 8px',
-                          borderRadius: '9999px',
-                        }}
-                      >
-                        PDP
-                      </span>
-                    </div>
-
-                    <div
-                      style={{
-                        textAlign: 'right',
-                        fontFamily: "'JetBrains Mono', monospace",
-                        fontWeight: 500,
-                        fontSize: '13px',
-                        color: '#5B616E',
-                      }}
-                    >
-                      {pdpCandidate.verifiedVotes.toLocaleString()}
-                    </div>
-
-                    <div style={{ textAlign: 'right' }}>
-                      <div
-                        style={{
-                          fontFamily: "'JetBrains Mono', monospace",
-                          fontWeight: 500,
-                          fontSize: '13px',
-                          color: '#5B616E',
-                        }}
-                      >
-                        {pdpCandidate.percentageShare}%
-                      </div>
-                      <div
-                        style={{
-                          height: 4,
-                          backgroundColor: '#ECE6DC',
-                          borderRadius: 2,
-                          overflow: 'hidden',
-                          marginTop: 3,
-                        }}
-                      >
-                        <div
-                          style={{
-                            width: `${pdpCandidate.percentageShare}%`,
-                            height: '100%',
-                            backgroundColor: '#166534',
-                          }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Console Footer */}
-                <div
-                  style={{
-                    padding: '14px 20px',
-                    backgroundColor: '#F4F0E8',
-                    borderTop: '1px solid #ECE6DC',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    fontSize: '12px',
-                  }}
-                >
-                  <span style={{ color: '#05B169', fontWeight: 600 }}>
-                    ✓ Source-linked Form EC8A results
-                  </span>
-                  <Link
-                    href="/results?election=elec-oyo-gov-2027"
-                    style={{
-                      color: '#2A1C16',
-                      fontWeight: 700,
-                      textDecoration: 'none',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                    }}
-                  >
-                    <span>Open live results</span>
-                    <span>↗</span>
-                  </Link>
-                </div>
-              </SpotlightCard>
-
-
-              {/* Floating Signal Badges (Layered Coinbase UI Pattern) */}
-              <div
-                style={{
-                  position: 'absolute',
-                  top: -12,
-                  right: -12,
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #DED8CE',
-                  boxShadow: '0 4px 12px rgba(42, 28, 22, 0.08)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: '12px',
-                  color: '#2A1C16',
-                }}
-              >
-                <span style={{ color: '#7C828A' }}>Reporting:</span>
-                <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#05B169' }}>
-                  72.7%
-                </strong>
-              </div>
-
-              <div
-                style={{
-                  position: 'absolute',
-                  bottom: -12,
-                  left: -12,
-                  padding: '6px 14px',
-                  borderRadius: '9999px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #DED8CE',
-                  boxShadow: '0 4px 12px rgba(42, 28, 22, 0.08)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  fontSize: '12px',
-                  color: '#2A1C16',
-                }}
-              >
-                <span style={{ color: '#7C828A' }}>Footprint:</span>
-                <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#2A1C16' }}>
-                  33 LGAs
-                </strong>
-              </div>
-            </div>
+            <HeroLiveCollationSimulation />
           </div>
         </section>
 
@@ -1090,7 +517,7 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        4,783
+                        6,289
                       </strong>{' '}
                       polling units
                     </span>
@@ -1246,7 +673,7 @@ export default function OyoElectionMonitorLandingPage() {
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        4,783
+                        6,289
                       </strong>{' '}
                       PUs
                     </span>
@@ -2101,7 +1528,7 @@ export default function OyoElectionMonitorLandingPage() {
                       margin: 0,
                     }}
                   >
-                    Independent field reports from accredited monitors across all 4,783 polling stations,
+                    Independent field reports from accredited monitors across all 6,289 polling stations,
                     logging voter accreditation rates, voting materials arrival, and peaceful conduct.
                   </p>
                 </div>
@@ -2399,7 +1826,7 @@ export default function OyoElectionMonitorLandingPage() {
                     color: '#7C828A',
                   }}
                 >
-                  4,783 PUs
+                  6,289 PUs
                 </div>
               </div>
 

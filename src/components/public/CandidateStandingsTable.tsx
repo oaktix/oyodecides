@@ -8,6 +8,8 @@ import {
   IconInfo,
   IconChevronDown,
   IconChevronUp,
+  IconCheckCircle,
+  IconClock,
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
 
@@ -17,14 +19,20 @@ interface CandidateStandingsTableProps {
   totalValidVotes?: number;
   coveragePercentage?: number;
   isIncomplete?: boolean;
+  declarationStatus?: 'PROJECTED_WINNER' | 'WON_NOT_DECLARED' | 'DECLARED_WINNER' | 'LEADING';
+  isAllReturned?: boolean;
+  isDeclared?: boolean;
 }
 
 export function CandidateStandingsTable({
   candidates = GUBERNATORIAL_CANDIDATES,
   electionName = 'Oyo State Governorship Election 2027',
-  totalValidVotes = 450873,
-  coveragePercentage = 84.3,
+  totalValidVotes = 0,
+  coveragePercentage = 0,
   isIncomplete = true,
+  declarationStatus,
+  isAllReturned = false,
+  isDeclared = false,
 }: CandidateStandingsTableProps) {
   const [sortBy, setSortBy] = useState<'votes' | 'name' | 'party'>('votes');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
@@ -172,8 +180,65 @@ export function CandidateStandingsTable({
         </div>
       </div>
 
-      {/* Prominent Statutory & Incomplete Banner */}
-      {isIncomplete && (
+      {/* Prominent Statutory & Declaration Banner */}
+      {declarationStatus === 'DECLARED_WINNER' || isDeclared ? (
+        <div
+          style={{
+            padding: '12px 24px',
+            backgroundColor: '#F0FDF4',
+            borderBottom: '1px solid #BBF7D0',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontSize: '12.5px',
+            lineHeight: 1.5,
+            color: '#15803D',
+          }}
+        >
+          <IconCheckCircle size={17} style={{ flexShrink: 0, color: '#16A34A' }} />
+          <div>
+            <strong>Officially Declared &amp; Certified:</strong> Returning Officer has concluded statutory declaration on Form EC8E. The certified winner is recognized under the Electoral Act.
+          </div>
+        </div>
+      ) : declarationStatus === 'WON_NOT_DECLARED' || isAllReturned ? (
+        <div
+          style={{
+            padding: '12px 24px',
+            backgroundColor: '#FFFBEB',
+            borderBottom: '1px solid #FDE68A',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontSize: '12.5px',
+            lineHeight: 1.5,
+            color: '#B45309',
+          }}
+        >
+          <IconClock size={17} style={{ flexShrink: 0, color: '#D97706' }} />
+          <div>
+            <strong>100% of Polling Units Returned • Won Tally (Awaiting Declaration):</strong> All polling units have reported and the leading candidate has won the tally. Official declaration pending Returning Officer certification.
+          </div>
+        </div>
+      ) : declarationStatus === 'PROJECTED_WINNER' ? (
+        <div
+          style={{
+            padding: '12px 24px',
+            backgroundColor: '#F0F9FF',
+            borderBottom: '1px solid #BAE6FD',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 12,
+            fontSize: '12.5px',
+            lineHeight: 1.5,
+            color: '#0369A1',
+          }}
+        >
+          <IconInfo size={17} style={{ flexShrink: 0, color: '#0284C7' }} />
+          <div>
+            <strong>Projected Winner ({coveragePercentage}% returned):</strong> The leading candidate has established an unassailable lead exceeding the remaining unreturned polling unit votes. Formal declaration will occur once all returns are audited.
+          </div>
+        </div>
+      ) : isIncomplete ? (
         <div
           style={{
             padding: '12px 24px',
@@ -189,12 +254,20 @@ export function CandidateStandingsTable({
         >
           <IconInfo size={16} style={{ flexShrink: 0, marginTop: 2 }} />
           <div>
-            <strong>Reporting In Progress ({coveragePercentage}% of eligible polling units reporting):</strong>{' '}
-            Results are based solely on independently captured and verified Form EC8A returns from civil society observers.
-            This tally is an open verification ledger and is <strong>not an official declaration of winner</strong>. Only INEC Returning Officers hold constitutional authority to declare election results.
+            {totalValidVotes === 0 || coveragePercentage === 0 ? (
+              <>
+                <strong>Awaiting Field Returns (0% returned):</strong> Field monitors and collation desks are stationed in standby. No verified Form EC8A returns have been submitted yet. Candidate tallies and vote shares will compute dynamically as polling units submit verified results.
+              </>
+            ) : (
+              <>
+                <strong>Reporting In Progress ({coveragePercentage}% of eligible polling units reporting):</strong>{' '}
+                Results are based solely on independently captured and verified Form EC8A returns from civil society observers.
+                This tally is an open verification ledger and is <strong>not an official declaration of winner</strong>. Only INEC Returning Officers hold constitutional authority to declare election results.
+              </>
+            )}
           </div>
         </div>
-      )}
+      ) : null}
 
       {/* Responsive Table for Desktop / Cards for Mobile */}
       <div className="table-desktop-view">
@@ -243,15 +316,15 @@ export function CandidateStandingsTable({
                         width: 42,
                         height: 42,
                         borderRadius: '50%',
-                        backgroundColor: c.partyAcronym === 'APM' ? 'rgba(30, 64, 175, 0.1)' : 'var(--border-subtle, #ECE6DC)',
-                        color: c.partyAcronym === 'APM' ? '#1E40AF' : 'var(--text-primary, #24211F)',
+                        backgroundColor: 'var(--border-subtle, #ECE6DC)',
+                        color: 'var(--text-primary, #24211F)',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         fontWeight: 800,
                         fontSize: '12px',
                         flexShrink: 0,
-                        border: c.partyAcronym === 'APM' ? '2px solid #1E40AF' : '1px solid var(--border-default, #DED8CE)',
+                        border: '1px solid var(--border-default, #DED8CE)',
                         overflow: 'hidden',
                       }}
                     >
@@ -367,7 +440,11 @@ export function CandidateStandingsTable({
 
                 {/* Verification Status */}
                 <td style={{ padding: '14px 20px', textAlign: 'right' }}>
-                  <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                  {idx === 0 && declarationStatus ? (
+                    <VerificationBadge status={declarationStatus} size="sm" />
+                  ) : (
+                    <VerificationBadge status={c.verificationStatus || 'ORGANISATION_VERIFIED'} size="sm" />
+                  )}
                 </td>
               </tr>
             ))}
@@ -392,15 +469,15 @@ export function CandidateStandingsTable({
                       width: 44,
                       height: 44,
                       borderRadius: '50%',
-                      backgroundColor: c.partyAcronym === 'APM' ? 'rgba(30, 64, 175, 0.1)' : 'var(--border-subtle, #ECE6DC)',
-                      color: c.partyAcronym === 'APM' ? '#1E40AF' : 'var(--text-primary, #24211F)',
+                      backgroundColor: 'var(--border-subtle, #ECE6DC)',
+                      color: 'var(--text-primary, #24211F)',
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
                       fontWeight: 800,
                       fontSize: '12px',
                       flexShrink: 0,
-                      border: c.partyAcronym === 'APM' ? '2px solid #1E40AF' : '1px solid var(--border-default, #DED8CE)',
+                      border: '1px solid var(--border-default, #DED8CE)',
                       overflow: 'hidden',
                     }}
                   >
@@ -422,7 +499,7 @@ export function CandidateStandingsTable({
                       {c.candidateName}
                     </div>
                     <div style={{ fontSize: '11.5px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
-                      <span style={{ fontWeight: 700, color: c.partyAcronym === 'APM' ? '#1E40AF' : 'inherit' }}>{c.partyAcronym}</span> • {c.partyName}
+                      <span style={{ fontWeight: 700 }}>{c.partyAcronym}</span> • {c.partyName}
                     </div>
                   </div>
                 </div>
@@ -432,7 +509,7 @@ export function CandidateStandingsTable({
                     <div style={{ fontFamily: 'var(--font-mono, monospace)', fontWeight: 750, fontSize: '15px', color: 'var(--text-primary, #24211F)' }}>
                       {c.verifiedVotes.toLocaleString()}
                     </div>
-                    <div style={{ fontSize: '11px', fontWeight: 700, color: c.partyAcronym === 'APM' ? '#1E40AF' : 'var(--color-status-verified)' }}>
+                    <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)' }}>
                       {c.percentageShare}%
                     </div>
                   </div>
@@ -448,7 +525,7 @@ export function CandidateStandingsTable({
                   style={{
                     width: `${Math.min(c.percentageShare, 100)}%`,
                     height: '100%',
-                    backgroundColor: c.partyAcronym === 'APM' ? '#1E40AF' : 'var(--color-mustard, #C99A27)',
+                    backgroundColor: 'var(--color-primary, #2A1C16)',
                     borderRadius: 2,
                   }}
                 />

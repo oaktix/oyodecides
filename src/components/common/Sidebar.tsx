@@ -29,6 +29,9 @@ import { OYO_LGAS } from '@/data/oyo-data';
 export type MainTab =
   | 'overview'
   | 'situation-room'
+  | 'senatorial'
+  | 'reps'
+  | 'assembly'
   | 'map'
   | 'lga-desks'
   | 'agents'
@@ -115,13 +118,10 @@ export function Sidebar({
       case 'FIELD_AGENT':
         return [
           {
-            title: 'POLLING UNIT CONSOLE',
+            title: 'FIELD OBSERVER',
             items: [
-              { id: 'field-agent', label: 'Station Workspace', icon: IconShield, badge: 'Agent', badgeType: 'mustard' },
-              { id: 'results', label: 'Form EC8A Results', icon: IconFileText },
+              { id: 'field-agent', label: 'PU Agent Console', icon: IconFileText, badge: 'Live PU', badgeType: 'mustard' },
               { id: 'messages', label: 'Supervisor Comms', icon: IconMessageSquare },
-              { id: 'audit', label: 'Sync Audit Ledger', icon: IconClock },
-              { id: 'incidents', label: 'Report Incident / SOS', icon: IconAlertTriangle, badge: 'SOS', badgeType: 'critical' },
             ],
           },
         ];
@@ -174,32 +174,19 @@ export function Sidebar({
       default:
         return [
           {
-            title: 'COMMAND CENTER',
+            title: 'ELECTION RESULTS CHANNELS',
             items: [
-              { id: 'situation-room', label: 'Home / Statewide Matrix', icon: IconBarChart2 },
-              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
-              { id: 'map', label: 'Spatial Cartography', icon: IconMapPin },
-              { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin, badge: '33 LGAs', badgeType: 'neutral' },
-              { id: 'reviewer-desk', label: 'Reviewer Queue', icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
-              { id: 'discrepancies', label: 'Discrepancy Workspace', icon: IconAlertTriangle, badge: 'Active', badgeType: 'critical' },
-              { id: 'admin', label: 'System Admin Console', icon: IconSettings, badge: 'Master', badgeType: 'mustard' },
+              { id: 'situation-room', label: 'Gubernatorial Results', icon: IconBarChart2, badge: 'EC8D', badgeType: 'mustard' },
+              { id: 'senatorial', label: 'Senatorial Districts', icon: IconLayers, badge: '3 Dist', badgeType: 'neutral' },
+              { id: 'reps', label: 'House of Representatives', icon: IconUsers, badge: '14 FCs', badgeType: 'neutral' },
+              { id: 'assembly', label: 'State House of Assembly', icon: IconFileText, badge: '32 SCs', badgeType: 'neutral' },
             ],
           },
           {
-            title: 'FIELD OPERATIONS',
+            title: 'GEOGRAPHIC RESULTS',
             items: [
-              { id: 'agents', label: 'PU Observer Roster', icon: IconUsers, badge: '6,104', badgeType: 'neutral' },
-              { id: 'incidents', label: 'Priority Incidents / SOS', icon: IconAlertTriangle, badge: activeIncidentsCount > 0 ? `${activeIncidentsCount}` : null, badgeType: 'critical' },
-              { id: 'supervisor', label: 'Supervisor Desk', icon: IconUsers },
-              { id: 'field-agent', label: 'PU Field Agent App', icon: IconShield },
-            ],
-          },
-          {
-            title: 'INTELLIGENCE & AUDIT',
-            items: [
-              { id: 'reports', label: 'Collation Intelligence', icon: IconFileText },
-              { id: 'evidence', label: 'Form EC8A Evidence Ledger', icon: IconFileText, badge: 'Immutable', badgeType: 'verified' },
-              { id: 'audit', label: 'Electoral Forensic Log', icon: IconDatabase },
+              { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin, badge: '33 LGAs', badgeType: 'verified' },
+              { id: 'map', label: 'Spatial Results Cartography', icon: IconMapPin },
             ],
           },
         ];
@@ -225,17 +212,32 @@ export function Sidebar({
         aria-label="Operational Navigation"
       >
         {/* Brand Header */}
-        <div className="sidebar-header">
+        <div className="sidebar-header" style={{ borderBottom: '1px solid #ECE6DC', padding: '20px 18px 16px' }}>
           <div className="flex items-center gap-3">
-            <div className="brand-mark" style={{ width: 32, height: 32, fontSize: '12px' }}>
+            <div
+              style={{
+                width: 34,
+                height: 34,
+                borderRadius: '10px',
+                background: 'var(--color-primary, #2A1C16)',
+                color: 'var(--color-mustard, #C99A27)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 800,
+                fontSize: '13px',
+                letterSpacing: '0.04em',
+                boxShadow: '0 2px 6px rgba(42, 28, 22, 0.2)',
+              }}
+            >
               OY
             </div>
             <div>
-              <div style={{ fontSize: '12px', fontWeight: 700, color: '#FAF8F2', letterSpacing: '0.04em', lineHeight: 1.1 }}>
-                OYO OPERATIONS HUB
+              <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--color-primary, #2A1C16)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
+                OYO OPERATIONS
               </div>
-              <div style={{ fontSize: '10px', color: '#8C7F75', letterSpacing: '0.02em', marginTop: 2 }}>
-                Election Ops 2027
+              <div style={{ fontSize: '9.5px', color: 'var(--text-secondary, #8C8278)', letterSpacing: '0.06em', textTransform: 'uppercase', fontWeight: 700, marginTop: 2 }}>
+                Purity Sentinel 2027
               </div>
             </div>
           </div>
@@ -250,15 +252,15 @@ export function Sidebar({
                 aria-label="Collapse Navigation"
                 title="Collapse sidebar"
                 style={{
-                  color: '#FAF8F2',
-                  width: 32,
-                  height: 32,
+                  color: 'var(--text-secondary)',
+                  width: 30,
+                  height: 30,
                   padding: 0,
                   borderRadius: 9999,
-                  background: 'rgba(255,255,255,0.08)',
+                  background: 'rgba(42, 28, 22, 0.05)',
                 }}
               >
-                <span style={{ fontSize: '14px', lineHeight: 1 }}>◀</span>
+                <span style={{ fontSize: '13px', lineHeight: 1 }}>◀</span>
               </button>
             )}
 
@@ -270,11 +272,11 @@ export function Sidebar({
                 className="btn btn-ghost hide-desktop"
                 aria-label="Close Navigation"
                 style={{
-                  color: '#FAF8F2',
-                  height: 32,
+                  color: 'var(--text-primary)',
+                  height: 30,
                   padding: '0 10px',
                   borderRadius: 9999,
-                  background: 'rgba(255,255,255,0.12)',
+                  background: 'rgba(42, 28, 22, 0.08)',
                   fontSize: '12px',
                   fontWeight: 600,
                   display: 'inline-flex',
@@ -289,13 +291,13 @@ export function Sidebar({
           </div>
         </div>
 
-        {/* Mobile Quick-Tools Section: Search, Persona, Theme & Connectivity (Keeps Mobile Header Untangled) */}
+        {/* Mobile Quick-Tools Section */}
         <div
           className="hide-desktop"
           style={{
             padding: '12px 14px 10px',
-            borderBottom: '1px solid rgba(255, 255, 255, 0.08)',
-            backgroundColor: 'rgba(0, 0, 0, 0.15)',
+            borderBottom: '1px solid #ECE6DC',
+            backgroundColor: '#FAF8F2',
           }}
         >
           {/* Quick Search Trigger */}
@@ -309,10 +311,10 @@ export function Sidebar({
               style={{
                 width: '100%',
                 height: 38,
-                borderRadius: '9999px',
-                backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                border: '1px solid rgba(255, 255, 255, 0.15)',
-                color: '#DED8CE',
+                borderRadius: '15px',
+                backgroundColor: '#FFFFFF',
+                border: '1px solid #ECE6DC',
+                color: 'var(--text-secondary)',
                 display: 'flex',
                 alignItems: 'center',
                 gap: 8,
@@ -320,6 +322,7 @@ export function Sidebar({
                 fontSize: '12.5px',
                 cursor: 'pointer',
                 marginBottom: 10,
+                boxShadow: 'var(--shadow-purity-card)',
               }}
             >
               <IconSearch size={14} style={{ color: 'var(--color-mustard)' }} />
@@ -330,7 +333,7 @@ export function Sidebar({
           {/* Role Switcher */}
           {onRoleChange && (
             <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8C7F75', fontWeight: 700, marginBottom: 5 }}>
+              <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', fontWeight: 700, marginBottom: 5 }}>
                 Switch Persona
               </div>
               <select
@@ -341,30 +344,31 @@ export function Sidebar({
                 style={{
                   width: '100%',
                   height: 36,
-                  borderRadius: '8px',
-                  backgroundColor: 'rgba(255, 255, 255, 0.08)',
-                  border: '1px solid rgba(255, 255, 255, 0.15)',
-                  color: '#FAF8F2',
+                  borderRadius: '12px',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #ECE6DC',
+                  color: 'var(--text-primary)',
                   fontSize: '12px',
                   fontWeight: 600,
                   padding: '0 8px',
                   outline: 'none',
                   cursor: 'pointer',
+                  boxShadow: 'var(--shadow-purity-card)',
                 }}
               >
-                <option value="OWNER" style={{ background: '#2A1C16', color: '#FAF8F2' }}>Situation Room (Engr. Taiwo Adeleke)</option>
-                <option value="REVIEWER" style={{ background: '#2A1C16', color: '#FAF8F2' }}>Reviewer Desk (Dr. Kehinde Ojo)</option>
-                <option value="SUPERVISOR" style={{ background: '#2A1C16', color: '#FAF8F2' }}>Supervisor Desk (Mrs. Folake Adesina)</option>
-                <option value="FIELD_AGENT" style={{ background: '#2A1C16', color: '#FAF8F2' }}>Field Agent (Abayomi Balogun)</option>
-                <option value="SUPER_ADMIN" style={{ background: '#2A1C16', color: '#FAF8F2' }}>System Admin (Olufunke Williams)</option>
+                <option value="OWNER">Situation Room (Engr. Taiwo Adeleke)</option>
+                <option value="FIELD_AGENT">PU Agent Portal (Abayomi Balogun)</option>
+                <option value="REVIEWER">Reviewer Desk (Dr. Kehinde Ojo)</option>
+                <option value="SUPERVISOR">Supervisor Desk (Mrs. Folake Adesina)</option>
+                <option value="SUPER_ADMIN">System Admin (Olufunke Williams)</option>
               </select>
             </div>
           )}
 
           {/* Quick System Tools: Online Status */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
-            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11px', color: isOnline ? '#4ADE80' : '#F87171', fontWeight: 600 }}>
-              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: isOnline ? '#4ADE80' : '#F87171' }} />
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11px', color: isOnline ? '#15803D' : '#DC2626', fontWeight: 600 }}>
+              <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: isOnline ? '#15803D' : '#DC2626' }} />
               <span>{isOnline ? 'Network Live (Sync Active)' : 'Offline Local Storage'}</span>
             </div>
           </div>
@@ -378,7 +382,7 @@ export function Sidebar({
                 {sec.title}
               </div>
 
-              <div className="flex flex-col gap-0.5">
+              <div className="flex flex-col gap-1">
                 {sec.items.map((item) => {
                   const Icon = item.icon;
                   const isSelected =
@@ -395,18 +399,50 @@ export function Sidebar({
                         onTabChange(item.id);
                         if (onClose) onClose();
                       }}
-                      className={`sidebar-link ${isSelected ? 'sidebar-link-active' : ''}`}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        width: '100%',
+                        padding: '10px 14px',
+                        borderRadius: '15px',
+                        border: isSelected ? '1px solid #ECE6DC' : '1px solid transparent',
+                        background: isSelected ? '#FFFFFF' : 'transparent',
+                        color: isSelected ? 'var(--color-primary, #2A1C16)' : 'var(--text-secondary, #5A534D)',
+                        cursor: 'pointer',
+                        transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+                        boxShadow: isSelected ? '0px 3.5px 5.5px rgba(42, 28, 22, 0.05)' : 'none',
+                      }}
                     >
-                      <Icon size={20} style={{ color: isSelected ? 'var(--color-mustard)' : 'currentColor', opacity: isSelected ? 1 : 0.85, flexShrink: 0 }} />
-                      <span style={{ flex: 1, textAlign: 'left', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                      {/* Purity Icon Box */}
+                      <div
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: '10px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          backgroundColor: isSelected ? 'var(--color-mustard, #C99A27)' : '#FFFFFF',
+                          color: isSelected ? '#2A1C16' : 'var(--color-primary, #2A1C16)',
+                          border: isSelected ? 'none' : '1px solid #ECE6DC',
+                          boxShadow: isSelected ? '0px 3px 8px rgba(201, 154, 39, 0.35)' : '0px 1px 3px rgba(42, 28, 22, 0.04)',
+                          flexShrink: 0,
+                          transition: 'all 160ms ease',
+                        }}
+                      >
+                        <Icon size={15} />
+                      </div>
+
+                      <span style={{ flex: 1, textAlign: 'left', fontSize: '13px', fontWeight: isSelected ? 750 : 500, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         {item.label}
                       </span>
                       {item.badge && (
                         <span
                           className={`badge badge-${item.badgeType || 'neutral'}`}
                           style={{
-                            fontSize: '11px',
-                            height: '22px',
+                            fontSize: '10.5px',
+                            height: '20px',
                             padding: '0 8px',
                             fontWeight: 700,
                             borderRadius: 9999,
@@ -424,91 +460,64 @@ export function Sidebar({
           ))}
         </nav>
 
-        {/* Role Capability Context Badge */}
-        <div style={{ padding: '10px 14px', marginTop: 'auto' }}>
+        {/* Display Controls & Room Telemetry (Purity Style) */}
+        <div style={{ padding: '12px 14px 16px', marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {/* Display Mode Card */}
           <div
             style={{
-              background: 'rgba(255, 255, 255, 0.04)',
-              border: '1px solid rgba(255, 255, 255, 0.08)',
+              background: '#FAF8F2',
+              border: '1px solid #ECE6DC',
               borderRadius: '16px',
-              padding: '12px',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 6,
+              padding: '12px 14px',
             }}
           >
-            <div className="flex items-center justify-between">
-              <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#8C7F75', fontWeight: 700 }}>
-                Role Tier
-              </span>
-              <span
-                className="font-mono"
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 8 }}>
+              <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', fontWeight: 700 }}>
+                Display Board
+              </div>
+              <div
                 style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 5,
                   fontSize: '10px',
                   fontWeight: 700,
-                  padding: '2px 8px',
-                  borderRadius: 9999,
-                  backgroundColor: 'rgba(201, 154, 39, 0.15)',
-                  color: 'var(--color-mustard)',
-                  border: '1px solid rgba(201, 154, 39, 0.3)',
+                  color: '#15803D',
                 }}
               >
-                {currentRole}
-              </span>
+                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#15803D' }} />
+                <span>LIVE SYNC</span>
+              </div>
             </div>
-            <div style={{ fontSize: '11px', color: '#FAF8F2', fontWeight: 600 }}>
-              {currentRole === 'FIELD_AGENT' && 'PU Field Observation Terminal'}
-              {currentRole === 'SUPERVISOR' && `Sector Supervision: ${activeLgaName}`}
-              {currentRole === 'REVIEWER' && `Audit Desk: ${activeLgaName}`}
-              {currentRole === 'SUPER_ADMIN' && 'Governance & Administration'}
-              {currentRole === 'OWNER' && 'Executive Command Center'}
+
+            <div style={{ fontSize: '11.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Situation Room Screen
             </div>
-            {(currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && (
+            <div style={{ fontSize: '10.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
+              Statutory Collation Matrices (Forms EC8D ⇄ EC8C ⇄ EC8B ⇄ EC8A)
+            </div>
+
+            {/* Display Contrast Status */}
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, paddingTop: 10, borderTop: '1px solid #ECE6DC' }}>
+              <span style={{ fontSize: '11px', color: 'var(--text-secondary)', fontWeight: 600 }}>Display Mode:</span>
               <div
                 style={{
                   display: 'inline-flex',
                   alignItems: 'center',
                   gap: 6,
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  backgroundColor: 'rgba(5, 177, 105, 0.15)',
-                  border: '1px solid rgba(5, 177, 105, 0.3)',
-                  fontSize: '10px',
-                  fontWeight: 700,
-                  color: '#4ADE80',
+                  padding: '4px 10px',
+                  borderRadius: 9999,
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #ECE6DC',
+                  fontSize: '11px',
+                  fontWeight: 600,
+                  color: 'var(--text-primary)',
                 }}
               >
-                <span style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: '#4ADE80' }} />
-                <span>Assigned LGA: {activeLgaName}</span>
+                <IconSun size={12} style={{ color: 'var(--color-mustard)' }} />
+                <span>High-Contrast Light</span>
               </div>
-            )}
-            <div style={{ fontSize: '10.5px', color: '#8C7F75', lineHeight: 1.35 }}>
-              {currentRole === 'FIELD_AGENT' && 'Gated to Form EC8A submission, station check-in and priority SOS.'}
-              {currentRole === 'SUPERVISOR' && `Strictly scoped to ${activeLgaName}. Other LGAs are isolated.`}
-              {currentRole === 'REVIEWER' && `Strictly scoped to ${activeLgaName} results and audit queues.`}
-              {currentRole === 'SUPER_ADMIN' && 'Full system master data, CMS management, review queues and logs.'}
-              {currentRole === 'OWNER' && 'Authorized for statewide operations, 33 LGAs desks and strategic intelligence.'}
             </div>
-          </div>
-        </div>
-
-        {/* Bottom Station Telemetry */}
-        <div
-          style={{
-            padding: '12px 16px',
-            borderTop: '1px solid rgba(255, 255, 255, 0.08)',
-            fontSize: '11px',
-            color: '#8C7F75',
-            background: 'rgba(0, 0, 0, 0.15)',
-          }}
-        >
-          <div className="flex items-center justify-between">
-            <span>Terminal ID:</span>
-            <span className="font-mono text-white" style={{ fontSize: '10px' }}>HUB-IB-04</span>
-          </div>
-          <div className="flex items-center justify-between" style={{ marginTop: 3 }}>
-            <span>Channel:</span>
-            <span className="font-mono" style={{ color: 'var(--color-mustard)', fontSize: '10px' }}>ENCRYPTED-AES</span>
           </div>
         </div>
       </aside>

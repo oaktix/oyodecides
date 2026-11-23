@@ -4,6 +4,7 @@ import {
   ELECTION_CANDIDATES_MAP,
   AUTHORITATIVE_PARTIES,
   GUBERNATORIAL_CANDIDATES,
+  normalizePartyAcronym,
 } from '@/data/authoritative-candidates';
 import { PublicElectionEvent } from '@/data/oyo-data';
 
@@ -58,6 +59,7 @@ export interface LgaVoteBreakdown {
   turnoutPercentage: number;
   leadingCandidate: CandidateVoteShare;
   topParties: CandidateVoteShare[];
+  candidateTotals: CandidateVoteShare[];
 }
 
 // Stable deterministic integer hash for consistent numbers
@@ -113,10 +115,11 @@ export function calculatePuVotes(
   candidatesList?: CandidateStanding[],
   savedResults?: Result[]
 ): PuVoteBreakdown {
-  // Check if there is a real saved result for this polling unit from database/storage!
+  // Check if there is a real saved certified or submitted result for this polling unit from database/storage!
   const saved = savedResults?.find(
     (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-           (!r.election_id || r.election_id === electionId || electionId.includes('gov'))
+           (!r.election_id || r.election_id === electionId || electionId.includes('gov')) &&
+           (r.status !== 'REJECTED')
   );
 
   if (saved && saved.entries && saved.entries.length > 0) {
@@ -125,7 +128,7 @@ export function calculatePuVotes(
     const invalidVotes = saved.invalid_votes ?? 0;
     const accreditedVoters = saved.accredited_voters ?? (validVotes + invalidVotes);
     const totalVotesCast = saved.total_votes_cast ?? accreditedVoters;
-    const turnoutPercentage = Number(((accreditedVoters / registeredVoters) * 100).toFixed(1));
+    const turnoutPercentage = registeredVoters > 0 ? Number(((accreditedVoters / registeredVoters) * 100).toFixed(1)) : 0;
 
     const pool =
       candidatesList && candidatesList.length > 0
@@ -133,13 +136,23 @@ export function calculatePuVotes(
         : ELECTION_CANDIDATES_MAP[electionId] || GUBERNATORIAL_CANDIDATES;
 
     const candidateVotes: CandidateVoteShare[] = saved.entries.map((entry) => {
+      const partyCode = normalizePartyAcronym(entry.party?.abbreviation || entry.party_id || '');
       const matchedCand = pool.find(
-        (c) => c.id === entry.candidate_id || c.partyAcronym.toLowerCase() === entry.party_id.replace('party-', '').toLowerCase()
+        (c) =>
+          c.id === entry.candidate_id ||
+          normalizePartyAcronym(c.partyAcronym) === partyCode ||
+          c.partyAcronym.toLowerCase() === entry.party_id.replace('party-', '').toLowerCase() ||
+          c.partyName.toLowerCase() === (entry.party?.name || '').toLowerCase()
       );
-      const partyAcronym = matchedCand?.partyAcronym || entry.party?.abbreviation || entry.party_id.replace('party-', '').toUpperCase();
+      const partyAcronym = matchedCand?.partyAcronym || entry.party?.abbreviation || partyCode;
+      const candidateName =
+        matchedCand?.candidateName ||
+        (entry.candidate?.full_name && !entry.candidate.full_name.includes('Flagbearer')
+          ? entry.candidate.full_name
+          : `${partyAcronym} Candidate`);
       return {
-        candidateId: entry.candidate_id,
-        candidateName: matchedCand?.candidateName || entry.candidate?.full_name || 'Candidate',
+        candidateId: matchedCand?.id || entry.candidate_id,
+        candidateName,
         partyAcronym,
         partyName: matchedCand?.partyName || entry.party?.name || partyAcronym,
         partyColour: getPartyColour(partyAcronym),
@@ -176,131 +189,48 @@ export function calculatePuVotes(
     };
   }
 
-  const registeredVoters = pu.registered_voters && pu.registered_voters >= 100 ? pu.registered_voters : 650;
-  const h = hashKey(`${electionId}:${pu.id || pu.code}`);
-
-  // Realistic turnout between 54.0% and 69.5%
-  const turnoutFraction = 0.54 + ((h % 155) / 1000);
-  const accreditedVoters = Math.round(registeredVoters * turnoutFraction);
-
-  // 4 to 12 rejected ballots
-  const invalidVotes = 4 + (h % 9);
-  const validVotes = Math.max(10, accreditedVoters - invalidVotes);
-  const totalVotesCast = accreditedVoters;
-  const turnoutPercentage = Number(((accreditedVoters / registeredVoters) * 100).toFixed(1));
-
-  // Determine candidates contesting this election
+  // Pure zero-out state when no live result has been submitted yet for this polling unit
   const pool =
     candidatesList && candidatesList.length > 0
       ? candidatesList
       : ELECTION_CANDIDATES_MAP[electionId] || GUBERNATORIAL_CANDIDATES;
 
-  // Calculate local weights with slight polling unit geographic variation
-  const weights = pool.map((cand, idx) => {
-    const variance = (((h * (idx + 3) * 17) % 21) - 10) * 0.2; // -2.0% to +2.0%
-    const rawWeight = Math.max(0.1, (cand.percentageShare || 1) + variance);
-    return rawWeight;
-  });
+  const candidateVotes: CandidateVoteShare[] = pool.map((cand) => ({
+    candidateId: cand.id,
+    candidateName: cand.candidateName,
+    partyAcronym: cand.partyAcronym,
+    partyName: cand.partyName,
+    partyColour: getPartyColour(cand.partyAcronym),
+    votes: 0,
+    sharePercentage: 0,
+  }));
 
-  const totalWeight = weights.reduce((acc, w) => acc + w, 0) || 1;
-
-  // Distribute valid votes
-  let remainingVotes = validVotes;
-  const rawVotes = pool.map((cand, idx) => {
-    const fraction = weights[idx] / totalWeight;
-    const votes = Math.max(1, Math.floor(fraction * validVotes));
-    remainingVotes -= votes;
-    return votes;
-  });
-
-  // Assign any remainder to top candidate to achieve exact sum(candidate_votes) === valid_votes
-  let maxIdx = 0;
-  for (let i = 1; i < rawVotes.length; i++) {
-    if (rawVotes[i] > rawVotes[maxIdx]) maxIdx = i;
-  }
-  rawVotes[maxIdx] += remainingVotes;
-
-  // Build candidate vote share objects
-  const candidateVotes: CandidateVoteShare[] = pool.map((cand, idx) => {
-    const votes = rawVotes[idx];
-    const sharePercentage = Number(((votes / validVotes) * 100).toFixed(1));
-    return {
-      candidateId: cand.id,
-      candidateName: cand.candidateName,
-      partyAcronym: cand.partyAcronym,
-      partyName: cand.partyName,
-      partyColour: getPartyColour(cand.partyAcronym),
-      votes,
-      sharePercentage,
-    };
-  });
-
-  // Sort descending by votes
-  candidateVotes.sort((a, b) => b.votes - a.votes);
   const leadingCandidate = candidateVotes[0] || {
     candidateId: 'cand-lead',
     candidateName: 'Candidate',
     partyAcronym: 'APM',
     partyName: 'Allied Peoples Movement',
     partyColour: '#1e40af',
-    votes: validVotes,
-    sharePercentage: 100,
+    votes: 0,
+    sharePercentage: 0,
   };
-
-  const topParties = candidateVotes.slice(0, 4);
-
-  // Build ResultEntry list for Form EC8A
-  const entries: ResultEntry[] = candidateVotes.map((cv) => ({
-    id: `re-${pu.id}-${cv.candidateId}`,
-    result_id: `res-${electionId}-${pu.id}`,
-    candidate_id: cv.candidateId,
-    party_id: `party-${cv.partyAcronym.toLowerCase()}`,
-    votes: cv.votes,
-    created_at: '2026-10-07T16:30:00Z',
-    candidate: {
-      id: cv.candidateId,
-      election_id: electionId,
-      party_id: `party-${cv.partyAcronym.toLowerCase()}`,
-      full_name: cv.candidateName,
-      position: electionId.includes('sen')
-        ? 'Senator'
-        : electionId.includes('rep')
-        ? 'Member House of Representatives'
-        : 'Governor',
-      photo_url: null,
-      is_active: true,
-      created_at: '2026-01-01',
-    },
-    party: {
-      id: `party-${cv.partyAcronym.toLowerCase()}`,
-      name: cv.partyName,
-      abbreviation: cv.partyAcronym,
-      logo_url: null,
-      colour: cv.partyColour,
-      is_active: true,
-      created_at: '2026-01-01',
-    },
-  }));
 
   return {
     pollingUnit: pu,
     electionId,
-    registeredVoters,
-    accreditedVoters,
-    validVotes,
-    invalidVotes,
-    totalVotesCast,
-    turnoutPercentage,
+    registeredVoters: pu.registered_voters || 0,
+    accreditedVoters: 0,
+    validVotes: 0,
+    invalidVotes: 0,
+    totalVotesCast: 0,
+    turnoutPercentage: 0,
     leadingCandidate,
     candidateVotes,
-    topParties,
-    entries,
+    topParties: candidateVotes.slice(0, 4),
+    entries: [],
   };
 }
 
-/**
- * Aggregates all polling units in a ward for the active election
- */
 export function calculateWardVotes(
   ward: Ward,
   electionId: string,
@@ -308,27 +238,32 @@ export function calculateWardVotes(
   candidatesList?: CandidateStanding[],
   savedResults?: Result[]
 ): WardVoteBreakdown {
+  const pool =
+    candidatesList && candidatesList.length > 0
+      ? candidatesList
+      : ELECTION_CANDIDATES_MAP[electionId] || GUBERNATORIAL_CANDIDATES;
+
   if (!wardPUs || wardPUs.length === 0) {
-    const fallbackCand = (candidatesList && candidatesList[0]) || GUBERNATORIAL_CANDIDATES[0];
+    const fallbackCand = pool[0] || GUBERNATORIAL_CANDIDATES[0];
     const lead: CandidateVoteShare = {
       candidateId: fallbackCand.id,
       candidateName: fallbackCand.candidateName,
       partyAcronym: fallbackCand.partyAcronym,
       partyName: fallbackCand.partyName,
       partyColour: getPartyColour(fallbackCand.partyAcronym),
-      votes: 1800,
-      sharePercentage: 54.2,
+      votes: 0,
+      sharePercentage: 0,
     };
     return {
       ward,
       electionId,
       totalPUs: 0,
-      registeredVoters: 7500,
-      accreditedVoters: 4500,
-      validVotes: 4420,
-      invalidVotes: 80,
-      totalVotesCast: 4500,
-      turnoutPercentage: 60.0,
+      registeredVoters: 0,
+      accreditedVoters: 0,
+      validVotes: 0,
+      invalidVotes: 0,
+      totalVotesCast: 0,
+      turnoutPercentage: 0,
       leadingCandidate: lead,
       topParties: [lead],
       candidateTotals: [lead],
@@ -340,6 +275,19 @@ export function calculateWardVotes(
   let totalValid = 0;
   let totalInvalid = 0;
   const candidateTallyMap: Record<string, CandidateVoteShare> = {};
+
+  // Initialize candidateTallyMap with 0 votes for all candidates
+  pool.forEach((cand) => {
+    candidateTallyMap[cand.id] = {
+      candidateId: cand.id,
+      candidateName: cand.candidateName,
+      partyAcronym: cand.partyAcronym,
+      partyName: cand.partyName,
+      partyColour: getPartyColour(cand.partyAcronym),
+      votes: 0,
+      sharePercentage: 0,
+    };
+  });
 
   wardPUs.forEach((pu) => {
     const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
@@ -377,7 +325,7 @@ export function calculateWardVotes(
     partyName: 'Allied Peoples Movement',
     partyColour: '#1e40af',
     votes: totalValid,
-    sharePercentage: 100,
+    sharePercentage: 0,
   };
   const topParties = candidateTotals.slice(0, 4);
   const turnoutPercentage =
@@ -399,9 +347,6 @@ export function calculateWardVotes(
   };
 }
 
-/**
- * Aggregates all wards/polling units in an LGA for the active election
- */
 export function calculateLgaVotes(
   lga: LGA,
   electionId: string,
@@ -409,28 +354,34 @@ export function calculateLgaVotes(
   candidatesList?: CandidateStanding[],
   savedResults?: Result[]
 ): LgaVoteBreakdown {
+  const pool =
+    candidatesList && candidatesList.length > 0
+      ? candidatesList
+      : ELECTION_CANDIDATES_MAP[electionId] || GUBERNATORIAL_CANDIDATES;
+
   if (!lgaPUs || lgaPUs.length === 0) {
-    const fallbackCand = (candidatesList && candidatesList[0]) || GUBERNATORIAL_CANDIDATES[0];
+    const fallbackCand = pool[0] || GUBERNATORIAL_CANDIDATES[0];
     const lead: CandidateVoteShare = {
       candidateId: fallbackCand.id,
       candidateName: fallbackCand.candidateName,
       partyAcronym: fallbackCand.partyAcronym,
       partyName: fallbackCand.partyName,
       partyColour: getPartyColour(fallbackCand.partyAcronym),
-      votes: 18500,
-      sharePercentage: 53.4,
+      votes: 0,
+      sharePercentage: 0,
     };
     return {
       lga,
       electionId,
-      totalPUs: 140,
-      registeredVoters: 92000,
-      accreditedVoters: 55200,
-      validVotes: 54100,
-      invalidVotes: 1100,
-      turnoutPercentage: 60.0,
+      totalPUs: 0,
+      registeredVoters: 0,
+      accreditedVoters: 0,
+      validVotes: 0,
+      invalidVotes: 0,
+      turnoutPercentage: 0,
       leadingCandidate: lead,
       topParties: [lead],
+      candidateTotals: [lead],
     };
   }
 
@@ -439,6 +390,19 @@ export function calculateLgaVotes(
   let totalValid = 0;
   let totalInvalid = 0;
   const candidateTallyMap: Record<string, CandidateVoteShare> = {};
+
+  // Initialize candidateTallyMap with 0 votes for all candidates
+  pool.forEach((cand) => {
+    candidateTallyMap[cand.id] = {
+      candidateId: cand.id,
+      candidateName: cand.candidateName,
+      partyAcronym: cand.partyAcronym,
+      partyName: cand.partyName,
+      partyColour: getPartyColour(cand.partyAcronym),
+      votes: 0,
+      sharePercentage: 0,
+    };
+  });
 
   lgaPUs.forEach((pu) => {
     const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
@@ -476,7 +440,7 @@ export function calculateLgaVotes(
     partyName: 'Allied Peoples Movement',
     partyColour: '#1e40af',
     votes: totalValid,
-    sharePercentage: 100,
+    sharePercentage: 0,
   };
   const topParties = candidateTotals.slice(0, 4);
   const turnoutPercentage =
@@ -493,12 +457,10 @@ export function calculateLgaVotes(
     turnoutPercentage,
     leadingCandidate,
     topParties,
+    candidateTotals,
   };
 }
 
-/**
- * Builds the official Form EC8A verified Result container for modal inspection.
- */
 export function getPuResultForInspection(
   pu: PollingUnit,
   election: PublicElectionEvent,
@@ -535,48 +497,44 @@ export function getPuResultForInspection(
   return {
     id: `res-${election.id}-${pu.id}`,
     idempotency_key: `idem-${election.id}-${pu.id}`,
-    agent_id: 'user-field-agent-1',
+    agent_id: 'unassigned',
     election_id: election.id,
     polling_unit_id: pu.id,
     assignment_id: `assign-${pu.id}`,
-    accredited_voters: puVotes.accreditedVoters,
-    total_votes_cast: puVotes.totalVotesCast,
-    valid_votes: puVotes.validVotes,
-    invalid_votes: puVotes.invalidVotes,
-    selfie_url:
-      'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg',
+    accredited_voters: 0,
+    total_votes_cast: 0,
+    valid_votes: 0,
+    invalid_votes: 0,
+    selfie_url: null,
     selfie_cloudinary_id: null,
-    result_sheet_url:
-      'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
+    result_sheet_url: null,
     result_sheet_cloudinary_id: null,
     latitude: pu.latitude,
     longitude: pu.longitude,
-    location_available: true,
-    device_timestamp: '2026-10-07T16:30:00Z',
-    server_received_at: '2026-10-07T16:30:09Z',
-    status: 'PUBLISHED',
-    verification_level: 'PUBLISHED',
+    location_available: Boolean(pu.latitude && pu.longitude),
+    device_timestamp: new Date().toISOString(),
+    server_received_at: new Date().toISOString(),
+    status: 'SUBMITTED',
+    verification_level: 'AGENT_REPORTED',
     has_mathematical_discrepancy: false,
     discrepancy_explanation: null,
     is_consistent_with_other_agents: true,
     ai_analysis: {
-      ocr_match: true,
-      math_audit: `PASS: ${puVotes.validVotes} valid + ${puVotes.invalidVotes} rejected = ${puVotes.totalVotesCast} total cast`,
-      bvas_accredited_check: `PASS (${puVotes.accreditedVoters} <= ${puVotes.registeredVoters} registered)`,
-      stamp_detected: true,
-      inec_stamp_detected: true,
+      ocr_match: false,
+      math_audit: 'Awaiting Form EC8A submission',
+      bvas_accredited_check: 'Pending upload',
     },
-    reviewer_notes: `Certified Form EC8A return for ${election.name} (${positionLabel}). Verified by Situation Room Audit Desk.`,
-    reviewed_by: 'user-reviewer-1',
-    reviewed_at: '2026-10-07T16:45:00Z',
-    published_at: '2026-10-07T16:50:00Z',
-    published_by: 'user-situation-room-1',
+    reviewer_notes: null,
+    reviewed_by: null,
+    reviewed_at: null,
+    published_at: null,
+    published_by: null,
     revision_number: 1,
     is_latest_revision: true,
     previous_revision_id: null,
     sync_status: 'SYNCED',
-    created_at: '2026-10-07T16:30:00Z',
-    updated_at: '2026-10-07T16:50:00Z',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
     polling_unit: pu,
     entries: puVotes.entries,
   };

@@ -350,7 +350,7 @@ export function SupervisorView() {
 
   // DEFAULT VIEW: Central Dashboard Home Cards (NO SLIDERS)
   return (
-    <div className="page-body flex flex-col gap-6" style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+    <div className="page-body flex flex-col gap-6" style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 0 var(--space-12) 0' }}>
       {/* Supervisor Header */}
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
@@ -409,52 +409,55 @@ export function SupervisorView() {
         </div>
       </div>
 
-      {/* 3 Metric Cards */}
+      {/* 3 Metric Cards (Purity UI Stat Strip) */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div
-          style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
-            backgroundColor: '#FFFFFF',
-            padding: '20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
-          }}
-        >
-          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Assigned Field Agents</div>
-          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--text-primary)', lineHeight: 1 }}>4</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>All Monitored</div>
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Assigned Field Agents
+            </div>
+            <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
+              4
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>All Monitored</div>
+          </div>
+          <div className="purity-icon-box" style={{ backgroundColor: 'rgba(42, 28, 22, 0.08)', color: 'var(--color-primary, #2A1C16)' }}>
+            <IconUsers size={20} />
+          </div>
         </div>
 
-        <div
-          style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
-            backgroundColor: '#FFFFFF',
-            padding: '20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
-          }}
-        >
-          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Check-In Status</div>
-          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--color-status-verified)', lineHeight: 1 }}>75%</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>1 Pending Arrival</div>
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Check-In Status
+            </div>
+            <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--color-status-verified, #15803d)', letterSpacing: '-0.02em' }}>
+              75%
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>1 Pending Arrival</div>
+          </div>
+          <div className="purity-icon-box" style={{ backgroundColor: 'rgba(21, 128, 61, 0.12)', color: 'var(--color-status-verified, #15803d)' }}>
+            <IconCheckCircle size={20} />
+          </div>
         </div>
 
-        <div
-          style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
-            backgroundColor: '#FFFFFF',
-            padding: '20px',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
-          }}
-        >
-          <div style={{ fontSize: '11.5px', fontWeight: 600, color: 'var(--text-secondary)', textTransform: 'uppercase' }}>Active Incidents</div>
-          <div className="font-mono" style={{ fontSize: '2rem', fontWeight: 700, marginTop: 4, color: 'var(--color-status-review)', lineHeight: 1 }}>1</div>
-          <div style={{ fontSize: '11.5px', color: 'var(--text-muted)', marginTop: 6 }}>1 Security Alert</div>
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+              Active Incidents
+            </div>
+            <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--color-status-review, #d97706)', letterSpacing: '-0.02em' }}>
+              1
+            </div>
+            <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>1 Security Alert</div>
+          </div>
+          <div className="purity-icon-box" style={{ backgroundColor: 'rgba(201, 154, 39, 0.12)', color: 'var(--color-mustard, #C99A27)' }}>
+            <IconAlertTriangle size={20} />
+          </div>
         </div>
       </div>
 
-      {/* CENTRAL DASHBOARD HOME MODULE CARDS (NO SLIDERS) */}
+      {/* CENTRAL DASHBOARD HOME MODULE CARDS (Purity UI Elevation) */}
       <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)' }}>
         SUPERVISOR MODULES
       </div>
@@ -466,21 +469,21 @@ export function SupervisorView() {
           style={{
             backgroundColor: '#FFFFFF',
             border: '1px solid #ECE6DC',
-            borderRadius: 'var(--radius-xl, 24px)',
+            borderRadius: 'var(--radius-purity-card, 20px)',
             padding: '24px',
             cursor: 'pointer',
             transition: 'all 0.2s ease',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+            boxShadow: 'var(--shadow-purity-card)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
           }}
-          className="hover-lift"
+          className="purity-card hover-lift"
         >
           <div>
             <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
-                <IconUsers size={22} />
+              <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
+                <IconUsers size={20} />
               </div>
               <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
                 4 Assigned
@@ -505,21 +508,21 @@ export function SupervisorView() {
           style={{
             backgroundColor: '#FFFFFF',
             border: '1.5px solid var(--color-status-verified, #16A34A)',
-            borderRadius: 'var(--radius-xl, 24px)',
+            borderRadius: 'var(--radius-purity-card, 20px)',
             padding: '24px',
             cursor: 'pointer',
             transition: 'all 0.2s ease',
-            boxShadow: '0 4px 14px rgba(22, 163, 74, 0.08)',
+            boxShadow: 'var(--shadow-purity-card)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
           }}
-          className="hover-lift"
+          className="purity-card hover-lift"
         >
           <div>
             <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-              <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(22, 163, 74, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
-                <IconMessageSquare size={22} />
+              <div className="purity-icon-box" style={{ background: 'rgba(22, 163, 74, 0.1)', color: 'var(--color-status-verified)' }}>
+                <IconMessageSquare size={20} />
               </div>
               <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
                 Active Threads
@@ -544,16 +547,16 @@ export function SupervisorView() {
           style={{
             backgroundColor: '#FFFFFF',
             border: '1px solid #ECE6DC',
-            borderRadius: 'var(--radius-xl, 24px)',
+            borderRadius: 'var(--radius-purity-card, 20px)',
             padding: '24px',
             cursor: 'pointer',
             transition: 'all 0.2s ease',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+            boxShadow: 'var(--shadow-purity-card)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'space-between',
           }}
-          className="hover-lift"
+          className="purity-card hover-lift"
         >
           <div>
             <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>

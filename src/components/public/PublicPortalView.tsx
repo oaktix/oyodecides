@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useState } from 'react';
-import { MOCK_RESULTS } from '@/data/oyo-data';
+import React, { useState, useMemo } from 'react';
 import { Result } from '@/types';
+import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
   IconShield,
   IconSearch,
@@ -11,32 +11,37 @@ import {
 import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 
 export function PublicPortalView() {
+  const { results, currentCandidates } = useElectionData();
   const [searchTerm, setSearchTerm] = useState('');
   const [inspectedResult, setInspectedResult] = useState<InspectionObject | null>(null);
 
-  const publishedResults = MOCK_RESULTS.filter(
-    (r) => r.verification_level === 'PUBLISHED' || r.verification_level === 'ORGANISATION_REVIEWED'
-  );
+  const publishedResults = useMemo(() => {
+    return results.filter(
+      (r) => r.verification_level === 'PUBLISHED' || r.verification_level === 'ORGANISATION_REVIEWED' || r.status === 'APPROVED' || r.status === 'SYSTEM_VERIFIED'
+    );
+  }, [results]);
 
-  const filtered = publishedResults.filter((r) => {
-    const puName = r.polling_unit?.name?.toLowerCase() || '';
-    const puCode = r.polling_unit?.code?.toLowerCase() || '';
-    const lgaName = r.polling_unit?.lga_id?.toLowerCase() || '';
-    const q = searchTerm.toLowerCase();
-    return puName.includes(q) || puCode.includes(q) || lgaName.includes(q);
-  });
+  const filtered = useMemo(() => {
+    return publishedResults.filter((r) => {
+      const puName = r.polling_unit?.name?.toLowerCase() || '';
+      const puCode = r.polling_unit?.code?.toLowerCase() || r.polling_unit_id?.toLowerCase() || '';
+      const lgaName = r.polling_unit?.lga_id?.toLowerCase() || '';
+      const q = searchTerm.toLowerCase();
+      return puName.includes(q) || puCode.includes(q) || lgaName.includes(q);
+    });
+  }, [publishedResults, searchTerm]);
 
   const handleInspect = (r: Result) => {
     setInspectedResult({
       type: 'result',
       id: r.id,
-      title: `Form EC8A & Certified Record • ${r.polling_unit?.name}`,
-      subtitle: `Code: ${r.polling_unit?.code} • Oyo State`,
-      status: r.verification_level.replace(/_/g, ' '),
+      title: `Form EC8A & Certified Record • ${r.polling_unit?.name || 'Polling Unit'}`,
+      subtitle: `Code: ${r.polling_unit?.code || r.polling_unit_id} • Oyo State`,
+      status: r.verification_level ? r.verification_level.replace(/_/g, ' ') : 'VERIFIED',
       statusType: r.verification_level === 'PUBLISHED' ? 'verified' : 'review',
       submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       pollingUnitName: r.polling_unit?.name,
-      pollingUnitCode: r.polling_unit?.code || undefined,
+      pollingUnitCode: r.polling_unit?.code || r.polling_unit_id || undefined,
       evidenceUrl: r.result_sheet_url || undefined,
       details: {
         accredited_voters: r.accredited_voters,
@@ -49,13 +54,38 @@ export function PublicPortalView() {
     });
   };
 
-  const candidateSummary = [
-    { name: 'ADEKANMBI ABIMBOLA', party: 'APM', votes: 492680, share: 52.4 },
-    { name: 'ALLI SHARAFADEEN ABIODUN', party: 'APC', votes: 274310, share: 29.2 },
-    { name: 'GBOLARUMI HAZEEM OLA', party: 'PDP', votes: 138400, share: 14.7 },
-    { name: 'ORIYOMI HAMZAT ABDULRAHMAN', party: 'A', votes: 24190, share: 2.6 },
-    { name: 'KAREEM THOMPSON SOLA', party: 'LP', votes: 10850, share: 1.1 },
-  ];
+  // Pure live candidate summary aggregated from published results
+  const candidateSummary = useMemo(() => {
+    const pool = currentCandidates.map(c => ({ ...c }));
+    const tally: Record<string, number> = {};
+    pool.forEach(c => tally[c.partyAcronym.toUpperCase()] = 0);
+
+    publishedResults.forEach(r => {
+      if (Array.isArray(r.entries)) {
+        r.entries.forEach(e => {
+          const party = (e.party?.abbreviation || e.party_id || '').toUpperCase().replace('PARTY-', '');
+          if (tally[party] !== undefined) {
+            tally[party] += Number(e.votes) || 0;
+          }
+        });
+      }
+    });
+
+    const totalValid = Object.values(tally).reduce((s, v) => s + v, 0);
+
+    return pool.map(c => {
+      const votes = tally[c.partyAcronym.toUpperCase()] || 0;
+      const share = totalValid > 0 ? Number(((votes / totalValid) * 100).toFixed(1)) : 0;
+      return {
+        name: c.candidateName,
+        party: c.partyAcronym,
+        votes,
+        share,
+      };
+    }).sort((a, b) => b.votes - a.votes).slice(0, 5);
+  }, [currentCandidates, publishedResults]);
+
+  const totalPublishedVotes = candidateSummary.reduce((s, c) => s + c.votes, 0);
 
   return (
     <div style={{ maxWidth: 1120, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
@@ -112,7 +142,7 @@ export function PublicPortalView() {
               Governorship Election — Oyo State 2027
             </h2>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
-              Reporting coverage: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>82.4%</strong> • Last verified update: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>10:42 AM WAT</strong>
+              Audited Returns: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{publishedResults.length} Units Published</strong> • Total Valid Votes: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{totalPublishedVotes.toLocaleString()}</strong>
             </div>
           </div>
           <span className="badge badge-verified" style={{ fontSize: '11px' }}>
@@ -131,55 +161,58 @@ export function PublicPortalView() {
               </tr>
             </thead>
             <tbody>
-              {candidateSummary.map((cand) => (
-                <tr key={cand.party}>
-                  <td>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{cand.name}</div>
-                    <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{cand.party}</div>
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono font-bold">
-                    {cand.votes.toLocaleString()}
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono">
-                    {cand.share}%
-                  </td>
-                  <td>
-                    <div style={{ width: '100%', height: 6, background: 'var(--border-subtle)', borderRadius: 3, overflow: 'hidden' }}>
-                      <div
-                        style={{
-                          width: `${cand.share}%`,
-                          height: '100%',
-                          background: cand.share > 40 ? 'var(--color-chocolate)' : 'var(--color-warm-brown)',
-                        }}
-                      />
-                    </div>
+              {candidateSummary.length === 0 || totalPublishedVotes === 0 ? (
+                <tr>
+                  <td colSpan={4} style={{ textAlign: 'center', padding: '24px', color: 'var(--text-secondary)' }}>
+                    Awaiting verified returns from polling units to aggregate live candidate standings.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                candidateSummary.map((cand) => (
+                  <tr key={cand.party}>
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{cand.name}</div>
+                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{cand.party}</div>
+                    </td>
+                    <td style={{ textAlign: 'right' }} className="font-mono font-bold">
+                      {cand.votes.toLocaleString()}
+                    </td>
+                    <td style={{ textAlign: 'right' }} className="font-mono">
+                      {cand.share}%
+                    </td>
+                    <td>
+                      <div style={{ width: '100%', height: 6, background: 'var(--border-subtle)', borderRadius: 3, overflow: 'hidden' }}>
+                        <div
+                          style={{
+                            width: `${cand.share}%`,
+                            height: '100%',
+                            background: cand.share > 40 ? 'var(--color-chocolate)' : 'var(--color-warm-brown)',
+                          }}
+                        />
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* 4. THE 5-STAGE VERIFICATION LIFECYCLE */}
+      {/* 4. VERIFICATION LIFECYCLE LADDER */}
       <div id="verification-ladder" style={{ margin: 'var(--space-8) 0' }}>
-        <div style={{ marginBottom: 'var(--space-4)' }}>
-          <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-chocolate)' }}>
-            METHODOLOGY &amp; STANDARDS
-          </div>
-          <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginTop: 2 }}>
-            The 5-Stage Verification Protocol
-          </h2>
-          <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 2 }}>
-            Every polling unit report and result undergoes strict automated checks and thorough verification before publication.
-          </p>
+        <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--color-chocolate)', marginBottom: 2 }}>
+          METHODOLOGY
         </div>
+        <h2 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: 'var(--space-4)' }}>
+          Five-Stage Forensic Verification Ladder
+        </h2>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '12px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 'var(--space-3)' }}>
           <div style={{ padding: '14px', background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
-            <span className="badge badge-neutral" style={{ marginBottom: 8 }}>1. Agent Reported</span>
+            <span className="badge badge-neutral" style={{ marginBottom: 8 }}>1. Agent Upload</span>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              Raw data submitted by accredited field observer through authenticated device.
+              Accredited field observer takes photo of stamped Form EC8A at polling unit.
             </p>
           </div>
 
@@ -251,37 +284,45 @@ export function PublicPortalView() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((r) => (
-                <tr
-                  key={r.id}
-                  onClick={() => handleInspect(r)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <td>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.polling_unit?.name}</div>
-                    <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{r.polling_unit?.code}</div>
-                  </td>
-                  <td style={{ color: 'var(--text-secondary)' }}>
-                    Ibadan North
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono">
-                    {r.accredited_voters}
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono font-bold">
-                    {r.total_votes_cast}
-                  </td>
-                  <td>
-                    <span className="badge badge-verified">
-                      ● {r.verification_level.replace(/_/g, ' ')}
-                    </span>
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-chocolate)' }}>
-                      Inspect EC8A →
-                    </span>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: 'center', padding: '32px', color: 'var(--text-secondary)' }}>
+                    No published returns yet. Submitted Form EC8A results will appear here as they are reviewed and approved.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((r) => (
+                  <tr
+                    key={r.id}
+                    onClick={() => handleInspect(r)}
+                    style={{ cursor: 'pointer' }}
+                  >
+                    <td>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.polling_unit?.name || 'Polling Unit'}</div>
+                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{r.polling_unit?.code || r.polling_unit_id}</div>
+                    </td>
+                    <td style={{ color: 'var(--text-secondary)' }}>
+                      {r.polling_unit?.lga_id || 'Oyo State'}
+                    </td>
+                    <td style={{ textAlign: 'right' }} className="font-mono">
+                      {r.accredited_voters || 0}
+                    </td>
+                    <td style={{ textAlign: 'right' }} className="font-mono font-bold">
+                      {r.total_votes_cast || 0}
+                    </td>
+                    <td>
+                      <span className="badge badge-verified">
+                        ● {r.verification_level ? r.verification_level.replace(/_/g, ' ') : 'VERIFIED'}
+                      </span>
+                    </td>
+                    <td style={{ textAlign: 'right' }}>
+                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-chocolate)' }}>
+                        Inspect EC8A →
+                      </span>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>

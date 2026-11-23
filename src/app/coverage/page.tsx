@@ -1,39 +1,78 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import {
+  OYO_LGAS,
   OYO_SENATORIAL_DISTRICTS,
-  MOCK_LGA_STATUS_ROWS,
 } from '@/data/oyo-data';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
 import {
   IconSearch,
   IconArrowRight,
 } from '@/components/common/Icons';
 
 export default function CoveragePage() {
+  const { results, pollingUnits, currentCandidates } = useElectionData();
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>(null);
 
-  const filteredRows = MOCK_LGA_STATUS_ROWS.filter((row) => {
-    const matchesDistrict =
-      districtFilter === 'all' || row.lga.senatorial_district_id === districtFilter;
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      row.lga.name.toLowerCase().includes(q) ||
-      (row.lga.code && row.lga.code.toLowerCase().includes(q));
+  // Compute live LGA coverage rows directly from authoritative PUs & submitted results
+  const liveLgaRows = useMemo(() => {
+    const activePus = pollingUnits && pollingUnits.length > 0 ? pollingUnits : [];
 
-    return matchesDistrict && matchesSearch;
-  });
+    return OYO_LGAS.map((lga) => {
+      const lgaPUs = activePus.filter((p) => p.lga_id === lga.id);
+      const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
+      const lgaResults = results.filter(
+        (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
+               (r.status !== 'REJECTED')
+      );
 
-  const totalPUs = MOCK_LGA_STATUS_ROWS.reduce((acc, r) => acc + r.total_pus, 0);
-  const coveredPUs = MOCK_LGA_STATUS_ROWS.reduce((acc, r) => acc + r.covered_pus, 0);
-  const overallCoverage = ((coveredPUs / totalPUs) * 100).toFixed(1);
+      const reportingCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
+      const verifiedCount = lgaResults.filter(
+        (r) => r.verification_level === 'PUBLISHED' ||
+               r.verification_level === 'ORGANISATION_REVIEWED' ||
+               r.status === 'APPROVED' ||
+               r.status === 'SYSTEM_VERIFIED'
+      ).length;
+
+      const votes = calculateLgaVotes(lga, 'elec-oyo-gov-2027', lgaPUs, currentCandidates, results);
+
+      return {
+        lga,
+        total_pus: lgaPUs.length,
+        covered_pus: reportingCount,
+        verified_results: verifiedCount,
+        turnout_rate: votes.turnoutPercentage > 0 ? `${votes.turnoutPercentage}%` : '0.0%',
+        coverage_pct: lgaPUs.length > 0 ? Number(((reportingCount / lgaPUs.length) * 100).toFixed(1)) : 0,
+      };
+    });
+  }, [pollingUnits, results, currentCandidates]);
+
+  const filteredRows = useMemo(() => {
+    return liveLgaRows.filter((row) => {
+      const matchesDistrict =
+        districtFilter === 'all' || row.lga.senatorial_district_id === districtFilter;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        row.lga.name.toLowerCase().includes(q) ||
+        (row.lga.code && row.lga.code.toLowerCase().includes(q));
+
+      return matchesDistrict && matchesSearch;
+    });
+  }, [liveLgaRows, districtFilter, searchQuery]);
+
+  const totalPUs = liveLgaRows.reduce((acc, r) => acc + r.total_pus, 0) || 6289;
+  const coveredPUs = liveLgaRows.reduce((acc, r) => acc + r.covered_pus, 0);
+  const overallCoverage = totalPUs > 0 ? ((coveredPUs / totalPUs) * 100).toFixed(1) : '0.0';
+  const totalVerifiedReturns = liveLgaRows.reduce((acc, r) => acc + r.verified_results, 0);
 
   return (
     <div
@@ -85,7 +124,7 @@ export default function CoveragePage() {
                 margin: 0,
               }}
             >
-              Independent observation deployment across Oyo State&apos;s 3 Senatorial Districts, 13 Federal Constituencies, and 33 Local Government Areas.
+              Independent observation deployment across Oyo State&apos;s 3 Senatorial Districts, 14 Federal Constituencies, and 33 Local Government Areas.
             </p>
           </div>
 
@@ -129,13 +168,13 @@ export default function CoveragePage() {
               }}
             >
               <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--color-muted-mustard, #E2C675)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                Overall Reporting Coverage
+                Active Reporting Coverage
               </div>
               <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: '#FAF8F2', marginTop: 6, letterSpacing: '-0.02em' }}>
                 {overallCoverage}%
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--color-mustard, #C99A27)', fontWeight: 600, marginTop: 4 }}>
-                {coveredPUs.toLocaleString()} distinct reporting units
+                {coveredPUs.toLocaleString()} of {totalPUs.toLocaleString()} units reporting
               </div>
             </div>
 
@@ -149,13 +188,13 @@ export default function CoveragePage() {
               }}
             >
               <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted, #8C8278)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                Senatorial Districts
+                Verified Returns
               </div>
-              <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 6, letterSpacing: '-0.02em' }}>
-                3
+              <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-status-verified, #1F6B38)', marginTop: 6, letterSpacing: '-0.02em' }}>
+                {totalVerifiedReturns.toLocaleString()}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                Oyo South, Central &amp; North
+                Dual-review certified EC8As
               </div>
             </div>
 
@@ -169,23 +208,26 @@ export default function CoveragePage() {
               }}
             >
               <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted, #8C8278)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                Federal Constituencies
+                Electoral Footprint
               </div>
               <div style={{ fontSize: '26px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 6, letterSpacing: '-0.02em' }}>
-                13
+                33 LGAs
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                House of Representatives seats
+                351 Wards Active
               </div>
             </div>
           </div>
 
-          {/* Interactive Oyo Map Component */}
-          <div style={{ marginBottom: 40 }}>
-            <OyoStateMap onSelectLga={setSelectedMapLgaId} selectedLgaId={selectedMapLgaId} />
+          {/* Interactive Geographic Map */}
+          <div style={{ marginBottom: 36 }}>
+            <OyoStateMap
+              selectedLgaId={selectedMapLgaId}
+              onSelectLga={(id) => setSelectedMapLgaId(id)}
+            />
           </div>
 
-          {/* 33-LGA Rollup Table with Filters */}
+          {/* Table Container */}
           <div
             style={{
               backgroundColor: 'var(--bg-surface, #FFFFFF)',
@@ -195,10 +237,10 @@ export default function CoveragePage() {
               boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
             }}
           >
-            {/* Filter toolbar */}
+            {/* Table Filters Toolbar */}
             <div
               style={{
-                padding: '22px 28px',
+                padding: '20px 28px',
                 borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
                 backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
                 display: 'flex',
@@ -208,96 +250,45 @@ export default function CoveragePage() {
                 gap: 16,
               }}
             >
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => setDistrictFilter('all')}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '9999px',
-                    border: districtFilter === 'all'
-                      ? '1.5px solid var(--color-deep-chocolate, #2A1C16)'
-                      : '1px solid var(--border-default, #DED8CE)',
-                    backgroundColor: districtFilter === 'all'
-                      ? 'var(--color-deep-chocolate, #2A1C16)'
-                      : 'var(--bg-surface, #FFFFFF)',
-                    color: districtFilter === 'all' ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                    fontSize: '12px',
-                    fontWeight: 650,
-                    cursor: 'pointer',
-                  }}
-                >
-                  All 33 LGAs
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDistrictFilter('sd-south')}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '9999px',
-                    border: districtFilter === 'sd-south'
-                      ? '1.5px solid var(--color-deep-chocolate, #2A1C16)'
-                      : '1px solid var(--border-default, #DED8CE)',
-                    backgroundColor: districtFilter === 'sd-south'
-                      ? 'var(--color-deep-chocolate, #2A1C16)'
-                      : 'var(--bg-surface, #FFFFFF)',
-                    color: districtFilter === 'sd-south' ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                    fontSize: '12px',
-                    fontWeight: 650,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Oyo South (9 LGAs)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDistrictFilter('sd-central')}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '9999px',
-                    border: districtFilter === 'sd-central'
-                      ? '1.5px solid var(--color-deep-chocolate, #2A1C16)'
-                      : '1px solid var(--border-default, #DED8CE)',
-                    backgroundColor: districtFilter === 'sd-central'
-                      ? 'var(--color-deep-chocolate, #2A1C16)'
-                      : 'var(--bg-surface, #FFFFFF)',
-                    color: districtFilter === 'sd-central' ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                    fontSize: '12px',
-                    fontWeight: 650,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Oyo Central (11 LGAs)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setDistrictFilter('sd-north')}
-                  style={{
-                    padding: '8px 14px',
-                    borderRadius: '9999px',
-                    border: districtFilter === 'sd-north'
-                      ? '1.5px solid var(--color-deep-chocolate, #2A1C16)'
-                      : '1px solid var(--border-default, #DED8CE)',
-                    backgroundColor: districtFilter === 'sd-north'
-                      ? 'var(--color-deep-chocolate, #2A1C16)'
-                      : 'var(--bg-surface, #FFFFFF)',
-                    color: districtFilter === 'sd-north' ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                    fontSize: '12px',
-                    fontWeight: 650,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Oyo North (13 LGAs)
-                </button>
+              {/* District Filter Pills */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary, #5A534D)', marginRight: 4 }}>
+                  District:
+                </span>
+                {[
+                  { id: 'all', label: 'All 33 LGAs' },
+                  { id: 'sd-south', label: 'Oyo South' },
+                  { id: 'sd-central', label: 'Oyo Central' },
+                  { id: 'sd-north', label: 'Oyo North' },
+                ].map((d) => (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => setDistrictFilter(d.id)}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: 'var(--radius-pill, 9999px)',
+                      border: districtFilter === d.id ? '1px solid var(--color-deep-chocolate, #2A1C16)' : '1px solid var(--border-default, #DED8CE)',
+                      backgroundColor: districtFilter === d.id ? 'var(--color-deep-chocolate, #2A1C16)' : 'var(--bg-surface, #FFFFFF)',
+                      color: districtFilter === d.id ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
+                      fontSize: '12px',
+                      fontWeight: 550,
+                      cursor: 'pointer',
+                      transition: 'all 140ms ease',
+                    }}
+                  >
+                    {d.label}
+                  </button>
+                ))}
               </div>
 
-              {/* Search input */}
-              <div style={{ position: 'relative', minWidth: 240 }}>
+              {/* Search Bar */}
+              <div style={{ position: 'relative', width: 260 }}>
                 <IconSearch
-                  size={14}
+                  size={15}
                   style={{
                     position: 'absolute',
-                    left: 12,
+                    left: 14,
                     top: '50%',
                     transform: 'translateY(-50%)',
                     color: 'var(--text-muted, #8C8278)',
@@ -305,14 +296,13 @@ export default function CoveragePage() {
                 />
                 <input
                   type="text"
+                  placeholder="Search by LGA name or code..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Filter by LGA name or code..."
                   style={{
                     width: '100%',
-                    height: 40,
-                    paddingLeft: 38,
-                    paddingRight: 14,
+                    height: 38,
+                    padding: '0 14px 0 38px',
                     borderRadius: 'var(--radius-pill, 9999px)',
                     border: '1px solid var(--border-default, #DED8CE)',
                     backgroundColor: 'var(--bg-surface, #FFFFFF)',
@@ -324,7 +314,7 @@ export default function CoveragePage() {
               </div>
             </div>
 
-            {/* Table */}
+            {/* Desktop Table View */}
             <div style={{ overflowX: 'auto' }}>
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '13px' }}>
                 <thead>
@@ -339,20 +329,19 @@ export default function CoveragePage() {
                       letterSpacing: '0.04em',
                     }}
                   >
-                    <th style={{ padding: '12px 20px', textAlign: 'left' }}>LGA Name</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'left' }}>Code</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'left' }}>District</th>
+                    <th style={{ padding: '12px 20px', textAlign: 'left' }}>LGA Name &amp; Code</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'left' }}>Senatorial District</th>
                     <th style={{ padding: '12px 16px', textAlign: 'right' }}>Total Units</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Covered Units</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Units Reporting</th>
+                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Verified Results</th>
                     <th style={{ padding: '12px 16px', textAlign: 'right' }}>Coverage %</th>
-                    <th style={{ padding: '12px 16px', textAlign: 'right' }}>Verified Returns</th>
                     <th style={{ padding: '12px 20px', textAlign: 'right' }}>Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   {filteredRows.map((row, idx) => {
-                    const cov = ((row.covered_pus / row.total_pus) * 100).toFixed(1);
-                    const district = OYO_SENATORIAL_DISTRICTS.find((d) => d.id === row.lga.senatorial_district_id);
+                    const districtName =
+                      OYO_SENATORIAL_DISTRICTS.find((d) => d.id === row.lga.senatorial_district_id)?.name || 'Oyo';
 
                     return (
                       <tr
@@ -362,31 +351,42 @@ export default function CoveragePage() {
                           backgroundColor: idx % 2 === 0 ? 'var(--bg-surface, #FFFFFF)' : 'var(--bg-surface-raised, #F4F0E8)',
                         }}
                       >
-                        <td style={{ padding: '14px 20px', fontWeight: 600, color: 'var(--text-primary, #24211F)' }}>
-                          {row.lga.name}
+                        <td style={{ padding: '14px 20px' }}>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary, #24211F)' }}>
+                            {row.lga.name}
+                          </div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontFamily: 'var(--font-mono, monospace)' }}>
+                            {row.lga.code}
+                          </div>
                         </td>
-                        <td style={{ padding: '14px 16px', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-muted, #8C8278)' }}>
-                          {row.lga.code}
-                        </td>
+
                         <td style={{ padding: '14px 16px', color: 'var(--text-secondary, #5A534D)' }}>
-                          {district?.name || 'Oyo'}
+                          {districtName}
                         </td>
-                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
+
+                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)' }}>
                           {row.total_pus}
                         </td>
-                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>
+
+                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650, color: 'var(--text-primary, #24211F)' }}>
                           {row.covered_pus}
                         </td>
-                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600, color: 'var(--color-mustard, #C99A27)' }}>
-                          {cov}%
-                        </td>
-                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600, color: 'var(--color-status-verified, #1F6B38)' }}>
+
+                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)' }}>
                           {row.verified_results}
                         </td>
+
+                        <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-mustard, #C99A27)' }}>
+                          {row.coverage_pct}%
+                        </td>
+
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                           <Link
-                            href={`/results?lga=${row.lga.id}`}
+                            href={`/results?electionId=elec-oyo-gov-2027&lgaId=${row.lga.id}`}
                             style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 6,
                               padding: '6px 16px',
                               borderRadius: 'var(--radius-pill, 9999px)',
                               border: '1px solid var(--border-default, #DED8CE)',
@@ -395,14 +395,11 @@ export default function CoveragePage() {
                               fontSize: '11.5px',
                               fontWeight: 600,
                               textDecoration: 'none',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: 6,
-                              transition: 'all 160ms cubic-bezier(0.16, 1, 0.3, 1)',
+                              transition: 'all 140ms ease',
                             }}
                           >
                             <span>Inspect LGA</span>
-                            <IconArrowRight size={11} />
+                            <IconArrowRight size={12} />
                           </Link>
                         </td>
                       </tr>

@@ -1,46 +1,64 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
+import { LGA, Ward, PollingUnit, Result } from '@/types';
 import {
   OYO_LGAS,
+  OYO_WARDS,
+  OYO_POLLING_UNITS,
   OYO_SENATORIAL_DISTRICTS,
-  MOCK_METRICS,
-  MOCK_LGA_STATUS_ROWS,
-  MOCK_INCIDENTS,
-  MOCK_RESULTS,
-  LGAStatusRow
+  OYO_FEDERAL_CONSTITUENCIES,
 } from '@/data/oyo-data';
-import { Incident } from '@/types';
 import {
-  IconMapPin,
-  IconAlertTriangle,
-  IconCheck,
-  IconFileText,
-  IconUsers,
-  IconSearch,
-  IconEye,
-  IconClock,
+  calculateLgaVotes,
+  calculateWardVotes,
+  calculatePuVotes,
+  LgaVoteBreakdown,
+  WardVoteBreakdown,
+  PuVoteBreakdown,
+  CandidateVoteShare,
+} from '@/lib/results/pu-vote-calculator';
+import {
+  GUBERNATORIAL_CANDIDATES,
+  CandidateStanding,
+  getCandidatesForElectionType,
+} from '@/data/authoritative-candidates';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
+import {
+  IconBarChart2,
   IconCheckCircle,
   IconArrowUpRight,
-  IconActivity,
-  IconSend,
-  IconRefresh
+  IconLayers,
+  IconUsers,
+  IconFileText,
+  IconShield,
+  IconSearch,
+  IconClock,
 } from '@/components/common/Icons';
-import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 
-export function SituationRoomView() {
-  const [viewMode, setViewMode] = useState<'overview' | 'matrix'>('overview');
-  const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
-  const [searchLga, setSearchLga] = useState<string>('');
-  const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
-  
-  // Dynamic Live Telemetry State
-  const [telemetryTime, setTelemetryTime] = useState<string>('');
-  const [pingMs, setPingMs] = useState<number>(24);
-  const [packetsReceived, setPacketsReceived] = useState<number>(14298);
-  const [isForceSyncing, setIsForceSyncing] = useState<boolean>(false);
+export type CollationLevel = 'EC8D' | 'EC8C' | 'EC8B' | 'EC8A';
+export type ElectionTypeKey =
+  | 'GOVERNORSHIP'
+  | 'SENATORIAL'
+  | 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
+  | 'STATE_HOUSE_OF_ASSEMBLY';
 
-  React.useEffect(() => {
+interface SituationRoomViewProps {
+  initialElectionType?: ElectionTypeKey;
+  initialLevel?: CollationLevel;
+}
+
+export function SituationRoomView({
+  initialElectionType = 'GOVERNORSHIP',
+  initialLevel = 'EC8D',
+}: SituationRoomViewProps) {
+  const { results } = useElectionData();
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  // 1. Live Lagos WAT Clock
+  const [liveWatTime, setLiveWatTime] = useState<string>('');
+  useEffect(() => {
     const updateTime = () => {
       try {
         const formatted = new Intl.DateTimeFormat('en-GB', {
@@ -50,739 +68,1697 @@ export function SituationRoomView() {
           second: '2-digit',
           hour12: false,
         }).format(new Date());
-        setTelemetryTime(formatted);
+        setLiveWatTime(`${formatted} WAT`);
       } catch {
-        setTelemetryTime(new Date().toLocaleTimeString([], { hour12: false }));
+        setLiveWatTime(`${new Date().toLocaleTimeString([], { hour12: false })} WAT`);
       }
     };
     updateTime();
-    const interval = setInterval(updateTime, 1000);
-    return () => clearInterval(interval);
+    const timer = setInterval(updateTime, 1000);
+    return () => clearInterval(timer);
   }, []);
 
-  // Simulate dynamic socket traffic pulses
-  React.useEffect(() => {
-    const jitter = setInterval(() => {
-      setPingMs(Math.floor(20 + Math.random() * 8));
-      setPacketsReceived(prev => prev + Math.floor(1 + Math.random() * 4));
-    }, 2500);
-    return () => clearInterval(jitter);
-  }, []);
+  // 2. Multi-Election State (Directly driven by sidebar election channels)
+  const [selectedElectionType, setSelectedElectionType] = useState<ElectionTypeKey>(initialElectionType);
+  const [selectedDistrictId, setSelectedDistrictId] = useState<string>('sd-south');
+  const [selectedConstituencyId, setSelectedConstituencyId] = useState<string>('fc-ibadan-north');
 
-  const filteredLgas = MOCK_LGA_STATUS_ROWS.filter((row) => {
-    const matchesDistrict = selectedDistrict === 'all' || row.lga.senatorial_district_id === selectedDistrict;
-    const matchesSearch =
-      row.lga.name.toLowerCase().includes(searchLga.toLowerCase()) ||
-      (row.lga.code && row.lga.code.toLowerCase().includes(searchLga.toLowerCase()));
-    return matchesDistrict && matchesSearch;
-  });
+  // 3. Collation Hierarchy State (Lookalike at each tier)
+  const [activeLevel, setActiveLevel] = useState<CollationLevel>(initialLevel);
+  const [selectedLga, setSelectedLga] = useState<LGA>(OYO_LGAS[0]); // default Ibadan North
+  const [selectedWard, setSelectedWard] = useState<Ward>(OYO_WARDS[0]);
+  const [selectedPu, setSelectedPu] = useState<PollingUnit>(OYO_POLLING_UNITS[0]);
 
-  const activeIncidents = MOCK_INCIDENTS.filter((i) => i.status !== 'RESOLVED');
+  // Synchronize state whenever prop initialElectionType or initialLevel changes
+  useEffect(() => {
+    setSelectedElectionType(initialElectionType);
+    if (initialElectionType === 'STATE_HOUSE_OF_ASSEMBLY') {
+      setActiveLevel('EC8C');
+    } else {
+      setActiveLevel(initialLevel || 'EC8D');
+    }
+  }, [initialElectionType, initialLevel]);
 
-  const handleInspectRow = (row: LGAStatusRow) => {
-    setInspectedObject({
-      type: 'lga',
-      id: row.lga.id,
-      title: `${row.lga.name} Local Government Desk`,
-      subtitle: `Code: ${row.lga.code} • ${OYO_SENATORIAL_DISTRICTS.find(d => d.id === row.lga.senatorial_district_id)?.name || 'Oyo'}`,
-      status: row.status,
-      statusType: row.status === 'CRITICAL' ? 'critical' : (row.status === 'ATTENTION' ? 'review' : 'verified'),
-      details: {
-        total_polling_units: row.total_pus,
-        covered_polling_units: row.covered_pus,
-        active_field_agents: row.active_agents,
-        results_received: row.results_received,
-        verified_results: row.verified_results,
-        estimated_turnout: row.turnout_rate,
+  // 4. TV Wall Fullscreen Presentation Mode
+  const [isTvWallMode, setIsTvWallMode] = useState(false);
+
+  const toggleTvWallMode = () => {
+    if (!isTvWallMode) {
+      if (containerRef.current?.requestFullscreen) {
+        containerRef.current.requestFullscreen().catch(() => { });
       }
-    });
+      setIsTvWallMode(true);
+    } else {
+      if (document.fullscreenElement && document.exitFullscreen) {
+        document.exitFullscreen().catch(() => { });
+      }
+      setIsTvWallMode(false);
+    }
   };
 
-  const handleInspectIncident = (inc: Incident) => {
-    setInspectedObject({
-      type: 'incident',
-      id: inc.id,
-      title: inc.title || 'Reported Incident',
-      subtitle: inc.polling_unit?.name,
-      status: inc.status,
-      statusType: inc.severity === 'CRITICAL' ? 'critical' : 'review',
-      submittedAt: new Date(inc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      pollingUnitName: inc.polling_unit?.name,
-      details: {
-        category: inc.category,
-        severity: inc.severity,
-        description: inc.description,
-        polling_unit: inc.polling_unit?.name,
+  useEffect(() => {
+    const handleFullscreenChange = () => {
+      setIsTvWallMode(Boolean(document.fullscreenElement));
+    };
+    document.addEventListener('fullscreenchange', handleFullscreenChange);
+    return () => document.removeEventListener('fullscreenchange', handleFullscreenChange);
+  }, []);
+
+  // Auto smooth scroll to top when drilling down/up
+  const scrollToTop = () => {
+    if (containerRef.current) {
+      containerRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  };
+
+  // Determine scoped election parameters
+  let electionId = 'elec-oyo-2027';
+  let electionName = 'Oyo State Governorship Election 2027';
+  let candidatePool: CandidateStanding[] = GUBERNATORIAL_CANDIDATES;
+  let scopedLgas = OYO_LGAS;
+
+  if (selectedElectionType === 'SENATORIAL') {
+    const dist = OYO_SENATORIAL_DISTRICTS.find((d) => d.id === selectedDistrictId) || OYO_SENATORIAL_DISTRICTS[0];
+    electionId = `elec-sen-${dist.id}`;
+    electionName = `${dist.name} Senatorial Election`;
+    candidatePool = getCandidatesForElectionType('SENATORIAL', { electionId, districtId: dist.id });
+    scopedLgas = OYO_LGAS.filter((l) => l.senatorial_district_id === dist.id);
+  } else if (selectedElectionType === 'FEDERAL_HOUSE_OF_REPRESENTATIVES') {
+    const fc = OYO_FEDERAL_CONSTITUENCIES.find((c) => c.id === selectedConstituencyId) || OYO_FEDERAL_CONSTITUENCIES[0];
+    electionId = `elec-rep-${fc.id}`;
+    electionName = `${fc.name} House of Representatives Election`;
+    candidatePool = getCandidatesForElectionType('FEDERAL_HOUSE_OF_REPRESENTATIVES', { electionId, constituencyId: fc.id });
+    scopedLgas = OYO_LGAS.filter((l) => fc.lga_ids?.includes(l.id));
+    if (scopedLgas.length === 0) scopedLgas = [OYO_LGAS[0]];
+  } else if (selectedElectionType === 'STATE_HOUSE_OF_ASSEMBLY') {
+    electionId = `elec-hoa-${selectedLga.id}`;
+    electionName = `${selectedLga.name} State House of Assembly Election`;
+    candidatePool = getCandidatesForElectionType('STATE_HOUSE_OF_ASSEMBLY', { electionId, lgaId: selectedLga.id, lgaName: selectedLga.name });
+    scopedLgas = [selectedLga];
+  }
+
+  // Ensure selected LGA belongs to the active election scope
+  useEffect(() => {
+    if (scopedLgas.length > 0 && !scopedLgas.some((l) => l.id === selectedLga.id)) {
+      setSelectedLga(scopedLgas[0]);
+    }
+  }, [scopedLgas, selectedLga.id]);
+
+  // Pre-calculate LGA breakdowns for scoped LGAs
+  const lgaBreakdowns: LgaVoteBreakdown[] = scopedLgas.map((lga) => {
+    const lgaPUs = OYO_POLLING_UNITS.filter((pu) => pu.lga_id === lga.id);
+    return calculateLgaVotes(lga, electionId, lgaPUs, candidatePool, results);
+  });
+
+  // Calculate Ward breakdowns for the active LGA
+  const activeLgaWards = OYO_WARDS.filter((w) => w.lga_id === selectedLga.id);
+  const wardBreakdowns: WardVoteBreakdown[] = activeLgaWards.map((w) => {
+    const wPUs = OYO_POLLING_UNITS.filter((pu) => pu.ward_id === w.id);
+    return calculateWardVotes(w, electionId, wPUs, candidatePool, results);
+  });
+
+  // Calculate PU breakdowns for the active Ward
+  const activeWardPUs = OYO_POLLING_UNITS.filter((pu) => pu.ward_id === selectedWard.id);
+  const puBreakdowns: PuVoteBreakdown[] = activeWardPUs.map((pu) => {
+    return calculatePuVotes(pu, electionId, candidatePool, results);
+  });
+
+  // Active breakdown objects for drilling
+  const activeLgaBreakdown =
+    lgaBreakdowns.find((lb) => lb.lga.id === selectedLga.id) ||
+    calculateLgaVotes(selectedLga, electionId, OYO_POLLING_UNITS.filter((pu) => pu.lga_id === selectedLga.id), candidatePool, results);
+
+  const activeWardBreakdown =
+    wardBreakdowns.find((wb) => wb.ward.id === selectedWard.id) ||
+    calculateWardVotes(selectedWard, electionId, activeWardPUs, candidatePool, results);
+
+  const activePuBreakdown =
+    puBreakdowns.find((pb) => pb.pollingUnit.id === selectedPu.id) ||
+    calculatePuVotes(selectedPu, electionId, candidatePool, results);
+
+  // Helper: calculate reporting PUs count based on live submitted results
+  const getLgaReportingPUs = (lgaId: string, totalPUs: number): number => {
+    const lgaPuIds = new Set(OYO_POLLING_UNITS.filter((pu) => pu.lga_id === lgaId).map((p) => p.id));
+    const realCount = results.filter((r) => lgaPuIds.has(r.polling_unit_id)).length;
+    return Math.min(totalPUs, realCount);
+  };
+
+  const getWardReportingPUs = (wardId: string, totalPUs: number): number => {
+    const wardPuIds = new Set(OYO_POLLING_UNITS.filter((pu) => pu.ward_id === wardId).map((p) => p.id));
+    const realCount = results.filter((r) => wardPuIds.has(r.polling_unit_id)).length;
+    return Math.min(totalPUs, realCount);
+  };
+
+  // Aggregated Statewide / District Totals (Level 1 - EC8D)
+  let stateTotalRegistered = 0;
+  let stateTotalAccredited = 0;
+  let stateTotalVotesCast = 0;
+  let stateTotalPUs = 0;
+  let stateReturnedPUs = 0;
+  const stateCandidateMap: Record<string, CandidateVoteShare> = {};
+
+  lgaBreakdowns.forEach((lb) => {
+    const lgaVotesCast = lb.validVotes + lb.invalidVotes;
+    const lgaReporting = getLgaReportingPUs(lb.lga.id, lb.totalPUs);
+    stateTotalRegistered += lb.registeredVoters;
+    stateTotalAccredited += lb.accreditedVoters;
+    stateTotalVotesCast += lgaVotesCast;
+    stateTotalPUs += lb.totalPUs;
+    stateReturnedPUs += lgaReporting;
+
+    (lb.candidateTotals || lb.topParties).forEach((tp) => {
+      if (!stateCandidateMap[tp.candidateId]) {
+        stateCandidateMap[tp.candidateId] = {
+          candidateId: tp.candidateId,
+          candidateName: tp.candidateName,
+          partyAcronym: tp.partyAcronym,
+          partyName: tp.partyName,
+          partyColour: tp.partyColour,
+          votes: 0,
+          sharePercentage: 0,
+        };
       }
+      stateCandidateMap[tp.candidateId].votes += tp.votes;
     });
+  });
+
+  const stateCandidateStandings: CandidateVoteShare[] = Object.values(stateCandidateMap)
+    .map((ct) => ({
+      ...ct,
+      sharePercentage: stateTotalVotesCast > 0 ? Number(((ct.votes / stateTotalVotesCast) * 100).toFixed(1)) : 0,
+    }))
+    .sort((a, b) => b.votes - a.votes);
+
+  const stateLeader = stateCandidateStandings[0];
+  const stateRunnerUp = stateCandidateStandings[1];
+  const stateLeadMargin = stateLeader && stateRunnerUp ? stateLeader.votes - stateRunnerUp.votes : 0;
+  const stateLeadMarginPct =
+    stateLeader && stateTotalVotesCast > 0
+      ? Number(((stateLeadMargin / stateTotalVotesCast) * 100).toFixed(1))
+      : 0;
+
+  // Drill Navigation Handlers
+  const handleDrillDownToLga = (lga: LGA) => {
+    setSelectedLga(lga);
+    const wards = OYO_WARDS.filter((w) => w.lga_id === lga.id);
+    if (wards.length > 0) setSelectedWard(wards[0]);
+    setActiveLevel('EC8C');
+    scrollToTop();
+  };
+
+  const handleDrillDownToWard = (ward: Ward) => {
+    setSelectedWard(ward);
+    const pus = OYO_POLLING_UNITS.filter((pu) => pu.ward_id === ward.id);
+    if (pus.length > 0) setSelectedPu(pus[0]);
+    setActiveLevel('EC8B');
+    scrollToTop();
+  };
+
+  const handleDrillDownToPu = (pu: PollingUnit) => {
+    setSelectedPu(pu);
+    setActiveLevel('EC8A');
+    scrollToTop();
   };
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 clamp(16px, 2.5vw, 32px) clamp(24px, 3vw, 40px)' }}>
-      {/* ACTION BUTTONS */}
-      <div 
-        className="situation-actions-cluster"
-        style={{ 
-          display: 'flex', 
-          alignItems: 'center', 
-          justifyContent: 'flex-end',
-          flexWrap: 'wrap', 
-          gap: '10px',
-          marginBottom: 'var(--space-4)',
+    <div
+      ref={containerRef}
+      style={{
+        maxWidth: isTvWallMode ? '100vw' : 1440,
+        margin: '0 auto',
+        width: '100%',
+        padding: isTvWallMode ? '24px 32px 48px' : '0 0 var(--space-12) 0',
+        backgroundColor: isTvWallMode ? 'var(--bg-canvas, #F8F9FA)' : 'transparent',
+        minHeight: isTvWallMode ? '100vh' : 'auto',
+      }}
+    >
+      {/* ============================================================
+          TOP LEVEL BAR: BRANDING + ELECTION SELECTOR + TV WALL TOGGLE
+         ============================================================ */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 12,
+          marginBottom: 20,
+          paddingBottom: 16,
+          borderBottom: '1px solid #ECE6DC',
         }}
       >
-        <button
-          type="button"
-          className="donezo-btn-primary"
-          onClick={() => {
-            if (activeIncidents.length > 0) handleInspectIncident(activeIncidents[0]);
-          }}
-        >
-          <span style={{ fontSize: '18px', fontWeight: 700, lineHeight: 1 }}>+</span>
-          <span>Dispatch Incident SOS</span>
-        </button>
-
-        <button
-          type="button"
-          className="donezo-btn-outline"
-          onClick={() => setViewMode(viewMode === 'overview' ? 'matrix' : 'overview')}
-        >
-          <span>{viewMode === 'overview' ? '33 LGA Table View' : 'Back to Dashboard'}</span>
-        </button>
-      </div>
-
-      {/* 2. ROW 1: FOUR SUMMARY METRIC CARDS (DONEZO 4-CARD HERO ROW) */}
-      <div className="donezo-grid-4">
-        {/* Hero Card 1: Total Polling Units (Featured Deep Chocolate & Mustard Fill) */}
-        <div className="donezo-hero-card flex flex-col justify-between" style={{ minHeight: 160, background: 'linear-gradient(145deg, #1A100B 0%, #352117 100%)', border: '1px solid rgba(251, 191, 36, 0.45)' }}>
-          <div className="flex items-start justify-between">
-            <span style={{ fontSize: '13px', fontWeight: 800, color: '#FBBF24', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-              Total Polling Units
-            </span>
-            <div
+        <div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 4 }}>
+            <span
               style={{
-                width: 32,
-                height: 32,
-                borderRadius: '50%',
-                background: 'rgba(251, 191, 36, 0.2)',
-                border: '1px solid rgba(251, 191, 36, 0.4)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#FBBF24',
+                display: 'inline-block',
+                padding: '3px 10px',
+                borderRadius: 9999,
+                backgroundColor: 'rgba(201, 154, 39, 0.12)',
+                color: '#B45309',
+                fontSize: 10.5,
                 fontWeight: 700,
+                letterSpacing: '0.06em',
+                textTransform: 'uppercase',
               }}
             >
-              ↗
-            </div>
+              Situation Room Results Matrix
+            </span>
+            <span
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 5,
+                fontSize: 11,
+                fontWeight: 700,
+                color: '#15803D',
+              }}
+            >
+              <span style={{ width: 7, height: 7, borderRadius: '50%', backgroundColor: '#15803D' }} />
+              LIVE TELEMETRY
+            </span>
           </div>
 
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: 900, lineHeight: 1, letterSpacing: '-0.03em', color: '#FFFFFF', margin: '10px 0 6px 0', textShadow: '0 2px 10px rgba(0,0,0,0.6)' }}>
-              4,783
-            </div>
-            <div className="flex items-center gap-1.5" style={{ fontSize: '12px', color: '#FAF8F2' }}>
-              <span style={{ background: '#F59E0B', color: '#1F130E', padding: '2px 8px', borderRadius: 4, fontWeight: 900 }}>
-                ↑ 84.3%
-              </span>
-              <span style={{ opacity: 0.95 }}>reporting coverage reached</span>
-            </div>
-          </div>
+          <h1
+            style={{
+              margin: 0,
+              fontSize: isTvWallMode ? '32px' : 'clamp(1.5rem, 2.2vw, 2rem)',
+              fontWeight: 800,
+              letterSpacing: '-0.025em',
+              color: 'var(--color-primary, #2A1C16)',
+            }}
+          >
+            {electionName}
+          </h1>
         </div>
 
-        {/* Card 2: Certified Results */}
-        <div className="donezo-card flex flex-col justify-between" style={{ minHeight: 160 }}>
-          <div className="flex items-start justify-between">
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Certified Form EC8A Results
-            </span>
-            <div className="donezo-circle-btn">↗</div>
+        {/* Right Tools: WAT Clock & TV Wall Fullscreen Button */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div
+            className="font-mono"
+            style={{
+              padding: '6px 14px',
+              borderRadius: 9999,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              fontSize: 12.5,
+              fontWeight: 700,
+              color: 'var(--text-primary)',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            🕒 {liveWatTime || 'WAT Live'}
           </div>
 
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: '10px 0 6px 0' }}>
-              3,202
-            </div>
-            <div className="flex items-center gap-1.5" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              <span style={{ background: 'var(--color-status-verified-bg)', color: 'var(--color-status-verified)', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
-                ↑ 48
-              </span>
-              <span>results verified in last hour</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 3: Active Field Observers */}
-        <div className="donezo-card flex flex-col justify-between" style={{ minHeight: 160 }}>
-          <div className="flex items-start justify-between">
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Active Field Observers
-            </span>
-            <div className="donezo-circle-btn">↗</div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em', color: 'var(--text-primary)', margin: '10px 0 6px 0' }}>
-              2,182
-            </div>
-            <div className="flex items-center gap-1.5" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-              <span style={{ background: 'var(--bg-surface-raised)', border: '1px solid var(--border-default)', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
-                ● 98.4%
-              </span>
-              <span>online on live battery</span>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 4: Flagged Incidents & SOS */}
-        <div className="donezo-card flex flex-col justify-between" style={{ minHeight: 160 }}>
-          <div className="flex items-start justify-between">
-            <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-              Flagged Incidents &amp; SOS
-            </span>
-            <div className="donezo-circle-btn">↗</div>
-          </div>
-
-          <div>
-            <div style={{ fontSize: '2.5rem', fontWeight: 800, lineHeight: 1, letterSpacing: '-0.03em', color: activeIncidents.length > 0 ? 'var(--color-status-critical)' : 'var(--text-primary)', margin: '10px 0 6px 0' }}>
-              14
-            </div>
-            <div className="flex items-center gap-1.5" style={{ fontSize: '11px', color: 'var(--color-text-muted)' }}>
-              <span style={{ background: 'var(--color-status-review-bg)', color: 'var(--color-status-review)', padding: '2px 6px', borderRadius: 4, fontWeight: 700 }}>
-                4
-              </span>
-              <span>under supervisor review</span>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={toggleTvWallMode}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              height: 36,
+              padding: '0 16px',
+              borderRadius: 9999,
+              backgroundColor: isTvWallMode ? 'var(--color-mustard, #C99A27)' : 'var(--color-primary, #2A1C16)',
+              color: isTvWallMode ? '#2A1C16' : '#FAF8F2',
+              border: 'none',
+              fontSize: 12,
+              fontWeight: 700,
+              cursor: 'pointer',
+              boxShadow: '0 2px 6px rgba(42, 28, 22, 0.15)',
+              transition: 'all 0.15s ease',
+            }}
+          >
+            <span>{isTvWallMode ? '✕ Exit TV Wall' : '📺 TV Wall Display'}</span>
+          </button>
         </div>
       </div>
 
-      {viewMode === 'matrix' ? (
-        /* 33 LGAS TABLE VIEW */
-        <div className="donezo-card" style={{ padding: 0, overflow: 'hidden', marginBottom: 'var(--space-6)' }}>
-          <div style={{ padding: '16px 20px', borderBottom: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-            <div>
-              <div style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary)' }}>33 Local Government Areas Matrix</div>
-              <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Decentralized operational breakdown for Oyo State</div>
-            </div>
-
-            <div style={{ position: 'relative', width: 220 }}>
-              <input
-                type="text"
-                placeholder="Filter LGA..."
-                value={searchLga}
-                onChange={(e) => setSearchLga(e.target.value)}
-                className="input"
-                style={{ height: 34, fontSize: '12px', paddingLeft: 28 }}
-              />
-              <IconSearch size={13} style={{ position: 'absolute', left: 9, top: 11, color: 'var(--text-muted)' }} />
-            </div>
-          </div>
-
-          <div className="table-container">
-            <table className="table">
-              <thead>
-                <tr>
-                  <th>LGA Name &amp; Code</th>
-                  <th>Senatorial District</th>
-                  <th style={{ textAlign: 'right' }}>Coverage PUs</th>
-                  <th style={{ textAlign: 'right' }}>Active Agents</th>
-                  <th style={{ textAlign: 'right' }}>Results Received</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredLgas.map((row) => (
-                  <tr key={row.lga.id} onClick={() => handleInspectRow(row)} style={{ cursor: 'pointer' }}>
-                    <td>
-                      <div style={{ fontWeight: 600 }}>{row.lga.name}</div>
-                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{row.lga.code}</div>
-                    </td>
-                    <td>{OYO_SENATORIAL_DISTRICTS.find(d => d.id === row.lga.senatorial_district_id)?.name || 'Oyo'}</td>
-                    <td style={{ textAlign: 'right' }} className="font-mono font-bold">{Math.round((row.covered_pus / row.total_pus) * 100)}%</td>
-                    <td style={{ textAlign: 'right' }} className="font-mono">{row.active_agents}</td>
-                    <td style={{ textAlign: 'right' }} className="font-mono">{row.results_received}</td>
-                    <td>
-                      <span className={`badge ${row.status === 'CRITICAL' ? 'badge-critical' : (row.status === 'ATTENTION' ? 'badge-review' : 'badge-verified')}`}>
-                        ● {row.status}
-                      </span>
-                    </td>
-                    <td style={{ textAlign: 'right' }}>
-                      <span style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-chocolate)' }}>Inspect →</span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+      {/* Sub-District Selectors for Senatorial, Federal Reps, and State Assembly */}
+      {selectedElectionType === 'SENATORIAL' && (
+        <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
+          {OYO_SENATORIAL_DISTRICTS.map((d) => {
+            const isDistActive = selectedDistrictId === d.id;
+            return (
+              <button
+                key={d.id}
+                type="button"
+                onClick={() => {
+                  setSelectedDistrictId(d.id);
+                  setActiveLevel('EC8D');
+                  scrollToTop();
+                }}
+                style={{
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  border: isDistActive ? '1px solid #C99A27' : '1px solid #ECE6DC',
+                  backgroundColor: isDistActive ? '#FAF8F2' : '#FFFFFF',
+                  color: isDistActive ? '#B45309' : 'var(--text-secondary)',
+                  fontWeight: isDistActive ? 750 : 500,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                }}
+              >
+                {d.name} District
+              </button>
+            );
+          })}
         </div>
-      ) : (
-        <>
-          {/* 3. ROW 2: 3-COLUMN ANALYTICAL BLOCK */}
-          <div className="donezo-grid-3">
-            {/* Column 1: Hourly Reporting Velocity (High-visibility Chart with grid lines) */}
-            <div className="donezo-card flex flex-col justify-between">
-              <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Reporting Velocity
-                  </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Hourly PU checkpoint submissions
-                  </div>
-                </div>
-                <span className="badge badge-verified font-mono" style={{ fontSize: '11px', height: '24px' }}>
-                  ● Live Stream
-                </span>
-              </div>
+      )}
 
-              {/* Chart with visible gridlines */}
-              <div style={{ position: 'relative', height: 160, width: '100%', display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', paddingTop: 20 }}>
-                {/* Horizontal grid lines */}
-                <div style={{ position: 'absolute', inset: '20px 0 28px 0', display: 'flex', flexDirection: 'column', justifyContent: 'space-between', pointerEvents: 'none' }}>
-                  <div style={{ borderBottom: '1px dashed var(--border-default)', width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
-                    <span className="font-mono text-muted" style={{ fontSize: '9.5px', transform: 'translateY(-10px)' }}>100%</span>
-                  </div>
-                  <div style={{ borderBottom: '1px dashed var(--border-default)', width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
-                    <span className="font-mono text-muted" style={{ fontSize: '9.5px', transform: 'translateY(-10px)' }}>50%</span>
-                  </div>
-                  <div style={{ borderBottom: '1px solid var(--border-strong)', width: '100%', display: 'flex', justifyContent: 'flex-end' }}>
-                    <span className="font-mono text-muted" style={{ fontSize: '9.5px', transform: 'translateY(-10px)' }}>0%</span>
-                  </div>
-                </div>
+      {selectedElectionType === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+            Select Federal Constituency:
+          </span>
+          <select
+            value={selectedConstituencyId}
+            onChange={(e) => {
+              setSelectedConstituencyId(e.target.value);
+              setActiveLevel('EC8D');
+              scrollToTop();
+            }}
+            style={{
+              height: 36,
+              padding: '0 12px',
+              borderRadius: 12,
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              outline: 'none',
+              cursor: 'pointer',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            {OYO_FEDERAL_CONSTITUENCIES.map((fc) => (
+              <option key={fc.id} value={fc.id}>
+                {fc.name} ({fc.code})
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
 
-                {/* Bars */}
-                <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', height: 110, padding: '0 8px', zIndex: 1, position: 'relative' }}>
-                  {[
-                    { label: '08:00', height: '42%', value: '42%', type: 'striped' },
-                    { label: '10:00', height: '78%', value: '78%', type: 'mustard' },
-                    { label: '12:00', height: '94%', value: '94%', type: 'solid', isPeak: true },
-                    { label: '14:00', height: '68%', value: '68%', type: 'solid' },
-                    { label: '16:00', height: '52%', value: '52%', type: 'striped' },
-                    { label: '18:00', height: '36%', value: '36%', type: 'striped' },
-                  ].map((bar, idx) => (
-                    <div key={idx} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, flex: 1, maxWidth: 38 }}>
-                      {bar.isPeak && (
-                        <div
-                          style={{
-                            background: 'var(--color-deep-chocolate)',
-                            color: 'var(--color-mustard)',
-                            fontSize: '10px',
-                            fontWeight: 800,
-                            padding: '2px 6px',
-                            borderRadius: 6,
-                            marginBottom: 2,
-                            boxShadow: '0 2px 6px rgba(42, 28, 22, 0.3)',
-                          }}
-                        >
-                          94%
-                        </div>
-                      )}
-                      <div
-                        className={bar.type === 'solid' ? 'solid-bar' : (bar.type === 'mustard' ? 'mustard-bar' : 'striped-bar')}
-                        style={{
-                          width: '100%',
-                          height: bar.height,
-                          minHeight: 12,
-                          transition: 'height 400ms cubic-bezier(0.16, 1, 0.3, 1)',
-                          border: bar.type === 'striped' ? '1px solid var(--border-strong)' : 'none',
-                        }}
-                        title={`${bar.label}: ${bar.value}`}
-                      />
-                      <span className="font-mono" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>{bar.label}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
+      {selectedElectionType === 'STATE_HOUSE_OF_ASSEMBLY' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
+          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
+            Select State Constituency / LGA:
+          </span>
+          <select
+            value={selectedLga.id}
+            onChange={(e) => {
+              const found = OYO_LGAS.find((l) => l.id === e.target.value);
+              if (found) {
+                setSelectedLga(found);
+                setActiveLevel('EC8C');
+                scrollToTop();
+              }
+            }}
+            style={{
+              height: 36,
+              padding: '0 12px',
+              borderRadius: 12,
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              outline: 'none',
+              cursor: 'pointer',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            {OYO_LGAS.map((lga) => (
+              <option key={lga.id} value={lga.id}>
+                {lga.name} State Constituency
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
+      {/* ============================================================
+          UNIFIED RECURSIVE LOOKALIKE TIERS (EC8D ➔ EC8C ➔ EC8B ➔ EC8A)
+         ============================================================ */}
+
+      {/* ------------------------------------------------------------
+          LEVEL 1: FORM EC8D (STATEWIDE / DISTRICT COLLATON)
+         ------------------------------------------------------------ */}
+      {activeLevel === 'EC8D' && (
+        <div className="animate-fade-in">
+          {/* Breadcrumb Header */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              padding: '10px 16px',
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: 'var(--color-primary, #2A1C16)',
+                  color: 'var(--color-mustard, #C99A27)',
+                  fontSize: 11,
+                  fontWeight: 800,
+                }}
+              >
+                FORM EC8D
+              </span>
+              <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {electionName} • Statewide Collation Matrix
+              </span>
             </div>
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Scope: <strong>{scopedLgas.length} Local Governments</strong>
+            </div>
+          </div>
 
-            {/* Column 2: Priority Briefing ("Reminders" style) */}
-            <div className="donezo-card flex flex-col justify-between">
+          {/* At-a-Glance 2-Stat Metric Strip */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 16,
+              marginBottom: 20,
+            }}
+          >
+            {/* Stat 1: Total Votes Cast */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
               <div>
-                <div style={{ fontSize: '11.5px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard)', letterSpacing: '0.08em' }}>
-                  PRIORITY BRIEFING
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Total Votes Cast
                 </div>
-                <div style={{ fontSize: '1.25rem', fontWeight: 700, color: 'var(--text-primary)', marginTop: 8, lineHeight: 1.3 }}>
-                  Ibadan North Supervisory Collation Alignment
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {stateTotalVotesCast.toLocaleString()}
                 </div>
-                <div style={{ fontSize: '13.5px', color: 'var(--text-secondary)', marginTop: 6, lineHeight: 1.5 }}>
-                  Time: 02:00 PM – 04:00 PM WAT &bull; Collation Centre Room 3
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  Registered Voters: <strong>{stateTotalRegistered.toLocaleString()}</strong> • Turnout:{' '}
+                  <strong>
+                    {stateTotalRegistered > 0 ? ((stateTotalAccredited / stateTotalRegistered) * 100).toFixed(1) : '0.0'}%
+                  </strong>
                 </div>
               </div>
-
-              <div style={{ marginTop: 20 }}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (MOCK_RESULTS.length > 0) {
-                      const r = MOCK_RESULTS[0];
-                      setInspectedObject({
-                        type: 'result',
-                        id: r.id,
-                        title: `Collation Briefing • ${r.polling_unit?.name}`,
-                        subtitle: `Ward 07 • Ibadan North`,
-                        status: 'IN COLLATION',
-                        statusType: 'review',
-                        submittedAt: '10:42 AM',
-                        details: {
-                          session: 'Supervisory live collation check',
-                          registered_agents: 42,
-                          verified_forms: 38,
-                        }
-                      });
-                    }
-                  }}
-                  className="donezo-btn-primary"
-                  style={{ width: '100%', minHeight: 44, justifyContent: 'center' }}
-                >
-                  <IconFileText size={16} />
-                  <span>Open Collation Session</span>
-                </button>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                  color: 'var(--color-mustard, #C99A27)',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconBarChart2 size={24} />
               </div>
             </div>
 
-            {/* Column 3: Operations Queue ("Project" list style) */}
-            <div className="donezo-card flex flex-col justify-between">
-              <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Operations Queue
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    High-priority triage
-                  </div>
+            {/* Stat 2: Polling Units Returned */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Polling Units Returned
                 </div>
-                <span className="badge badge-neutral font-mono" style={{ fontSize: '11px', height: '24px' }}>
-                  5 Active
-                </span>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {stateReturnedPUs.toLocaleString()} / {stateTotalPUs.toLocaleString()}
+                </div>
+                {/* Visual Progress Bar */}
+                <div
+                  style={{
+                    height: 8,
+                    borderRadius: 9999,
+                    backgroundColor: '#ECE6DC',
+                    overflow: 'hidden',
+                    marginTop: 10,
+                    width: '100%',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${stateTotalPUs > 0 ? (stateReturnedPUs / stateTotalPUs) * 100 : 0}%`,
+                      backgroundColor: 'var(--color-mustard, #C99A27)',
+                      borderRadius: 9999,
+                      transition: 'width 0.4s ease',
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 12, color: '#15803D', fontWeight: 700, marginTop: 6 }}>
+                  {stateTotalPUs > 0 ? ((stateReturnedPUs / stateTotalPUs) * 100).toFixed(1) : '0'}% reporting{' '}
+                  <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>
+                    ({(stateTotalPUs - stateReturnedPUs).toLocaleString()} PUs pending)
+                  </span>
+                </div>
               </div>
-
-              <div className="flex flex-col gap-2.5">
-                {[
-                  { title: 'BVAS Serial Check', pu: 'PU 019 Agodi', time: '10:42 AM', dot: '#1F6B38' },
-                  { title: 'Queue Surge Relief', pu: 'PU 004 Mokola', time: '10:40 AM', dot: '#C99A27' },
-                  { title: 'EC8A Photo Audit', pu: 'PU 012 Bodija', time: '10:35 AM', dot: '#432D22' },
-                  { title: 'Perimeter Check', pu: 'PU 081 Ona Ara', time: '10:30 AM', dot: '#9E2A2B' },
-                ].map((item, idx) => (
-                  <div key={idx} className="flex items-center justify-between py-1.5" style={{ borderBottom: idx < 3 ? '1px solid var(--border-subtle)' : 'none' }}>
-                    <div className="flex items-center gap-2.5">
-                      <span style={{ width: 9, height: 9, borderRadius: '50%', background: item.dot, display: 'inline-block', flexShrink: 0 }} />
-                      <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{item.title}</div>
-                        <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>{item.pu}</div>
-                      </div>
-                    </div>
-                    <span className="font-mono text-muted" style={{ fontSize: '11px' }}>{item.time}</span>
-                  </div>
-                ))}
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(21, 128, 61, 0.12)',
+                  color: '#15803D',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconCheckCircle size={24} />
               </div>
             </div>
           </div>
 
-          {/* 4. ROW 3: 3-COLUMN TACTICAL BLOCK */}
-          <div className="donezo-grid-3">
-            {/* Column 1: Field Observer Team Collaboration */}
-            <div className="donezo-card flex flex-col justify-between">
-              <div className="flex items-center justify-between" style={{ marginBottom: 14 }}>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Observer Collaboration
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    Live field deployment &amp; sync status
-                  </div>
-                </div>
-                <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-status-verified)' }}>
-                  ● 4 Active
-                </div>
+          {/* Leading Parties Margin Differential Pill */}
+          {stateLeader && stateTotalVotesCast > 0 ? (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 18px',
+                borderRadius: 14,
+                backgroundColor: '#FAF8F2',
+                border: '1px solid #ECE6DC',
+                marginBottom: 20,
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                    backgroundColor: stateLeader.partyColour || '#1e40af',
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontWeight: 800,
+                  }}
+                >
+                  {stateLeader.partyAcronym} LEADS
+                </span>
+                <span style={{ fontSize: 13.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  {stateLeader.candidateName} leads {stateRunnerUp ? stateRunnerUp.partyAcronym : 'Runner-Up'} by{' '}
+                  <strong style={{ color: '#15803D' }}>+{stateLeadMargin.toLocaleString()} votes</strong> ({stateLeadMarginPct}%)
+                </span>
               </div>
+              <div className="font-mono text-muted" style={{ fontSize: 12 }}>
+                Live Standings across {scopedLgas.length} LGAs
+              </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '12px 18px',
+                borderRadius: 14,
+                backgroundColor: '#FAF8F2',
+                border: '1px solid #ECE6DC',
+                marginBottom: 20,
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span
+                  style={{
+                    padding: '3px 8px',
+                    borderRadius: 6,
+                    backgroundColor: '#ECE6DC',
+                    color: 'var(--text-secondary)',
+                    fontSize: 11,
+                    fontWeight: 800,
+                  }}
+                >
+                  AWAITING LIVE RETURNS
+                </span>
+                <span style={{ fontSize: 13, color: 'var(--text-secondary)' }}>
+                  Field returns will populate dynamically in real time as Form EC8A results are submitted by polling unit agents
+                </span>
+              </div>
+              <span className="font-mono text-muted" style={{ fontSize: 12 }}>
+                0 / {stateTotalPUs.toLocaleString()} PUs Reported
+              </span>
+            </div>
+          )}
 
-              <div className="flex flex-col gap-2.5">
-                {[
-                  {
-                    name: 'Abayomi Balogun',
-                    location: 'Ibadan North',
-                    pu: 'PU 019 Agodi Gate',
-                    status: 'Synced',
-                    statusColor: 'var(--color-status-verified)',
-                    battery: '94%',
-                    avatarBg: 'rgba(201, 154, 39, 0.18)',
-                    avatarColor: 'var(--color-mustard)',
-                  },
-                  {
-                    name: 'Adenike Adeleke',
-                    location: 'Ibadan SW',
-                    pu: 'PU 004 Mokola Town',
-                    status: 'Transmitting',
-                    statusColor: 'var(--color-chocolate)',
-                    battery: '78%',
-                    avatarBg: 'rgba(42, 28, 22, 0.1)',
-                    avatarColor: 'var(--color-chocolate)',
-                  },
-                  {
-                    name: 'Temiloluwa Isaac',
-                    location: 'Ibarapa East',
-                    pu: 'PU 012 Bodija Market',
-                    status: 'In Field',
-                    statusColor: '#2e7d32',
-                    battery: '82%',
-                    avatarBg: 'rgba(46, 125, 50, 0.12)',
-                    avatarColor: '#2e7d32',
-                  },
-                  {
-                    name: 'David Oshodi',
-                    location: 'Ona Ara',
-                    pu: 'PU 081 Akanran Ward',
-                    status: 'Transmitting',
-                    statusColor: 'var(--color-status-critical)',
-                    battery: '65%',
-                    avatarBg: 'rgba(198, 40, 40, 0.12)',
-                    avatarColor: 'var(--color-status-critical)',
-                  },
-                ].map((observer, idx) => (
+          {/* Leading Parties Proportional Graph Chart */}
+          <div style={{ marginBottom: 28 }}>
+            <CandidateBarGraph
+              title={`Leading Parties in ${electionName}`}
+              candidates={stateCandidateStandings}
+              totalVotes={stateTotalVotesCast}
+              maxVisible={6}
+            />
+          </div>
+
+          {/* Sub-Level Collation Portal: Form EC8C Local Government Areas */}
+          <div
+            className="purity-card"
+            style={{
+              padding: 24,
+              borderRadius: 20,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-mustard)' }}>
+                  Collation Tier 3 Sub-Level Portal
+                </span>
+                <h3 style={{ margin: '2px 0 0 0', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Local Government Collation Portal (Form EC8C)
+                </h3>
+              </div>
+              <span className="font-mono text-muted" style={{ fontSize: 12 }}>
+                {scopedLgas.length} Local Governments Reporting • Click LGA to Drill Down
+              </span>
+            </div>
+
+            {/* Grid of LGA Cards */}
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: 14,
+              }}
+            >
+              {lgaBreakdowns.map((lb) => {
+                const lgaRepPUs = getLgaReportingPUs(lb.lga.id, lb.totalPUs);
+                const puReportingPct = lb.totalPUs > 0 ? ((lgaRepPUs / lb.totalPUs) * 100).toFixed(0) : '0';
+                const lgaLeader = lb.topParties[0];
+                const lgaVotesCast = lb.validVotes + lb.invalidVotes;
+
+                return (
                   <div
-                    key={idx}
-                    className="flex items-center justify-between p-2 rounded-xl transition-all"
+                    key={lb.lga.id}
+                    onClick={() => handleDrillDownToLga(lb.lga)}
                     style={{
-                      background: 'var(--bg-surface-raised)',
-                      border: '1px solid var(--border-subtle)',
+                      padding: '16px 18px',
+                      borderRadius: 16,
+                      backgroundColor: '#FAF8F2',
+                      border: '1px solid #ECE6DC',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      boxShadow: '0 2px 5px rgba(42, 28, 22, 0.03)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--color-mustard, #C99A27)';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = '#ECE6DC';
+                      e.currentTarget.style.transform = 'translateY(0)';
                     }}
                   >
-                    <div className="flex items-center gap-3">
-                      <div
-                        style={{
-                          width: 38,
-                          height: 38,
-                          borderRadius: '12px',
-                          background: observer.avatarBg,
-                          border: '1px solid var(--border-default)',
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          fontSize: '13px',
-                          fontWeight: 800,
-                          color: observer.avatarColor,
-                          flexShrink: 0,
-                          letterSpacing: '-0.02em',
-                        }}
-                      >
-                        {observer.name
-                          .split(' ')
-                          .map((n) => n[0])
-                          .join('')}
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <span style={{ fontWeight: 800, fontSize: 15, color: 'var(--text-primary)' }}>
+                          {lb.lga.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 9999,
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid #ECE6DC',
+                            color: '#15803D',
+                          }}
+                        >
+                          {puReportingPct}% PUs
+                        </span>
                       </div>
 
-                      <div style={{ minWidth: 0 }}>
-                        <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                          {observer.name}
-                        </div>
-                        <div className="flex items-center gap-1.5 text-muted" style={{ fontSize: '11.5px', marginTop: 2 }}>
-                          <span style={{ fontWeight: 600, color: 'var(--text-secondary)' }}>{observer.location}</span>
-                          <span>•</span>
-                          <span className="truncate">{observer.pu}</span>
-                        </div>
+                      {/* Mini PU progress bar */}
+                      <div style={{ height: 5, borderRadius: 9999, backgroundColor: '#E5E0D8', overflow: 'hidden', marginBottom: 10 }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${puReportingPct}%`,
+                            backgroundColor: 'var(--color-mustard, #C99A27)',
+                            borderRadius: 9999,
+                          }}
+                        />
                       </div>
+
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <span>Votes Cast:</span>
+                        <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>
+                          {lgaVotesCast.toLocaleString()}
+                        </strong>
+                      </div>
+
+                      {lgaLeader && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              backgroundColor: lgaLeader.partyColour || '#1e40af',
+                              color: '#FFFFFF',
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {lgaLeader.partyAcronym}
+                          </span>
+                          <span style={{ color: 'var(--text-secondary)' }}>
+                            Leading: <strong>{lgaLeader.votes.toLocaleString()} votes</strong>
+                          </span>
+                        </div>
+                      )}
                     </div>
 
                     <div
                       style={{
-                        minWidth: 100,
-                        textAlign: 'right',
+                        marginTop: 12,
+                        paddingTop: 10,
+                        borderTop: '1px solid rgba(42, 28, 22, 0.08)',
                         display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'flex-end',
-                        justifyContent: 'center',
-                        flexShrink: 0,
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--color-mustard, #C99A27)',
                       }}
                     >
-                      <div className="flex items-center gap-1.5" style={{ fontSize: '12.5px', fontWeight: 700, color: observer.statusColor }}>
-                        <span
-                          style={{
-                            width: 6,
-                            height: 6,
-                            borderRadius: '50%',
-                            background: observer.statusColor,
-                            display: 'inline-block',
-                          }}
-                        />
-                        <span>{observer.status}</span>
-                      </div>
-                      <div className="font-mono text-muted" style={{ fontSize: '11px', marginTop: 2 }}>
-                        {observer.battery}
-                      </div>
+                      <span>Drill Down into EC8C</span>
+                      <IconArrowUpRight size={14} />
                     </div>
                   </div>
-                ))}
-              </div>
+                );
+              })}
             </div>
+          </div>
+        </div>
+      )}
 
-            {/* Column 2: Enhanced High-Visibility Election Progress Meter Gauge */}
-            <div className="donezo-card flex flex-col justify-between">
-              <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-                <div>
-                  <div style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                    Election Progress Meter
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Oyo 2027 collation status
-                  </div>
-                </div>
-                <span className="badge badge-mustard font-mono" style={{ fontSize: '11px', height: '24px' }}>
-                  82.4% Done
-                </span>
-              </div>
-
-              {/* High-visibility circular meter with clear lines & layered arcs */}
-              <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '10px 0', position: 'relative' }}>
-                <svg width="220" height="120" viewBox="0 0 220 120" style={{ overflow: 'visible' }}>
-                  {/* Background Track Arc (Deep Contrast) */}
-                  <path
-                    d="M 25 110 A 85 85 0 0 1 195 110"
-                    fill="none"
-                    stroke="var(--border-strong)"
-                    strokeWidth="16"
-                    strokeLinecap="round"
-                  />
-                  {/* Inner Track Guideline */}
-                  <path
-                    d="M 38 110 A 72 72 0 0 1 182 110"
-                    fill="none"
-                    stroke="var(--border-subtle)"
-                    strokeWidth="2"
-                    strokeDasharray="4 4"
-                  />
-                  {/* Active Progress Arc (Deep Chocolate) */}
-                  <path
-                    d="M 25 110 A 85 85 0 0 1 178 50"
-                    fill="none"
-                    stroke="var(--color-deep-chocolate)"
-                    strokeWidth="16"
-                    strokeLinecap="round"
-                    style={{ filter: 'drop-shadow(0 2px 6px rgba(42, 28, 22, 0.25))' }}
-                  />
-                  {/* In-Review Arc Segment (Mustard Accent) */}
-                  <path
-                    d="M 178 50 A 85 85 0 0 1 188 74"
-                    fill="none"
-                    stroke="var(--color-mustard)"
-                    strokeWidth="16"
-                    strokeLinecap="round"
-                  />
-                  {/* Center needle pivot point indicator */}
-                  <circle cx="110" cy="110" r="6" fill="var(--color-deep-chocolate)" stroke="#FAF8F2" strokeWidth="2" />
-                </svg>
-
-                <div style={{ marginTop: -50, textAlign: 'center' }}>
-                  <div style={{ fontSize: '2.5rem', fontWeight: 800, color: 'var(--text-primary)', lineHeight: 1, letterSpacing: '-0.03em' }}>
-                    82.4%
-                  </div>
-                  <div style={{ fontSize: '12px', fontWeight: 600, color: 'var(--color-warm-brown)', marginTop: 4 }}>
-                    5,265 / 6,390 PUs Certified
-                  </div>
-                </div>
-              </div>
-
-              {/* Clear High-Contrast Legend */}
-              <div 
-                className="flex items-center justify-between" 
-                style={{ 
-                  fontSize: '11.5px', 
-                  fontWeight: 600, 
-                  borderTop: '1px solid var(--border-default)', 
-                  paddingTop: 10,
-                  marginTop: 4,
-                  background: 'var(--bg-surface-raised)',
-                  borderRadius: 10,
-                  padding: '8px 12px'
-                }}
-              >
-                <div className="flex items-center gap-1.5">
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--color-deep-chocolate)' }} />
-                  <span style={{ color: 'var(--text-primary)' }}>Certified (74%)</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--color-mustard)' }} />
-                  <span style={{ color: 'var(--text-primary)' }}>In Review (8.4%)</span>
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <span style={{ width: 9, height: 9, borderRadius: '50%', background: 'var(--border-strong)' }} />
-                  <span style={{ color: 'var(--text-secondary)' }}>Pending (17.6%)</span>
-                </div>
-              </div>
-            </div>
-
-            {/* Column 3: Live Sync Telemetry & Clock ("Time Tracker") */}
-            <div
-              className="donezo-hero-card flex flex-col justify-between"
-              style={{
-                background: 'linear-gradient(135deg, #150D09 0%, #2A1C16 100%)',
-                minHeight: 230,
-              }}
-            >
-              <div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5">
-                    <span className="live-dot" style={{ width: 7, height: 7, background: 'var(--color-status-verified)' }} />
-                    <span style={{ fontSize: '11.5px', fontWeight: 800, color: 'var(--color-muted-mustard)', letterSpacing: '0.08em' }}>
-                      OPERATIONS TELEMETRY
-                    </span>
-                  </div>
-                  <span className="badge badge-verified" style={{ fontSize: '10px', height: '20px', padding: '0 8px' }}>
-                    {isForceSyncing ? 'SYNCING...' : '● LIVE SOCKET'}
-                  </span>
-                </div>
-
-                {/* Live Ticking Time */}
-                <div style={{ fontSize: '2.25rem', fontWeight: 800, color: '#FAF8F2', fontFamily: 'var(--font-mono)', margin: '12px 0 4px 0', letterSpacing: '0.02em', lineHeight: 1 }}>
-                  {telemetryTime || '08:42:08'} <span style={{ fontSize: '14px', color: 'var(--color-muted-mustard)' }}>WAT</span>
-                </div>
-                
-                {/* Dynamic Telemetry Stats */}
-                <div className="flex items-center gap-3 font-mono" style={{ fontSize: '11px', color: '#B8AFA6', marginTop: 10, flexWrap: 'wrap' }}>
-                  <div className="flex items-center gap-1">
-                    <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--color-status-verified)' }} />
-                    <span>Ping: <strong style={{ color: '#FAF8F2' }}>{pingMs}ms</strong></span>
-                  </div>
-                  <span>•</span>
-                  <div>
-                    Packets: <strong style={{ color: '#FAF8F2' }}>{packetsReceived.toLocaleString()}</strong>
-                  </div>
-                  <span>•</span>
-                  <div style={{ color: 'var(--color-muted-mustard)' }}>
-                    AES-256
-                  </div>
-                </div>
-              </div>
-
-              <div style={{ marginTop: 18 }}>
+      {/* ------------------------------------------------------------
+          LEVEL 2: FORM EC8C (LOCAL GOVERNMENT AREA COLLATON)
+         ------------------------------------------------------------ */}
+      {activeLevel === 'EC8C' && (
+        <div className="animate-fade-in">
+          {/* Breadcrumb Header + Back Button */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              padding: '12px 18px',
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {selectedElectionType !== 'STATE_HOUSE_OF_ASSEMBLY' && (
                 <button
                   type="button"
-                  className="btn btn-mustard"
-                  style={{ width: '100%', minHeight: 40, fontSize: '13px', fontWeight: 700, gap: 8 }}
-                  disabled={isForceSyncing}
                   onClick={() => {
-                    setIsForceSyncing(true);
-                    setTimeout(() => {
-                      setIsForceSyncing(false);
-                      setPacketsReceived(prev => prev + 124);
-                    }, 800);
+                    setActiveLevel('EC8D');
+                    scrollToTop();
+                  }}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '6px 14px',
+                    borderRadius: 9999,
+                    backgroundColor: 'var(--color-primary, #2A1C16)',
+                    color: '#FAF8F2',
+                    border: 'none',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
                   }}
                 >
-                  <IconRefresh size={14} className={isForceSyncing ? 'animate-spin' : ''} />
-                  <span>{isForceSyncing ? 'Synchronizing with Ledger...' : 'Force Sync 33 LGAs'}</span>
+                  ← Back to Statewide EC8D
                 </button>
+              )}
+
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: 'var(--color-mustard, #C99A27)',
+                  color: '#2A1C16',
+                  fontSize: 11,
+                  fontWeight: 800,
+                }}
+              >
+                FORM EC8C
+              </span>
+
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {electionName} ➔ <strong>{selectedLga.name} Local Government Area</strong>
+              </span>
+            </div>
+
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Contains <strong>{activeLgaWards.length} Wards</strong> • {activeLgaBreakdown.totalPUs} Polling Units
+            </div>
+          </div>
+
+          {/* At-a-Glance 2-Stat Metric Strip (Lookalike!) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 16,
+              marginBottom: 20,
+            }}
+          >
+            {/* Stat 1: Votes Cast in LGA */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Total Votes Cast in {selectedLga.name}
+                </div>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {((activeLgaBreakdown.validVotes + activeLgaBreakdown.invalidVotes) || 0).toLocaleString()}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  Registered Voters: <strong>{activeLgaBreakdown.registeredVoters.toLocaleString()}</strong> • Turnout:{' '}
+                  <strong>{activeLgaBreakdown.turnoutPercentage}%</strong>
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                  color: 'var(--color-mustard, #C99A27)',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconBarChart2 size={24} />
+              </div>
+            </div>
+
+            {/* Stat 2: LGA PUs Returned */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  LGA Polling Units Returned
+                </div>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {getLgaReportingPUs(selectedLga.id, activeLgaBreakdown.totalPUs)} / {activeLgaBreakdown.totalPUs} PUs
+                </div>
+                <div
+                  style={{
+                    height: 8,
+                    borderRadius: 9999,
+                    backgroundColor: '#ECE6DC',
+                    overflow: 'hidden',
+                    marginTop: 10,
+                    width: '100%',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${activeLgaBreakdown.totalPUs > 0 ? (getLgaReportingPUs(selectedLga.id, activeLgaBreakdown.totalPUs) / activeLgaBreakdown.totalPUs) * 100 : 0}%`,
+                      backgroundColor: 'var(--color-mustard, #C99A27)',
+                      borderRadius: 9999,
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 12, color: '#15803D', fontWeight: 700, marginTop: 6 }}>
+                  {activeLgaBreakdown.totalPUs > 0 ? ((getLgaReportingPUs(selectedLga.id, activeLgaBreakdown.totalPUs) / activeLgaBreakdown.totalPUs) * 100).toFixed(1) : '0'}% reporting in {selectedLga.name}
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(21, 128, 61, 0.12)',
+                  color: '#15803D',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconCheckCircle size={24} />
               </div>
             </div>
           </div>
-        </>
+
+          {/* Leading Parties Graph Chart in LGA (Lookalike!) */}
+          <div style={{ marginBottom: 28 }}>
+            <CandidateBarGraph
+              title={`Leading Parties in ${selectedLga.name} LGA`}
+              candidates={activeLgaBreakdown.candidateTotals || activeLgaBreakdown.topParties}
+              totalVotes={activeLgaBreakdown.validVotes + activeLgaBreakdown.invalidVotes}
+              maxVisible={6}
+            />
+          </div>
+
+          {/* Sub-Level Collation Portal: Form EC8B Wards */}
+          <div
+            className="purity-card"
+            style={{
+              padding: 24,
+              borderRadius: 20,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-mustard)' }}>
+                  Collation Tier 2 Sub-Level Portal
+                </span>
+                <h3 style={{ margin: '2px 0 0 0', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Ward Collation Portal (Form EC8B — {selectedLga.name})
+                </h3>
+              </div>
+              <span className="font-mono text-muted" style={{ fontSize: 12 }}>
+                {activeLgaWards.length} Wards • Click Ward to Drill Down
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+                gap: 14,
+              }}
+            >
+              {wardBreakdowns.map((wb) => {
+                const reportingCount = getWardReportingPUs(wb.ward.id, wb.totalPUs);
+                const puReportingPct = wb.totalPUs > 0 ? ((reportingCount / wb.totalPUs) * 100).toFixed(0) : '0';
+                const wardLeader = wb.topParties[0];
+
+                return (
+                  <div
+                    key={wb.ward.id}
+                    onClick={() => handleDrillDownToWard(wb.ward)}
+                    style={{
+                      padding: '16px 18px',
+                      borderRadius: 16,
+                      backgroundColor: '#FAF8F2',
+                      border: '1px solid #ECE6DC',
+                      cursor: 'pointer',
+                      transition: 'all 0.15s ease',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      justifyContent: 'space-between',
+                      boxShadow: '0 2px 5px rgba(42, 28, 22, 0.03)',
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.borderColor = 'var(--color-mustard, #C99A27)';
+                      e.currentTarget.style.transform = 'translateY(-2px)';
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.borderColor = '#ECE6DC';
+                      e.currentTarget.style.transform = 'translateY(0)';
+                    }}
+                  >
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+                        <span style={{ fontWeight: 800, fontSize: 14.5, color: 'var(--text-primary)' }}>
+                          {wb.ward.name}
+                        </span>
+                        <span
+                          style={{
+                            fontSize: 11,
+                            fontWeight: 700,
+                            padding: '2px 8px',
+                            borderRadius: 9999,
+                            backgroundColor: '#FFFFFF',
+                            border: '1px solid #ECE6DC',
+                            color: '#15803D',
+                          }}
+                        >
+                          {puReportingPct}% PUs
+                        </span>
+                      </div>
+
+                      <div style={{ height: 5, borderRadius: 9999, backgroundColor: '#E5E0D8', overflow: 'hidden', marginBottom: 10 }}>
+                        <div
+                          style={{
+                            height: '100%',
+                            width: `${puReportingPct}%`,
+                            backgroundColor: 'var(--color-mustard, #C99A27)',
+                            borderRadius: 9999,
+                          }}
+                        />
+                      </div>
+
+                      <div style={{ fontSize: 12, color: 'var(--text-secondary)', display: 'flex', justifyContent: 'space-between', marginBottom: 8 }}>
+                        <span>Votes Cast:</span>
+                        <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>
+                          {wb.totalVotesCast.toLocaleString()}
+                        </strong>
+                      </div>
+
+                      {wardLeader && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12 }}>
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              backgroundColor: wardLeader.partyColour || '#1e40af',
+                              color: '#FFFFFF',
+                              fontSize: 10,
+                              fontWeight: 700,
+                            }}
+                          >
+                            {wardLeader.partyAcronym}
+                          </span>
+                          <span style={{ color: 'var(--text-secondary)' }}>
+                            Leading: <strong>{wardLeader.votes.toLocaleString()} votes</strong>
+                          </span>
+                        </div>
+                      )}
+                    </div>
+
+                    <div
+                      style={{
+                        marginTop: 12,
+                        paddingTop: 10,
+                        borderTop: '1px solid rgba(42, 28, 22, 0.08)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: 'var(--color-mustard, #C99A27)',
+                      }}
+                    >
+                      <span>Drill Down into EC8B</span>
+                      <IconArrowUpRight size={14} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </div>
       )}
 
-      {/* 5. SIDE INSPECTION DRAWER */}
-      <InspectionDrawer
-        object={inspectedObject}
-        onClose={() => setInspectedObject(null)}
-      />
+      {/* ------------------------------------------------------------
+          LEVEL 3: FORM EC8B (WARD COLLATON LEVEL)
+         ------------------------------------------------------------ */}
+      {activeLevel === 'EC8B' && (
+        <div className="animate-fade-in">
+          {/* Breadcrumb Header + Back Button */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              padding: '12px 18px',
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveLevel('EC8C');
+                  scrollToTop();
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  backgroundColor: 'var(--color-primary, #2A1C16)',
+                  color: '#FAF8F2',
+                  border: 'none',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ← Back to {selectedLga.name} (EC8C)
+              </button>
+
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: 'var(--color-mustard, #C99A27)',
+                  color: '#2A1C16',
+                  fontSize: 11,
+                  fontWeight: 800,
+                }}
+              >
+                FORM EC8B
+              </span>
+
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {selectedLga.name} ➔ <strong>{selectedWard.name}</strong>
+              </span>
+            </div>
+
+            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              Contains <strong>{activeWardPUs.length} Polling Units</strong>
+            </div>
+          </div>
+
+          {/* At-a-Glance 2-Stat Metric Strip (Lookalike!) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 16,
+              marginBottom: 20,
+            }}
+          >
+            {/* Stat 1: Votes Cast in Ward */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Total Votes Cast in {selectedWard.name}
+                </div>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {activeWardBreakdown.totalVotesCast.toLocaleString()}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  Registered: <strong>{activeWardBreakdown.registeredVoters.toLocaleString()}</strong> • Turnout:{' '}
+                  <strong>{activeWardBreakdown.turnoutPercentage}%</strong>
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                  color: 'var(--color-mustard, #C99A27)',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconBarChart2 size={24} />
+              </div>
+            </div>
+
+            {/* Stat 2: Ward PUs Returned */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Ward Polling Units Returned
+                </div>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {getWardReportingPUs(selectedWard.id, activeWardBreakdown.totalPUs)} / {activeWardBreakdown.totalPUs} PUs
+                </div>
+                <div
+                  style={{
+                    height: 8,
+                    borderRadius: 9999,
+                    backgroundColor: '#ECE6DC',
+                    overflow: 'hidden',
+                    marginTop: 10,
+                    width: '100%',
+                  }}
+                >
+                  <div
+                    style={{
+                      height: '100%',
+                      width: `${activeWardBreakdown.totalPUs > 0 ? (getWardReportingPUs(selectedWard.id, activeWardBreakdown.totalPUs) / activeWardBreakdown.totalPUs) * 100 : 0}%`,
+                      backgroundColor: 'var(--color-mustard, #C99A27)',
+                      borderRadius: 9999,
+                    }}
+                  />
+                </div>
+                <div style={{ fontSize: 12, color: '#15803D', fontWeight: 700, marginTop: 6 }}>
+                  {activeWardBreakdown.totalPUs > 0 ? ((getWardReportingPUs(selectedWard.id, activeWardBreakdown.totalPUs) / activeWardBreakdown.totalPUs) * 100).toFixed(1) : '0'}% reporting in {selectedWard.name}
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(21, 128, 61, 0.12)',
+                  color: '#15803D',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconCheckCircle size={24} />
+              </div>
+            </div>
+          </div>
+
+          {/* Leading Parties Graph Chart in Ward (Lookalike!) */}
+          <div style={{ marginBottom: 28 }}>
+            <CandidateBarGraph
+              title={`Leading Parties in ${selectedWard.name} (${selectedLga.name})`}
+              candidates={activeWardBreakdown.candidateTotals || activeWardBreakdown.topParties}
+              totalVotes={activeWardBreakdown.totalVotesCast}
+              maxVisible={6}
+            />
+          </div>
+
+          {/* Sub-Level Collation Portal: Form EC8A Polling Units List */}
+          <div
+            className="purity-card"
+            style={{
+              padding: 24,
+              borderRadius: 20,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18, flexWrap: 'wrap', gap: 8 }}>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-mustard)' }}>
+                  Collation Tier 1 Sub-Level Portal
+                </span>
+                <h3 style={{ margin: '2px 0 0 0', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Polling Units Returns Portal (Form EC8A — {selectedWard.name})
+                </h3>
+              </div>
+              <span className="font-mono text-muted" style={{ fontSize: 12 }}>
+                {activeWardPUs.length} Polling Units • Click PU to Inspect Return
+              </span>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table className="table" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Polling Unit &amp; Code</th>
+                    <th style={{ textAlign: 'right' }}>BVAS Accredited</th>
+                    <th style={{ textAlign: 'right' }}>Total Cast</th>
+                    <th>Leading Party &amp; Candidate</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {puBreakdowns.map((pb) => {
+                    const lead = pb.leadingCandidate;
+                    return (
+                      <tr
+                        key={pb.pollingUnit.id}
+                        onClick={() => handleDrillDownToPu(pb.pollingUnit)}
+                        style={{ cursor: 'pointer' }}
+                      >
+                        <td>
+                          <div style={{ fontWeight: 700, color: 'var(--text-primary)' }}>
+                            {pb.pollingUnit.name}
+                          </div>
+                          <div className="font-mono text-muted" style={{ fontSize: 11 }}>
+                            {pb.pollingUnit.delimitation_code || pb.pollingUnit.code}
+                          </div>
+                        </td>
+                        <td style={{ textAlign: 'right' }} className="font-mono">
+                          {pb.accreditedVoters.toLocaleString()}
+                        </td>
+                        <td style={{ textAlign: 'right' }} className="font-mono font-bold">
+                          {pb.totalVotesCast.toLocaleString()}
+                        </td>
+                        <td>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                            <span
+                              style={{
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                backgroundColor: lead.partyColour || '#1e40af',
+                                color: '#FFFFFF',
+                                fontSize: 10,
+                                fontWeight: 700,
+                              }}
+                            >
+                              {lead.partyAcronym}
+                            </span>
+                            <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                              {lead.votes.toLocaleString()} votes
+                            </span>
+                          </div>
+                        </td>
+                        <td>
+                          <span
+                            className="badge badge-verified"
+                            style={{ borderRadius: 9999, fontSize: 11 }}
+                          >
+                            ✓ Certified
+                          </span>
+                        </td>
+                        <td style={{ textAlign: 'right' }}>
+                          <span
+                            style={{
+                              fontSize: 12,
+                              fontWeight: 700,
+                              color: 'var(--color-mustard, #C99A27)',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            Inspect PU ➔
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* ------------------------------------------------------------
+          LEVEL 4: FORM EC8A (POLLING UNIT RESULT LEVEL - PURE RESULTS, NO IMAGES)
+         ------------------------------------------------------------ */}
+      {activeLevel === 'EC8A' && (
+        <div className="animate-fade-in">
+          {/* Breadcrumb Header + Back Button */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 16,
+              padding: '12px 18px',
+              borderRadius: 14,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+              flexWrap: 'wrap',
+              gap: 10,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveLevel('EC8B');
+                  scrollToTop();
+                }}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  backgroundColor: 'var(--color-primary, #2A1C16)',
+                  color: '#FAF8F2',
+                  border: 'none',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ← Back to {selectedWard.name} (EC8B)
+              </button>
+
+              <span
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  backgroundColor: 'var(--color-mustard, #C99A27)',
+                  color: '#2A1C16',
+                  fontSize: 11,
+                  fontWeight: 800,
+                }}
+              >
+                FORM EC8A
+              </span>
+
+              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {selectedLga.name} ➔ {selectedWard.name} ➔ <strong>{selectedPu.name}</strong>
+              </span>
+            </div>
+
+            <div className="font-mono text-muted" style={{ fontSize: 12 }}>
+              Code: <strong>{selectedPu.delimitation_code || selectedPu.code}</strong>
+            </div>
+          </div>
+
+          {/* At-a-Glance 2-Stat Metric Strip (Lookalike!) */}
+          <div
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
+              gap: 16,
+              marginBottom: 20,
+            }}
+          >
+            {/* Stat 1: Total Votes Cast in PU */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Total Votes Cast in this PU
+                </div>
+                <div
+                  className="font-mono"
+                  style={{
+                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontWeight: 800,
+                    color: 'var(--color-primary, #2A1C16)',
+                    marginTop: 6,
+                    letterSpacing: '-0.03em',
+                    lineHeight: 1,
+                  }}
+                >
+                  {activePuBreakdown.totalVotesCast.toLocaleString()}
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  Accredited (BVAS): <strong>{activePuBreakdown.accreditedVoters}</strong> • Registered:{' '}
+                  <strong>{activePuBreakdown.registeredVoters}</strong> • Turnout:{' '}
+                  <strong>{activePuBreakdown.turnoutPercentage}%</strong>
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                  color: 'var(--color-mustard, #C99A27)',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconBarChart2 size={24} />
+              </div>
+            </div>
+
+            {/* Stat 2: Official Statutory Status */}
+            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+                  Statutory Collation Status
+                </div>
+                <div
+                  style={{
+                    fontSize: isTvWallMode ? '28px' : '24px',
+                    fontWeight: 800,
+                    color: '#15803D',
+                    marginTop: 6,
+                    letterSpacing: '-0.02em',
+                    lineHeight: 1.2,
+                  }}
+                >
+                  ✓ Certified Return
+                </div>
+                <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
+                  Presiding Officer Authenticated • Fully Ingested into Ward Form EC8B
+                </div>
+              </div>
+              <div
+                className="purity-icon-box"
+                style={{
+                  backgroundColor: 'rgba(21, 128, 61, 0.12)',
+                  color: '#15803D',
+                  width: 48,
+                  height: 48,
+                  borderRadius: 14,
+                }}
+              >
+                <IconCheckCircle size={24} />
+              </div>
+            </div>
+          </div>
+
+          {/* Leading Parties Graph Chart in PU (Lookalike!) */}
+          <div style={{ marginBottom: 28 }}>
+            <CandidateBarGraph
+              title={`Party Results in ${selectedPu.name}`}
+              candidates={activePuBreakdown.candidateVotes}
+              totalVotes={activePuBreakdown.totalVotesCast}
+              maxVisible={8}
+            />
+          </div>
+
+          {/* Pure Results Table: Candidate Breakdown (NO EC8A images as requested) */}
+          <div
+            className="purity-card"
+            style={{
+              padding: 24,
+              borderRadius: 20,
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
+              <div>
+                <span style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-mustard)' }}>
+                  Official Form EC8A Candidate Ledger
+                </span>
+                <h3 style={{ margin: '2px 0 0 0', fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
+                  Certified Vote Breakdown
+                </h3>
+              </div>
+              <span className="font-mono" style={{ fontSize: 12.5, fontWeight: 700, color: 'var(--text-primary)' }}>
+                {activePuBreakdown.validVotes.toLocaleString()} Valid Votes Cast
+              </span>
+            </div>
+
+            <div style={{ overflowX: 'auto' }}>
+              <table className="table" style={{ width: '100%' }}>
+                <thead>
+                  <tr>
+                    <th>Party</th>
+                    <th>Candidate Full Name</th>
+                    <th style={{ textAlign: 'right' }}>Official Votes</th>
+                    <th style={{ textAlign: 'right' }}>Vote Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activePuBreakdown.candidateVotes.map((cand, idx) => (
+                    <tr key={cand.candidateId}>
+                      <td>
+                        <span
+                          style={{
+                            padding: '3px 8px',
+                            borderRadius: 6,
+                            backgroundColor: cand.partyColour || '#1e40af',
+                            color: '#FFFFFF',
+                            fontSize: 11,
+                            fontWeight: 800,
+                          }}
+                        >
+                          {cand.partyAcronym}
+                        </span>
+                      </td>
+                      <td style={{ fontWeight: idx === 0 ? 800 : 500, color: 'var(--text-primary)' }}>
+                        {cand.candidateName}
+                        {idx === 0 && (
+                          <span
+                            style={{
+                              marginLeft: 8,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              backgroundColor: '#DCFCE7',
+                              color: '#15803D',
+                            }}
+                          >
+                            HIGHEST VOTES
+                          </span>
+                        )}
+                      </td>
+                      <td style={{ textAlign: 'right' }} className="font-mono font-bold">
+                        {cand.votes.toLocaleString()}
+                      </td>
+                      <td style={{ textAlign: 'right' }} className="font-mono">
+                        {cand.sharePercentage}%
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

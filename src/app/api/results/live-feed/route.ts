@@ -1,0 +1,107 @@
+import { NextRequest, NextResponse } from 'next/server';
+import {
+  getAllResults,
+  getLastUpdateTimestamp,
+  registerSseClient,
+  updateServerResult,
+  addIncomingResults,
+  broadcastServerEvent,
+} from '@/lib/results/server-store';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET(req: NextRequest) {
+  const url = new URL(req.url);
+  const isStream = url.searchParams.get('stream') === 'true';
+  const sinceParam = url.searchParams.get('since');
+
+  // 1. Server-Sent Events (SSE) Real-Time Stream Mode
+  if (isStream) {
+    let cleanup: (() => void) | null = null;
+    let heartbeatTimer: NodeJS.Timeout | null = null;
+
+    const stream = new ReadableStream({
+      start(controller) {
+        cleanup = registerSseClient(controller);
+
+        // Heartbeat comment ping every 15 seconds to keep connection alive
+        heartbeatTimer = setInterval(() => {
+          try {
+            controller.enqueue(new TextEncoder().encode(': heartbeat\n\n'));
+          } catch (e) {
+            if (heartbeatTimer) clearInterval(heartbeatTimer);
+          }
+        }, 15000);
+      },
+      cancel() {
+        if (heartbeatTimer) clearInterval(heartbeatTimer);
+        if (cleanup) cleanup();
+      },
+    });
+
+    return new Response(stream, {
+      headers: {
+        'Content-Type': 'text/event-stream',
+        'Cache-Control': 'no-cache, no-transform',
+        Connection: 'keep-alive',
+        'X-Accel-Buffering': 'no',
+      },
+    });
+  }
+
+  // 2. Polling Fallback Mode
+  const lastUpdated = getLastUpdateTimestamp();
+  if (sinceParam) {
+    const sinceTime = parseInt(sinceParam, 10);
+    if (!isNaN(sinceTime) && sinceTime >= lastUpdated) {
+      return NextResponse.json({
+        updated: false,
+        timestamp: lastUpdated,
+      });
+    }
+  }
+
+  const results = getAllResults();
+  return NextResponse.json({
+    updated: true,
+    timestamp: lastUpdated,
+    count: results.length,
+    results,
+  });
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const body = await req.json();
+
+    if (body.action === 'UPDATE_RESULT' && body.id && body.updates) {
+      const updated = updateServerResult(body.id, body.updates);
+      return NextResponse.json({
+        success: true,
+        updated,
+        timestamp: getLastUpdateTimestamp(),
+      });
+    }
+
+    if (body.action === 'ADD_RESULT' && body.result) {
+      addIncomingResults([body.result]);
+      return NextResponse.json({
+        success: true,
+        timestamp: getLastUpdateTimestamp(),
+      });
+    }
+
+    if (body.action === 'BROADCAST_ALL' && Array.isArray(body.results)) {
+      addIncomingResults(body.results);
+      return NextResponse.json({
+        success: true,
+        timestamp: getLastUpdateTimestamp(),
+      });
+    }
+
+    return NextResponse.json({ error: 'Invalid action or payload' }, { status: 400 });
+  } catch (err: any) {
+    return NextResponse.json({ error: 'Failed to process update', details: err?.message }, { status: 500 });
+  }
+}
+

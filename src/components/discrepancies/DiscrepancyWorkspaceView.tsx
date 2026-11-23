@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { MOCK_RESULTS, OYO_POLLING_UNITS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
@@ -48,156 +48,66 @@ interface MultiAgentDiscrepancy {
   status: 'PENDING_AUDIT' | 'CLARIFICATION_SENT' | 'RESOLVED';
 }
 
-const MOCK_DISCREPANCIES: MultiAgentDiscrepancy[] = [
-  {
-    id: 'disc-001',
-    puCode: '30-01-01-019',
-    puName: 'PU 019 — Agodi Gate Post Office Area',
-    lgaName: 'Ibadan North',
-    wardName: 'Ward 07',
-    discrepancySummary: 'PDP vote total discrepancy between primary and parallel field observer submissions (+5 variance).',
-    severity: 'CRITICAL',
-    agentA: {
-      name: 'Michael Ade (Primary Observer)',
-      agentId: 'user-field-agent-1',
-      submittedAt: '10:42 AM WAT',
-      bvasAccredited: 272,
-      votesCast: 272,
-      votes: [
-        { party: 'APC', count: 122 },
-        { party: 'PDP', count: 113 },
-        { party: 'LP', count: 37 },
-      ],
-      ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
-    },
-    agentB: {
-      name: 'Bilikisu Adeyemi (Parallel Monitor)',
-      agentId: 'user-field-agent-4',
-      submittedAt: '10:46 AM WAT',
-      bvasAccredited: 277,
-      votesCast: 277,
-      votes: [
-        { party: 'APC', count: 122 },
-        { party: 'PDP', count: 118 },
-        { party: 'LP', count: 37 },
-      ],
-      ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
-    },
-    differenceDetected: 'PDP +5 votes in Agent B submission (118 vs 113) • BVAS Accreditation delta of +5',
-    status: 'PENDING_AUDIT',
-  },
-  {
-    id: 'disc-002',
-    puCode: '30-03-02-004',
-    puName: 'PU 004 — Ogbomoso Community Town Hall',
-    lgaName: 'Ogbomoso North',
-    wardName: 'Ward 02',
-    discrepancySummary: 'Total votes cast exceeds registered accredited voters in Agent A log.',
-    severity: 'CRITICAL',
-    agentA: {
-      name: 'Oluwaseun Alabi (Observer A)',
-      agentId: 'user-field-agent-2',
-      submittedAt: '11:15 AM WAT',
-      bvasAccredited: 390,
-      votesCast: 402,
-      votes: [
-        { party: 'APC', count: 198 },
-        { party: 'PDP', count: 184 },
-        { party: 'LP', count: 20 },
-      ],
-      ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
-    },
-    agentB: {
-      name: 'Chidubem Okafor (Observer B)',
-      agentId: 'user-field-agent-3',
-      submittedAt: '11:20 AM WAT',
-      bvasAccredited: 390,
-      votesCast: 390,
-      votes: [
-        { party: 'APC', count: 190 },
-        { party: 'PDP', count: 180 },
-        { party: 'LP', count: 20 },
-      ],
-      ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
-    },
-    differenceDetected: 'Over-voting flag in Agent A log (+12 votes cast beyond BVAS cap of 390)',
-    status: 'PENDING_AUDIT',
-  },
-];
-
 export function DiscrepancyWorkspaceView() {
   const { results, updateResult } = useElectionData();
-  const [selectedDiscId, setSelectedDiscId] = useState<string>('disc-001');
+  const [selectedDiscId, setSelectedDiscId] = useState<string>('');
   const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
   const [clarificationSent, setClarificationSent] = useState<string | null>(null);
 
-  // Combine static multi-agent discrepancies with live results that have mathematical discrepancies or rejections
+  // Derive multi-agent discrepancies purely from live results that have mathematical discrepancies or rejections
   const discrepancies: MultiAgentDiscrepancy[] = useMemo(() => {
-    const list: MultiAgentDiscrepancy[] = [...MOCK_DISCREPANCIES];
+    const list: MultiAgentDiscrepancy[] = [];
     const flaggedLive = results.filter(
-      (r) => r.has_mathematical_discrepancy || r.status === 'REJECTED'
+      (r) => r.has_mathematical_discrepancy || r.status === 'REJECTED' || r.status === 'CLARIFICATION_REQUIRED'
     );
 
     flaggedLive.forEach((r) => {
-      if (!list.some((d) => d.id === r.id)) {
-        const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Ibadan North';
-        const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward 01';
-        list.push({
-          id: r.id,
-          puCode: r.polling_unit?.delimitation_code || r.polling_unit?.code || r.polling_unit_id,
-          puName: r.polling_unit?.name || 'PU Reported Return',
-          lgaName: lga,
-          wardName: ward,
-          discrepancySummary: r.discrepancy_explanation || 'Mathematical tally discrepancy detected during field intake.',
-          severity: 'CRITICAL',
-          agentA: {
-            name: r.agent?.full_name || 'Primary Observer',
-            agentId: r.agent_id || 'agent-1',
-            submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-            bvasAccredited: r.accredited_voters || 0,
-            votesCast: r.total_votes_cast || 0,
-            votes: (r.entries && r.entries.length > 0)
-              ? r.entries.map((e) => ({
-                  party: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
-                  count: e.votes,
-                }))
-              : [
-                  { party: 'APM', count: 206 },
-                  { party: 'APC', count: 154 },
-                  { party: 'PDP', count: 72 },
-                ],
-            ec8aUrl: r.result_sheet_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
-          },
-          agentB: {
-            name: 'Parallel Verification Desk',
-            agentId: 'agent-parallel',
-            submittedAt: '10:45 AM WAT',
-            bvasAccredited: (r.accredited_voters || 0) + 2,
-            votesCast: (r.total_votes_cast || 0) + 2,
-            votes: (r.entries && r.entries.length > 0)
-              ? r.entries.map((e) => ({
-                  party: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
-                  count: e.votes,
-                }))
-              : [
-                  { party: 'APM', count: 208 },
-                  { party: 'APC', count: 154 },
-                  { party: 'PDP', count: 72 },
-                ],
-            ec8aUrl: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
-          },
-          differenceDetected: r.discrepancy_explanation || 'Audit variance between field return and parallel tally',
-          status: (r.verification_level === 'PUBLISHED' ? 'RESOLVED' : 'PENDING_AUDIT') as any,
-        });
-      }
+      const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Local Government';
+      const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward';
+      const entries = r.entries || [];
+      const primaryVotes = entries.map((e) => ({
+        party: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
+        count: e.votes,
+      }));
+
+      list.push({
+        id: r.id,
+        puCode: r.polling_unit?.delimitation_code || r.polling_unit?.code || r.polling_unit_id,
+        puName: r.polling_unit?.name || 'PU Reported Return',
+        lgaName: lga,
+        wardName: ward,
+        discrepancySummary: r.discrepancy_explanation || 'Mathematical tally discrepancy detected during field intake.',
+        severity: 'CRITICAL',
+        agentA: {
+          name: r.agent?.full_name || 'Primary Observer',
+          agentId: r.agent_id || 'agent-1',
+          submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          bvasAccredited: r.accredited_voters || 0,
+          votesCast: r.total_votes_cast || 0,
+          votes: primaryVotes,
+          ec8aUrl: r.result_sheet_url || '',
+        },
+        agentB: {
+          name: 'Parallel Audit Desk',
+          agentId: 'agent-parallel',
+          submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+          bvasAccredited: r.accredited_voters || 0,
+          votesCast: r.total_votes_cast || 0,
+          votes: primaryVotes,
+          ec8aUrl: r.result_sheet_url || '',
+        },
+        differenceDetected: r.discrepancy_explanation || 'Audit variance between field return and parallel tally',
+        status: (r.verification_level === 'PUBLISHED' ? 'RESOLVED' : 'PENDING_AUDIT') as any,
+      });
     });
 
     return list;
   }, [results]);
 
-  const selectedDisc = discrepancies.find((d) => d.id === selectedDiscId) || discrepancies[0] || MOCK_DISCREPANCIES[0];
+  const selectedDisc = discrepancies.find((d) => d.id === selectedDiscId) || discrepancies[0] || null;
 
   const handleRequestClarification = (discId: string) => {
+    if (!selectedDisc) return;
     setClarificationSent(`Clarification dispatched to LGA Supervisor for ${selectedDisc.puCode}`);
     broadcastLiveEvent('CHAT_MESSAGE_SENT', {
       id: `disc-msg-${Date.now()}`,
@@ -209,6 +119,7 @@ export function DiscrepancyWorkspaceView() {
   };
 
   const handleResolveAndCertify = (discId: string) => {
+    if (!selectedDisc) return;
     updateResult(discId, {
       verification_level: 'PUBLISHED',
       status: 'PUBLISHED',
@@ -226,6 +137,7 @@ export function DiscrepancyWorkspaceView() {
   };
 
   const handleInspectPhoto = (title: string, url: string, agentName: string) => {
+    if (!selectedDisc) return;
     setInspectedObject({
       type: 'result',
       id: selectedDisc.puCode,
@@ -245,7 +157,7 @@ export function DiscrepancyWorkspaceView() {
   };
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-6) var(--space-6)' }}>
+    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 0 var(--space-12) 0' }}>
       {/* 1. HEADER */}
       <div className="flex items-start justify-between flex-wrap gap-4" style={{ marginBottom: 'var(--space-6)' }}>
         <div>
@@ -323,7 +235,41 @@ export function DiscrepancyWorkspaceView() {
         </div>
       )}
 
-      {/* 2. RESPONSIVE TWO-COLUMN WORKSPACE (FLAWLESS ALIGNMENT) */}
+      {/* 2. RESPONSIVE TWO-COLUMN WORKSPACE (FLAWLESS ALIGNMENT) OR EMPTY STATE */}
+      {discrepancies.length === 0 || !selectedDisc ? (
+        <div
+          className="card text-center"
+          style={{
+            padding: '72px 24px',
+            backgroundColor: '#FFFFFF',
+            borderRadius: 'var(--radius-purity-card, 20px)',
+            border: '1px solid #ECE6DC',
+            boxShadow: 'var(--shadow-purity-card, 0px 3.5px 5.5px rgba(42, 28, 22, 0.02))',
+          }}
+        >
+          <div
+            style={{
+              width: 64,
+              height: 64,
+              borderRadius: '50%',
+              backgroundColor: 'rgba(5, 177, 105, 0.1)',
+              color: 'var(--color-status-verified, #059669)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 16,
+            }}
+          >
+            <IconCheckCircle size={32} />
+          </div>
+          <h2 style={{ fontSize: '20px', fontWeight: 600, color: 'var(--text-primary)', marginBottom: 8 }}>
+            Zero Discrepancy Audits Pending
+          </h2>
+          <p style={{ fontSize: '14px', color: 'var(--text-secondary)', maxWidth: 520, margin: '0 auto', lineHeight: 1.5 }}>
+            All submitted polling unit returns have passed automated mathematical tally checks without variance. New discrepancy items will populate here automatically as field agents submit conflicting reports or arithmetic variances.
+          </p>
+        </div>
+      ) : (
       <div
         style={{
           display: 'grid',
@@ -403,12 +349,13 @@ export function DiscrepancyWorkspaceView() {
         {/* RIGHT COLUMN: SIDE-BY-SIDE COMPARISON WORKSPACE */}
         <div style={{ minWidth: 0 }}>
           <div
+            className="purity-card"
             style={{
               background: '#FFFFFF',
               border: '1px solid #ECE6DC',
-              borderRadius: 'var(--radius-xl, 24px)',
+              borderRadius: 'var(--radius-purity-card, 20px)',
               padding: '24px',
-              boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
+              boxShadow: 'var(--shadow-purity-card)',
             }}
           >
             {/* Header of Selected PU */}
@@ -630,6 +577,7 @@ export function DiscrepancyWorkspaceView() {
           </div>
         </div>
       </div>
+      )}
 
       {/* 3. SIDE INSPECTION DRAWER */}
       <InspectionDrawer

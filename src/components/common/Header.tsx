@@ -30,6 +30,7 @@ interface HeaderProps {
   activeViewTitle?: string;
   onToggleSidebar?: () => void;
   onOpenSearch?: () => void;
+  onSignOut?: () => void;
 }
 
 export function Header({
@@ -37,7 +38,8 @@ export function Header({
   onRoleChange,
   activeViewTitle,
   onToggleSidebar,
-  onOpenSearch
+  onOpenSearch,
+  onSignOut,
 }: HeaderProps) {
   const { theme, toggleTheme } = useTheme();
   const { isOnline, isSyncing, pendingCount, syncNow } = useConnectivity();
@@ -101,14 +103,13 @@ export function Header({
   }> = [
     { role: 'OWNER', label: 'Situation Room', description: 'Statewide command & central matrix', personaName: 'Engr. Taiwo Adeleke', jurisdiction: 'Statewide 33 LGAs', icon: IconBarChart2 },
     { role: 'REVIEWER', label: 'Reviewer Desk', description: 'Form EC8A result audit & certification', personaName: 'Dr. Kehinde Ojo', jurisdiction: 'Central Verification Desk', icon: IconEye },
-    { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Field agent roster & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
-    { role: 'FIELD_AGENT', label: 'Field Agent App', description: 'PU 001 check-in, EC8A & SOS', personaName: 'Abayomi Balogun', jurisdiction: 'PU 001 Agodi, Ibadan North', icon: IconShield },
+    { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Collation supervision & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
     { role: 'SUPER_ADMIN', label: 'System Admin', description: 'Governance, audit & configuration', personaName: 'Olufunke Williams', jurisdiction: 'Security & Electoral Governance', icon: IconSettings },
   ];
 
   const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[0];
   const CurrentIcon = currentRoleObj.icon;
-  const currentAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[3];
+  const currentAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[0];
 
   return (
     <header className="topbar">
@@ -247,8 +248,8 @@ export function Header({
           gap: 16,
         }}
       >
-        {/* Left: Platform Identity & Context */}
-        <div className="flex items-center gap-4">
+        {/* Left: Purity UI Breadcrumbs & Active Title */}
+        <div className="flex items-center gap-3">
           {onToggleSidebar && (
             <button
               type="button"
@@ -260,7 +261,7 @@ export function Header({
                 width: 38,
                 height: 38,
                 padding: 0,
-                borderRadius: 9999,
+                borderRadius: '12px',
                 display: 'inline-flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -268,41 +269,67 @@ export function Header({
                 background: '#FFFFFF',
                 border: '1px solid #ECE6DC',
                 cursor: 'pointer',
+                boxShadow: '0 2px 4px rgba(42, 28, 22, 0.04)',
               }}
             >
-              <span style={{ fontSize: '17px', lineHeight: 1, color: 'var(--text-primary)' }}>☰</span>
+              <span style={{ fontSize: '16px', lineHeight: 1, color: 'var(--text-primary)' }}>☰</span>
             </button>
           )}
 
-          <div className="flex items-center gap-3">
-            <span className="brand-mark" aria-hidden="true">OY</span>
-            <div className="flex flex-col">
-              <span style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', letterSpacing: '-0.02em', lineHeight: 1.1 }}>
-                Oyo Election Intelligence
-              </span>
-              <span style={{ fontSize: '11.5px', fontWeight: 500, color: 'var(--text-secondary)', marginTop: 2 }}>
-                Governorship 2027 · 33 LGAs · Monitoring &amp; Verification
-              </span>
+          <div className="flex flex-col">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: '11.5px', color: 'var(--text-muted, #8C8278)', marginBottom: 1 }}>
+              <span>Pages</span>
+              <span style={{ fontSize: '10px' }}>/</span>
+              <span style={{ color: 'var(--text-secondary, #5A534D)', fontWeight: 600 }}>{activeViewTitle || 'Command Matrix'}</span>
             </div>
+            <h2 style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', margin: 0, letterSpacing: '-0.02em', lineHeight: 1.2 }}>
+              {activeViewTitle || 'Situation Room Overview'}
+            </h2>
           </div>
         </div>
 
         {/* Right: Global Search, Telemetry, Persona Switcher */}
         <div className="flex items-center gap-2">
+          {/* Public Portal Link */}
+          <a
+            href="/"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              height: 40,
+              padding: '0 14px',
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              backgroundColor: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              fontSize: '12px',
+              fontWeight: 650,
+              color: 'var(--color-primary, #2A1C16)',
+              textDecoration: 'none',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            &larr; Public Results
+          </a>
+
           {/* Global Search Button (Cmd + K) */}
           <button
             type="button"
             onClick={onOpenSearch}
             className="btn btn-secondary"
             style={{
-              height: 44,
+              height: 40,
               padding: '0 8px 0 14px',
               gap: 10,
               fontSize: '12.5px',
               fontWeight: 500,
               color: 'var(--text-secondary)',
-              minWidth: 240,
+              minWidth: 220,
               justifyContent: 'flex-start',
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              boxShadow: 'var(--shadow-purity-card)',
             }}
           >
             <IconSearch size={14} style={{ color: 'var(--text-muted)' }} />
@@ -316,12 +343,12 @@ export function Header({
           <div
             className="flex items-center gap-1.5"
             style={{
-              height: 44,
+              height: 40,
               padding: '0 14px',
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--border-default)',
-              borderRadius: 9999,
-              boxShadow: 'var(--shadow-card)',
+              background: '#FFFFFF',
+              border: '1px solid #ECE6DC',
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              boxShadow: 'var(--shadow-purity-card)',
             }}
           >
             <span className="live-dot" style={{ background: 'var(--color-status-verified)' }} />
@@ -483,6 +510,28 @@ export function Header({
               </div>
             )}
           </div>
+
+          {/* Sign Out Button */}
+          {onSignOut && (
+            <button
+              type="button"
+              onClick={onSignOut}
+              style={{
+                height: 40,
+                padding: '0 14px',
+                fontSize: '12px',
+                fontWeight: 650,
+                color: 'var(--text-secondary, #5A534D)',
+                borderRadius: 'var(--radius-purity-pill, 15px)',
+                border: '1px solid #ECE6DC',
+                backgroundColor: '#FFFFFF',
+                boxShadow: 'var(--shadow-purity-card)',
+                cursor: 'pointer',
+              }}
+            >
+              Sign Out
+            </button>
+          )}
         </div>
       </div>
 

@@ -62,6 +62,9 @@ interface ElectionDataContextType {
   updateElection: (id: string, updates: Partial<PublicElectionEvent>) => void;
   deleteElection: (id: string) => void;
   resetElections: () => void;
+  declareElectionWinner: (electionId: string, winnerName?: string) => void;
+  revokeElectionDeclaration: (electionId: string) => void;
+  toggleAllPUsReturned: (electionId: string, forceReturned?: boolean) => void;
 
   // Candidates
   candidatesMap: Record<string, CandidateStanding[]>;
@@ -132,7 +135,7 @@ const STORAGE_KEYS = {
   CANDIDATES_MAP: 'oyo_election_monitor_candidates_map_v3',
   PARTIES: 'oyo_election_monitor_parties_v3',
   LGA_STATUSES: 'oyo_election_monitor_lga_statuses_v3',
-  RESULTS: 'oyo_election_monitor_results_v3',
+  RESULTS: 'oyo_election_monitor_results_v4',
   SITE_CONTENT: 'oyo_election_monitor_site_content_v3',
   ANNOUNCEMENTS: 'oyo_election_monitor_announcements_v3',
   USERS: 'oyo_election_monitor_users_v3',
@@ -146,7 +149,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [candidatesMap, setCandidatesMap] = useState<Record<string, CandidateStanding[]>>(ELECTION_CANDIDATES_MAP);
   const [parties, setParties] = useState<Party[]>(MOCK_PARTIES);
   const [lgaStatuses, setLgaStatuses] = useState<LGAStatusRow[]>(MOCK_LGA_STATUS_ROWS);
-  const [results, setResults] = useState<Result[]>(MOCK_RESULTS);
+  const [results, setResults] = useState<Result[]>([]);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(DEFAULT_ANNOUNCEMENTS);
   const [users, setUsers] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
@@ -157,6 +160,17 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // Load from localStorage & Supabase
   useEffect(() => {
     try {
+      // Clean up deprecated v3 results cache to ensure clean state
+      localStorage.removeItem('oyo_election_monitor_results_v3');
+      const rawStoredCands = localStorage.getItem(STORAGE_KEYS.CANDIDATES_MAP);
+      if (rawStoredCands && (rawStoredCands.includes('492680') || rawStoredCands.includes('492,680') || rawStoredCands.includes('274310'))) {
+        localStorage.removeItem(STORAGE_KEYS.CANDIDATES_MAP);
+      }
+      const rawStoredElecs = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
+      if (rawStoredElecs && (rawStoredElecs.includes('4032') || rawStoredElecs.includes('4783'))) {
+        localStorage.removeItem(STORAGE_KEYS.ELECTIONS);
+      }
+
       const storedElections = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
       if (storedElections) setElections(JSON.parse(storedElections));
 
@@ -232,7 +246,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         }
       });
 
-      SupabaseDataService.fetchPollingUnits({ limit: 5000 }).then((remotePUs) => {
+      SupabaseDataService.fetchPollingUnits({ limit: 10000 }).then((remotePUs) => {
         if (remotePUs && remotePUs.length > 0) {
           setPollingUnits(remotePUs);
         }
@@ -277,7 +291,79 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       }
     });
 
+    // ------------------------------------------------------------
+    // REAL-TIME SERVER-SENT EVENTS (SSE) & REACTIVE SYNC
+    // Instant zero-refresh sync across all devices, public pages & situation room
+    // ------------------------------------------------------------
+    let eventSource: EventSource | null = null;
+    let sseActive = true;
+    let lastKnownTimestamp = 0;
+    let fallbackInterval: NodeJS.Timeout | null = null;
+
+    function initServerSentEvents() {
+      if (typeof window === 'undefined' || !('EventSource' in window)) return;
+
+      try {
+        eventSource = new EventSource('/api/results/live-feed?stream=true');
+
+        eventSource.onmessage = (msg) => {
+          if (!sseActive || !msg.data || msg.data.startsWith(':')) return;
+          try {
+            const data = JSON.parse(msg.data);
+            if (data && (data.type === 'RESULTS_UPDATED' || data.type === 'INIT')) {
+              if (Array.isArray(data.payload) && data.payload.length > 0) {
+                setResults(data.payload);
+                saveToStorage(STORAGE_KEYS.RESULTS, data.payload);
+                lastKnownTimestamp = data.timestamp || Date.now();
+              }
+            }
+          } catch (err) {
+            // Ignore parse heartbeat
+          }
+        };
+
+        eventSource.onerror = () => {
+          if (eventSource) {
+            eventSource.close();
+            eventSource = null;
+          }
+          // Reconnect after 3.5s
+          setTimeout(() => {
+            if (sseActive) initServerSentEvents();
+          }, 3500);
+        };
+      } catch (err) {
+        console.warn('Real-time SSE init warning:', err);
+      }
+    }
+
+    initServerSentEvents();
+
+    // Fast reactive polling fallback (every 3 seconds) ensuring no event is ever missed
+    fallbackInterval = setInterval(async () => {
+      if (!sseActive) return;
+      try {
+        const res = await fetch(`/api/results/live-feed?since=${lastKnownTimestamp}`, {
+          cache: 'no-store',
+          headers: { 'Cache-Control': 'no-cache' },
+        });
+        if (res.ok) {
+          const body = await res.json();
+          if (body.updated && Array.isArray(body.results) && body.results.length > 0) {
+            setResults(body.results);
+            saveToStorage(STORAGE_KEYS.RESULTS, body.results);
+            lastKnownTimestamp = body.timestamp || Date.now();
+          }
+        }
+      } catch (e) {
+        // Silent network retry
+      }
+    }, 3000);
+
     return () => {
+      sseActive = false;
+      if (eventSource) eventSource.close();
+      if (fallbackInterval) clearInterval(fallbackInterval);
       unsubscribe();
     };
   }, []);
@@ -328,6 +414,73 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     setElections(PUBLIC_ELECTIONS);
     saveToStorage(STORAGE_KEYS.ELECTIONS, PUBLIC_ELECTIONS);
     broadcastLiveEvent('ELECTIONS_UPDATED', PUBLIC_ELECTIONS);
+  }, []);
+
+  const declareElectionWinner = useCallback((electionId: string, winnerName?: string) => {
+    setElections((prev) => {
+      const next = prev.map((e) => {
+        if (e.id === electionId) {
+          return {
+            ...e,
+            isDeclared: true,
+            declaredWinnerName: winnerName || e.declaredWinnerName || 'Adeleke Michael (APM)',
+            declaredAt: new Date().toISOString(),
+            status: 'COMPLETED' as const,
+          };
+        }
+        return e;
+      });
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      const updated = next.find((e) => e.id === electionId);
+      if (updated) SupabaseDataService.saveElection(updated);
+      return next;
+    });
+  }, []);
+
+  const revokeElectionDeclaration = useCallback((electionId: string) => {
+    setElections((prev) => {
+      const next = prev.map((e) => {
+        if (e.id === electionId) {
+          const { isDeclared: _d, declaredWinnerName: _w, declaredAt: _a, ...rest } = e as any;
+          return {
+            ...rest,
+            isDeclared: false,
+            status: 'ACTIVE' as const,
+          } as typeof e;
+        }
+        return e;
+      });
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      const updated = next.find((e) => e.id === electionId);
+      if (updated) SupabaseDataService.saveElection(updated);
+      return next;
+    });
+  }, []);
+
+  const toggleAllPUsReturned = useCallback((electionId: string, forceReturned?: boolean) => {
+    setElections((prev) => {
+      const next = prev.map((e) => {
+        if (e.id === electionId) {
+          const isFull = e.pusReporting >= e.totalEligiblePUs;
+          const shouldReturnAll = forceReturned !== undefined ? forceReturned : !isFull;
+          const pusReporting = shouldReturnAll ? e.totalEligiblePUs : Math.floor(e.totalEligiblePUs * 0.843);
+          const coveragePercentage = shouldReturnAll ? 100 : 84.3;
+          return {
+            ...e,
+            pusReporting,
+            coveragePercentage,
+          };
+        }
+        return e;
+      });
+      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
+      broadcastLiveEvent('ELECTIONS_UPDATED', next);
+      const updated = next.find((e) => e.id === electionId);
+      if (updated) SupabaseDataService.saveElection(updated);
+      return next;
+    });
   }, []);
 
   const handleSelectElection = useCallback((id: string) => {
@@ -441,6 +594,15 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       return next;
     });
 
+    // Real-time broadcast to server store so other clients & public pages receive it over SSE
+    if (typeof window !== 'undefined') {
+      fetch('/api/results/live-feed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'ADD_RESULT', result }),
+      }).catch(() => {});
+    }
+
     // Persist to Supabase database
     SupabaseDataService.submitResult({
       polling_unit_id: result.polling_unit_id,
@@ -463,6 +625,15 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       return next;
     });
 
+    // Real-time broadcast to server store so other clients & public pages receive it over SSE
+    if (typeof window !== 'undefined') {
+      fetch('/api/results/live-feed', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'UPDATE_RESULT', id, updates }),
+      }).catch(() => {});
+    }
+
     // Persist updates to Supabase database
     SupabaseDataService.updateResult(id, updates);
   }, []);
@@ -477,9 +648,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const resetResults = useCallback(() => {
-    setResults(MOCK_RESULTS);
-    saveToStorage(STORAGE_KEYS.RESULTS, MOCK_RESULTS);
-    broadcastLiveEvent('RESULTS_UPDATED', MOCK_RESULTS);
+    setResults([]);
+    saveToStorage(STORAGE_KEYS.RESULTS, []);
+    broadcastLiveEvent('RESULTS_UPDATED', []);
   }, []);
 
   // ------------------------------------------------------------
@@ -604,7 +775,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ------------------------------------------------------------
-  // HIERARCHY HELPER QUERIES (351 Wards, 4,783 Polling Units)
+  // HIERARCHY HELPER QUERIES (351 Wards, 6,289 Polling Units)
   // ------------------------------------------------------------
   const getWardsForLga = useCallback((lgaId?: string) => {
     if (!lgaId || lgaId === 'all') return wards;
@@ -659,6 +830,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         updateElection,
         deleteElection,
         resetElections,
+        declareElectionWinner,
+        revokeElectionDeclaration,
+        toggleAllPUsReturned,
 
         candidatesMap,
         currentCandidates,

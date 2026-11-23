@@ -11,7 +11,7 @@ import {
   IconX,
   IconCheckCircle
 } from '@/components/common/Icons';
-import { OYO_LGAS, MOCK_INCIDENTS, MOCK_USERS, MOCK_RESULTS } from '@/data/oyo-data';
+import { OYO_LGAS, MOCK_INCIDENTS, MOCK_USERS } from '@/data/oyo-data';
 
 interface CommandSearchProps {
   isOpen: boolean;
@@ -225,7 +225,7 @@ export function CommandSearch({ isOpen, onClose, onNavigate }: CommandSearchProp
               {matchingUsers.length > 0 && (
                 <div>
                   <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', padding: '4px 10px' }}>
-                    Field Agents & Personnel
+                    Operational Personnel
                   </div>
                   {matchingUsers.map((u) => (
                     <button

@@ -52,7 +52,7 @@ export const SupabaseDataService = {
         date: e.election_date || e.date,
         status: e.status || 'ACTIVE',
         isLive: e.is_active ?? true,
-        totalEligiblePUs: e.total_eligible_pus || 4783,
+        totalEligiblePUs: e.total_eligible_pus || 6289,
         pusReporting: e.pus_reporting || 0,
         coveragePercentage: e.coverage_percentage || 0,
         organisationVerifiedResults: e.organisation_verified_results || 0,
@@ -365,7 +365,7 @@ export const SupabaseDataService = {
   }): Promise<PollingUnit[] | null> {
     try {
       const maxBatch = 1000;
-      const targetLimit = params?.limit || 5000;
+      const targetLimit = params?.limit || 10000;
       let allData: any[] = [];
       let currentOffset = params?.offset || 0;
 
@@ -661,23 +661,24 @@ export const SupabaseDataService = {
   async fetchResults(): Promise<Result[]> {
     try {
       const { data, error } = await supabase
-        .from('results')
-        .select('*, result_entries(*)')
-        .order('created_at', { ascending: false });
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'live_submitted_results')
+        .maybeSingle();
 
-      if (!error && data && data.length > 0) {
-        return data as Result[];
+      if (!error && data && Array.isArray(data.value)) {
+        return data.value as Result[];
       }
     } catch (err) {
       console.warn('Supabase fetchResults error:', err);
     }
 
     if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('oyo_election_monitor_results_v3');
+      const stored = localStorage.getItem('oyo_election_monitor_results_v4');
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed)) return parsed;
         } catch {}
       }
     }
@@ -686,28 +687,37 @@ export const SupabaseDataService = {
   },
 
   async updateResult(id: string, updates: Partial<Result>): Promise<any> {
+    let updatedResults: Result[] = [];
+
     if (typeof window !== 'undefined') {
       try {
-        const stored = localStorage.getItem('oyo_election_monitor_results_v3');
+        const stored = localStorage.getItem('oyo_election_monitor_results_v4');
         if (stored) {
           const list: Result[] = JSON.parse(stored);
-          const updated = list.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
-          localStorage.setItem('oyo_election_monitor_results_v3', JSON.stringify(updated));
+          updatedResults = list.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
+          localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updatedResults));
         }
       } catch {}
     }
 
     try {
-      const { data, error } = await supabase
-        .from('results')
-        .update({
-          ...updates,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', id)
-        .select()
-        .single();
-      if (!error && data) return data;
+      const { data: currentData } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'live_submitted_results')
+        .maybeSingle();
+
+      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : updatedResults;
+      const merged = existing.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
+
+      await supabase.from('system_settings').upsert({
+        key: 'live_submitted_results',
+        value: merged,
+        description: 'Live Form EC8A results submitted by Polling Unit Agents',
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'key' });
+
+      return merged.find(r => r.id === id) || null;
     } catch (err) {
       console.warn('Supabase updateResult error:', err);
     }
@@ -746,7 +756,7 @@ export const SupabaseDataService = {
       location_available: false,
       device_timestamp: new Date().toISOString(),
       server_received_at: new Date().toISOString(),
-      status: 'PUBLISHED',
+      status: 'SUBMITTED',
       verification_level: 'AGENT_REPORTED',
       has_mathematical_discrepancy: false,
       discrepancy_explanation: null,
@@ -759,7 +769,7 @@ export const SupabaseDataService = {
       entries: Object.entries(resultData.party_votes).map(([partyId, votes], idx) => ({
         id: `entry-${Date.now()}-${idx}`,
         result_id: `res-${Date.now()}-${resultData.polling_unit_id}`,
-        candidate_id: `cand-${partyId}`,
+        candidate_id: `cand-${partyId.toLowerCase().replace('party-', '')}`,
         party_id: partyId.startsWith('party-') ? partyId : `party-${partyId.toLowerCase()}`,
         votes: Number(votes),
         created_at: new Date().toISOString(),
@@ -780,30 +790,32 @@ export const SupabaseDataService = {
     // Save to local cache immediately
     if (typeof window !== 'undefined') {
       try {
-        const stored = localStorage.getItem('oyo_election_monitor_results_v3');
+        const stored = localStorage.getItem('oyo_election_monitor_results_v4');
         const list: Result[] = stored ? JSON.parse(stored) : [];
         const filtered = list.filter(r => r.polling_unit_id !== resultData.polling_unit_id);
         filtered.unshift(newResult);
-        localStorage.setItem('oyo_election_monitor_results_v3', JSON.stringify(filtered));
+        localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(filtered));
       } catch {}
     }
 
     try {
-      const { data, error } = await supabase.from('results').upsert({
-        polling_unit_id: resultData.polling_unit_id,
-        accredited_voters: resultData.accredited_voters,
-        valid_votes: resultData.valid_votes,
-        invalid_votes: resultData.invalid_votes,
-        total_votes_cast: resultData.total_votes_cast,
-        result_sheet_url: resultData.result_sheet_url,
-        selfie_url: resultData.selfie_url,
-        morning_selfie_url: resultData.morning_selfie_url,
-        status: 'SUBMITTED',
-        verification_level: 'AGENT_REPORTED',
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'polling_unit_id' }).select().single();
+      const { data: currentData } = await supabase
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'live_submitted_results')
+        .maybeSingle();
 
-      if (!error && data) return data;
+      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : [];
+      const updatedList = [newResult, ...existing.filter((r) => r.polling_unit_id !== resultData.polling_unit_id)];
+
+      await supabase.from('system_settings').upsert({
+        key: 'live_submitted_results',
+        value: updatedList,
+        description: 'Live Form EC8A results submitted by Polling Unit Agents',
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'key' });
+
+      return newResult;
     } catch (err) {
       console.warn('Supabase submitResult error:', err);
     }

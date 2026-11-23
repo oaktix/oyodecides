@@ -100,6 +100,9 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     updateElection,
     deleteElection,
     resetElections,
+    declareElectionWinner,
+    revokeElectionDeclaration,
+    toggleAllPUsReturned,
 
     candidatesMap,
     currentCandidates,
@@ -250,8 +253,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     age: 50,
     gender: 'M' as 'M' | 'F',
     qualifications: 'FSLC, SSCE, B.Sc',
-    verifiedVotes: 10000,
-    percentageShare: 5.0,
+    verifiedVotes: 0,
+    percentageShare: 0,
     lgasLeadingCount: 0,
     verificationStatus: 'VERIFIED_INDEPENDENT_TALLY',
     photoUrl: '',
@@ -267,8 +270,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       age: 50,
       gender: 'M',
       qualifications: 'FSLC, SSCE, B.Sc',
-      verifiedVotes: 5000,
-      percentageShare: 3.5,
+      verifiedVotes: 0,
+      percentageShare: 0,
       lgasLeadingCount: 0,
       verificationStatus: 'VERIFIED_INDEPENDENT_TALLY',
       photoUrl: '',
@@ -371,7 +374,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     constituencyCode: 'ST/30/GOV',
     date: 'Saturday, 13 March 2027',
     status: 'ACTIVE' as 'ACTIVE' | 'CONFIGURED' | 'COMPLETED',
-    totalEligiblePUs: 4783,
+    totalEligiblePUs: 6289,
     description: '',
   });
 
@@ -384,7 +387,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       constituencyCode: 'ST/30/GOV',
       date: 'Saturday, 13 March 2027',
       status: 'ACTIVE',
-      totalEligiblePUs: 4783,
+      totalEligiblePUs: 6289,
       description: '',
     });
     setIsElectionModalOpen(true);
@@ -818,7 +821,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
   };
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
+    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 0 var(--space-12) 0' }}>
       {/* Editorial Header */}
       <div className="flex items-start justify-between flex-wrap gap-4" style={{ marginBottom: 'var(--space-6)' }}>
         <div>
@@ -894,21 +897,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
-                    <IconUsers size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
+                    <IconUsers size={20} />
                   </div>
                   <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
                     {activeCandidatesList.length} Candidates
@@ -933,21 +936,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(201, 154, 39, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
-                    <IconClock size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(201, 154, 39, 0.1)', color: 'var(--color-mustard)' }}>
+                    <IconClock size={20} />
                   </div>
                   <span className="badge badge-mustard font-mono" style={{ fontSize: '11px' }}>
                     {elections.length} Elections
@@ -972,21 +975,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
-                    <IconFileText size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(5, 177, 105, 0.1)', color: 'var(--color-status-verified)' }}>
+                    <IconFileText size={20} />
                   </div>
                   <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
                     Live CMS
@@ -1011,21 +1014,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
-                    <IconLayers size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
+                    <IconLayers size={20} />
                   </div>
                   <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
                     {parties.length} Parties
@@ -1050,21 +1053,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
-                    <IconBarChart2 size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(5, 177, 105, 0.1)', color: 'var(--color-status-verified)' }}>
+                    <IconBarChart2 size={20} />
                   </div>
                   <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
                     {results.length} Submissions
@@ -1089,21 +1092,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(201, 154, 39, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
-                    <IconMapPin size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(201, 154, 39, 0.1)', color: 'var(--color-mustard)' }}>
+                    <IconMapPin size={20} />
                   </div>
                   <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
                     33 LGAs
@@ -1128,21 +1131,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(42, 28, 22, 0.06)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-primary)' }}>
-                    <IconShield size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
+                    <IconShield size={20} />
                   </div>
                   <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
                     {users.length} Users
@@ -1167,21 +1170,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(217, 119, 6, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
-                    <IconSend size={22} />
+                  <div className="purity-icon-box" style={{ background: 'rgba(217, 119, 6, 0.1)', color: 'var(--color-mustard)' }}>
+                    <IconSend size={20} />
                   </div>
                   <span className="badge badge-review font-mono" style={{ fontSize: '11px' }}>
                     Push Sentinel
@@ -1206,20 +1209,20 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               style={{
                 backgroundColor: '#FFFFFF',
                 border: '1.5px solid var(--color-status-verified, #16A34A)',
-                borderRadius: 'var(--radius-xl, 24px)',
+                borderRadius: 'var(--radius-purity-card, 20px)',
                 padding: '24px',
                 cursor: 'pointer',
                 transition: 'all 0.2s ease',
-                boxShadow: '0 4px 14px rgba(22, 163, 74, 0.08)',
+                boxShadow: 'var(--shadow-purity-card)',
                 display: 'flex',
                 flexDirection: 'column',
                 justifyContent: 'space-between',
               }}
-              className="hover-lift"
+              className="purity-card hover-lift"
             >
               <div>
                 <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(22, 163, 74, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
+                  <div className="purity-icon-box" style={{ background: 'rgba(22, 163, 74, 0.1)', color: 'var(--color-status-verified)' }}>
                     <IconCheckCircle size={22} />
                   </div>
                   <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
@@ -1543,6 +1546,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <th>Scope</th>
                   <th style={{ textAlign: 'right' }}>Eligible PUs</th>
                   <th>Status</th>
+                  <th>Declaration</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -1573,6 +1577,61 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       <span className={`badge ${elec.status === 'ACTIVE' ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '10.5px' }}>
                         {elec.status}
                       </span>
+                    </td>
+                    <td>
+                      {/* PUs Toggle + Declaration Controls */}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 160 }}>
+                        {/* Toggle All PUs Returned */}
+                        <button
+                          type="button"
+                          onClick={() => toggleAllPUsReturned(elec.id)}
+                          style={{
+                            height: 26,
+                            padding: '0 10px',
+                            borderRadius: 9999,
+                            border: '1px solid',
+                            borderColor: elec.pusReporting >= elec.totalEligiblePUs ? '#BBF7D0' : '#DED8CE',
+                            backgroundColor: elec.pusReporting >= elec.totalEligiblePUs ? '#F0FDF4' : 'var(--bg-surface-raised)',
+                            color: elec.pusReporting >= elec.totalEligiblePUs ? '#15803D' : 'var(--text-secondary)',
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          {elec.pusReporting >= elec.totalEligiblePUs ? '✓ 100% PUs Returned' : `⟳ ${elec.coveragePercentage || 84.3}% — Toggle All`}
+                        </button>
+                        {/* Declare / Revoke Winner */}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if ((elec as any).isDeclared) {
+                              revokeElectionDeclaration(elec.id);
+                            } else {
+                              declareElectionWinner(elec.id);
+                            }
+                          }}
+                          style={{
+                            height: 26,
+                            padding: '0 10px',
+                            borderRadius: 9999,
+                            border: '1px solid',
+                            borderColor: (elec as any).isDeclared ? '#86EFAC' : '#FCD34D',
+                            backgroundColor: (elec as any).isDeclared ? '#DCFCE7' : '#FFFBEB',
+                            color: (elec as any).isDeclared ? '#15803D' : '#B45309',
+                            fontSize: '10.5px',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 4,
+                          }}
+                        >
+                          {(elec as any).isDeclared ? '✓ Declared — Click to Revoke' : '⚡ Declare Official Winner'}
+                        </button>
+                      </div>
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="flex items-center justify-end gap-2">
@@ -3835,7 +3894,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  🛡️ <strong>Statewide Operations Authority:</strong> Unrestricted master governance across all 33 LGAs, 351 Wards, and 4,783 Polling Units.
+                  🛡️ <strong>Statewide Operations Authority:</strong> Unrestricted master governance across all 33 LGAs, 351 Wards, and 6,289 Polling Units.
                 </div>
               )}
 

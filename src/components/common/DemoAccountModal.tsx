@@ -31,7 +31,6 @@ export function DemoAccountModal({
   if (!isOpen) return null;
 
   const roleIcons: Record<string, React.ComponentType<{ size?: number; style?: React.CSSProperties }>> = {
-    FIELD_AGENT: IconShield,
     SUPERVISOR: IconUsers,
     REVIEWER: IconEye,
     OWNER: IconBarChart2,
@@ -90,10 +89,10 @@ export function DemoAccountModal({
           </button>
         </div>
 
-        {/* Modal Content - Scrollable Grid of 5 accounts */}
+        {/* Modal Content - Scrollable Grid of 4 active accounts */}
         <div style={{ padding: '20px 24px', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 16 }}>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-            {DEMO_ACCOUNTS.map((account) => {
+            {DEMO_ACCOUNTS.filter((acc) => (acc.role as string) !== 'FIELD_AGENT').map((account) => {
               const isCurrent = currentRole === account.role;
               const Icon = roleIcons[account.role] || IconShield;
 

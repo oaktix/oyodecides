@@ -8,7 +8,6 @@ import { Sidebar, MainTab } from '@/components/common/Sidebar';
 import { MobileBottomNav } from '@/components/common/MobileBottomNav';
 import { CommandSearch } from '@/components/common/CommandSearch';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
-import { FieldAgentApp } from '@/components/field-agent/FieldAgentApp';
 import { SituationRoomView } from '@/components/situation-room/SituationRoomView';
 import { LGADesksView } from '@/components/lga/LGADesksView';
 import { ReviewDeskView } from '@/components/reviewer/ReviewDeskView';
@@ -17,6 +16,7 @@ import { SupervisorView } from '@/components/supervisor/SupervisorView';
 import { AdminView } from '@/components/admin/AdminView';
 import { IncidentsView } from '@/components/incidents/IncidentsView';
 import { CommsView } from '@/components/comms/CommsView';
+import { FieldAgentApp } from '@/components/field-agent/FieldAgentApp';
 import { SosAlertBanner } from '@/components/common/SosAlertBanner';
 import {
   IconShield,
@@ -35,7 +35,7 @@ import {
 
 export default function SituationRoomPortal() {
   const [mounted, setMounted] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
   const [currentRole, setCurrentRole] = useState<UserRole>('OWNER');
   const [activeTab, setActiveTab] = useState<MainTab>('situation-room');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
@@ -52,7 +52,7 @@ export default function SituationRoomPortal() {
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Current active demo persona details
-  const currentDemoAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[3];
+  const currentDemoAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[0];
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -88,7 +88,13 @@ export default function SituationRoomPortal() {
   const getTabLabel = (tab: MainTab): string => {
     switch (tab) {
       case 'situation-room':
-        return 'Command Matrix';
+        return 'Gubernatorial Results';
+      case 'senatorial':
+        return 'Senatorial Districts';
+      case 'reps':
+        return 'House of Representatives';
+      case 'assembly':
+        return 'State House of Assembly';
       case 'field-agent':
         return 'Polling Unit Console';
       case 'lga-desks':
@@ -179,6 +185,8 @@ export default function SituationRoomPortal() {
     if (matchedAccount && matchedAccount.password === loginPassword.trim()) {
       handleRoleChange(matchedAccount.role);
       setIsAuthenticated(true);
+      // Persist role to localStorage so /results can detect admin status
+      try { localStorage.setItem('oyo_session_role', matchedAccount.role); } catch {}
     } else {
       setLoginError('Invalid credentials. Please select one of the accredited demo accounts below.');
     }
@@ -192,6 +200,8 @@ export default function SituationRoomPortal() {
       handleRoleChange(role);
       setIsAuthenticated(true);
       setLoginError(null);
+      // Persist role to localStorage so /results can detect admin status
+      try { localStorage.setItem('oyo_session_role', role); } catch {}
     }
   };
 
@@ -213,15 +223,9 @@ export default function SituationRoomPortal() {
       );
     }
 
-    // 1. Field Agent: strictly restricted to FieldAgentApp and Incidents
+    // 1. Field Agent: Polling Unit Console
     if (currentRole === 'FIELD_AGENT') {
-      if (activeTab === 'incidents') {
-        return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
-      }
-      const mappedTab =
-        activeTab === 'results' ? 'results' :
-        activeTab === 'audit' ? 'history' : 'workspace';
-      return <FieldAgentApp externalTab={mappedTab} />;
+      return <FieldAgentApp />;
     }
 
     // 2. Supervisor: Field supervision capabilities
@@ -233,9 +237,15 @@ export default function SituationRoomPortal() {
           return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
+        case 'senatorial':
+          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
+        case 'reps':
+          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
+        case 'assembly':
+          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView />;
+          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
       }
     }
 
@@ -249,9 +259,15 @@ export default function SituationRoomPortal() {
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
         case 'discrepancies':
           return <DiscrepancyWorkspaceView />;
+        case 'senatorial':
+          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
+        case 'reps':
+          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
+        case 'assembly':
+          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView />;
+          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
       }
     }
 
@@ -266,33 +282,33 @@ export default function SituationRoomPortal() {
           return <LGADesksView />;
         case 'incidents':
           return <IncidentsView />;
+        case 'senatorial':
+          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
+        case 'reps':
+          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
+        case 'assembly':
+          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView />;
+          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
       }
     }
 
-    // 5. Owner: Full command matrix
+    // 5. Owner: Results Display Command Center
     switch (activeTab) {
-      case 'situation-room':
-        return <SituationRoomView />;
       case 'field-agent':
         return <FieldAgentApp />;
+      case 'senatorial':
+        return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
+      case 'reps':
+        return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
+      case 'assembly':
+        return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
       case 'lga-desks':
-        return <LGADesksView />;
-      case 'supervisor':
-        return <SupervisorView />;
-      case 'incidents':
-        return <IncidentsView />;
-      case 'reviewer-desk':
-      case 'evidence':
-        return <ReviewDeskView />;
-      case 'discrepancies':
-        return <DiscrepancyWorkspaceView />;
-      case 'admin':
-        return <AdminView />;
+        return <SituationRoomView key="lga-desks" initialElectionType="GOVERNORSHIP" initialLevel="EC8C" />;
+      case 'situation-room':
       default:
-        return <SituationRoomView />;
+        return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
     }
   };
 
@@ -522,94 +538,9 @@ export default function SituationRoomPortal() {
   // B. AUTHENTICATED INTERNAL SITUATION ROOM WORKSPACE
   // ============================================================
   return (
-    <div className="app-shell">
+    <div className="app-shell" style={{ backgroundColor: '#F8F9FA', minHeight: '100dvh' }}>
       {/* High-priority Emergency SOS siren alert banner */}
       <SosAlertBanner onInspect={() => setActiveTab('incidents')} />
-
-      {/* Top Header with Back to Public Link and Role Controls */}
-      <Header
-        currentRole={currentRole}
-        onRoleChange={handleRoleChange}
-        activeViewTitle={activeTab}
-        onOpenSearch={() => setIsSearchOpen(true)}
-        onToggleSidebar={handleToggleSidebar}
-      />
-
-      {/* Internal Navigation Sub-Bar */}
-      <div
-        style={{
-          background: '#FAF8F2',
-          borderBottom: '1px solid #ECE6DC',
-          padding: '8px clamp(12px, 2vw, 20px)',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 10,
-          fontSize: '12px',
-          width: '100%',
-          maxWidth: '100vw',
-          overflowX: 'hidden',
-          boxSizing: 'border-box',
-        }}
-      >
-        <div className="flex items-center gap-3">
-          <a
-            href="/"
-            style={{
-              fontWeight: 600,
-              color: 'var(--color-primary)',
-              display: 'inline-flex',
-              alignItems: 'center',
-              gap: 6,
-              textDecoration: 'none',
-              padding: '4px 12px',
-              borderRadius: 9999,
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #ECE6DC',
-            }}
-          >
-            <span>&larr; Public Results Center</span>
-          </a>
-          <span style={{ color: '#DED8CE' }}>|</span>
-          <span className="hide-mobile" style={{ color: 'var(--text-secondary)' }}>
-            Operations Session: <strong style={{ color: 'var(--text-primary)' }}>{currentDemoAccount.name}</strong> ({currentDemoAccount.title})
-          </span>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <span
-            className="font-mono"
-            style={{
-              fontSize: '10.5px',
-              fontWeight: 600,
-              padding: '3px 10px',
-              borderRadius: 9999,
-              backgroundColor: 'rgba(5, 177, 105, 0.1)',
-              color: 'var(--color-status-verified)',
-              border: '1px solid rgba(5, 177, 105, 0.25)',
-            }}
-          >
-            RLS GATED
-          </span>
-          <button
-            type="button"
-            onClick={() => setIsAuthenticated(false)}
-            style={{
-              background: '#FFFFFF',
-              border: '1px solid #ECE6DC',
-              borderRadius: 9999,
-              padding: '4px 12px',
-              cursor: 'pointer',
-              fontWeight: 500,
-              fontSize: '11.5px',
-              color: 'var(--text-secondary)',
-            }}
-          >
-            Sign Out
-          </button>
-        </div>
-      </div>
 
       {/* Mobile Contextual Back Bar (Only when user navigated deeper into details) */}
       {navHistory.length > 0 && (
@@ -617,7 +548,7 @@ export default function SituationRoomPortal() {
           className="hide-desktop"
           style={{
             position: 'sticky',
-            top: 60,
+            top: 0,
             zIndex: 85,
             background: 'var(--bg-surface-raised, #F4F0E8)',
             borderBottom: '1px solid var(--border-default, #ECE6DC)',
@@ -656,7 +587,7 @@ export default function SituationRoomPortal() {
       )}
 
       <div className={`app-main ${isCollapsedDesktop ? 'sidebar-collapsed' : ''}`}>
-        {/* Role-gated Sidebar */}
+        {/* Role-gated Purity Floating White Sidebar */}
         <Sidebar
           currentRole={currentRole}
           onRoleChange={handleRoleChange}
@@ -671,6 +602,16 @@ export default function SituationRoomPortal() {
         />
 
         <main className="content-area">
+          {/* Purity UI Floating Top Header inside Content Area */}
+          <Header
+            currentRole={currentRole}
+            onRoleChange={handleRoleChange}
+            activeViewTitle={getTabLabel(activeTab)}
+            onOpenSearch={() => setIsSearchOpen(true)}
+            onToggleSidebar={handleToggleSidebar}
+            onSignOut={() => setIsAuthenticated(false)}
+          />
+
           <ErrorBoundary>
             {renderView()}
           </ErrorBoundary>

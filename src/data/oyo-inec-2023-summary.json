@@ -1,0 +1,2021 @@
+[
+  {
+    "code": "01",
+    "lga": "Afijio",
+    "wardsCount": 10,
+    "pusCount": 95,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ilora I",
+        "pusCount": 12
+      },
+      {
+        "code": "02",
+        "ward": "Ilora II",
+        "pusCount": 20
+      },
+      {
+        "code": "03",
+        "ward": "Ilora III",
+        "pusCount": 7
+      },
+      {
+        "code": "04",
+        "ward": "Fiditi I",
+        "pusCount": 10
+      },
+      {
+        "code": "05",
+        "ward": "Fiditi II",
+        "pusCount": 6
+      },
+      {
+        "code": "06",
+        "ward": "Awe I",
+        "pusCount": 10
+      },
+      {
+        "code": "07",
+        "ward": "Awe II",
+        "pusCount": 8
+      },
+      {
+        "code": "08",
+        "ward": "Akinmorin Jobele",
+        "pusCount": 12
+      },
+      {
+        "code": "09",
+        "ward": "Iware",
+        "pusCount": 5
+      },
+      {
+        "code": "10",
+        "ward": "Imini",
+        "pusCount": 5
+      }
+    ]
+  },
+  {
+    "code": "02",
+    "lga": "Akinyele",
+    "wardsCount": 12,
+    "pusCount": 266,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ikereku",
+        "pusCount": 4
+      },
+      {
+        "code": "02",
+        "ward": "Olanla Oboda Labode",
+        "pusCount": 14
+      },
+      {
+        "code": "03",
+        "ward": "Arulogun Eniosa Aroro",
+        "pusCount": 14
+      },
+      {
+        "code": "04",
+        "ward": "Olode Amosun Onidundu",
+        "pusCount": 7
+      },
+      {
+        "code": "05",
+        "ward": "Ojo Emo Moniya",
+        "pusCount": 68
+      },
+      {
+        "code": "06",
+        "ward": "Akinyele Isabiyi Irepodun",
+        "pusCount": 13
+      },
+      {
+        "code": "07",
+        "ward": "Iwokoto Talontan Idi Oro",
+        "pusCount": 9
+      },
+      {
+        "code": "08",
+        "ward": "Ojoo Ajibode Laniba",
+        "pusCount": 92
+      },
+      {
+        "code": "09",
+        "ward": "Ijaye Ojedeji",
+        "pusCount": 17
+      },
+      {
+        "code": "10",
+        "ward": "Ajibade Alabata Elekuru",
+        "pusCount": 13
+      },
+      {
+        "code": "11",
+        "ward": "Olorisa Oko Okegbemi Mele",
+        "pusCount": 9
+      },
+      {
+        "code": "12",
+        "ward": "Iroko",
+        "pusCount": 6
+      }
+    ]
+  },
+  {
+    "code": "03",
+    "lga": "Atiba",
+    "wardsCount": 10,
+    "pusCount": 167,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Oke Afin 1",
+        "pusCount": 11
+      },
+      {
+        "code": "02",
+        "ward": "Oke Afin II",
+        "pusCount": 12
+      },
+      {
+        "code": "03",
+        "ward": "Aremo",
+        "pusCount": 7
+      },
+      {
+        "code": "04",
+        "ward": "Bashorun",
+        "pusCount": 14
+      },
+      {
+        "code": "05",
+        "ward": "Agunpopo I",
+        "pusCount": 15
+      },
+      {
+        "code": "06",
+        "ward": "Agunpopo II",
+        "pusCount": 17
+      },
+      {
+        "code": "07",
+        "ward": "Agunpopo III",
+        "pusCount": 19
+      },
+      {
+        "code": "08",
+        "ward": "Ashipa I",
+        "pusCount": 15
+      },
+      {
+        "code": "09",
+        "ward": "Ashipa II",
+        "pusCount": 36
+      },
+      {
+        "code": "10",
+        "ward": "Ashipa III",
+        "pusCount": 21
+      }
+    ]
+  },
+  {
+    "code": "04",
+    "lga": "Atisbo",
+    "wardsCount": 10,
+    "pusCount": 151,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Tede I",
+        "pusCount": 15
+      },
+      {
+        "code": "02",
+        "ward": "Tede II",
+        "pusCount": 23
+      },
+      {
+        "code": "03",
+        "ward": "Irawo Ile",
+        "pusCount": 14
+      },
+      {
+        "code": "04",
+        "ward": "Irawo Owode",
+        "pusCount": 14
+      },
+      {
+        "code": "05",
+        "ward": "Ofiki",
+        "pusCount": 21
+      },
+      {
+        "code": "06",
+        "ward": "Alaga",
+        "pusCount": 13
+      },
+      {
+        "code": "07",
+        "ward": "Ago Are I",
+        "pusCount": 16
+      },
+      {
+        "code": "08",
+        "ward": "Ago Are II",
+        "pusCount": 18
+      },
+      {
+        "code": "09",
+        "ward": "Owo Agunrege Sabe",
+        "pusCount": 10
+      },
+      {
+        "code": "10",
+        "ward": "Baasi",
+        "pusCount": 7
+      }
+    ]
+  },
+  {
+    "code": "05",
+    "lga": "Egbeda",
+    "wardsCount": 11,
+    "pusCount": 278,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Erunmu",
+        "pusCount": 20
+      },
+      {
+        "code": "02",
+        "ward": "Ayede Alugbo Koloko",
+        "pusCount": 10
+      },
+      {
+        "code": "03",
+        "ward": "Owobaale Kasumu",
+        "pusCount": 13
+      },
+      {
+        "code": "04",
+        "ward": "Olodan Ajiwogbo",
+        "pusCount": 9
+      },
+      {
+        "code": "05",
+        "ward": "Olodo Kumapayi I",
+        "pusCount": 26
+      },
+      {
+        "code": "06",
+        "ward": "Olodo II",
+        "pusCount": 48
+      },
+      {
+        "code": "07",
+        "ward": "Olodo III",
+        "pusCount": 30
+      },
+      {
+        "code": "08",
+        "ward": "Osegere Awaye",
+        "pusCount": 14
+      },
+      {
+        "code": "09",
+        "ward": "Egbeda",
+        "pusCount": 24
+      },
+      {
+        "code": "10",
+        "ward": "Olode Alakia",
+        "pusCount": 40
+      },
+      {
+        "code": "11",
+        "ward": "Olubadan Estate",
+        "pusCount": 44
+      }
+    ]
+  },
+  {
+    "code": "06",
+    "lga": "Ibadan North",
+    "wardsCount": 12,
+    "pusCount": 512,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ward I N2",
+        "pusCount": 18
+      },
+      {
+        "code": "02",
+        "ward": "Ward II N3",
+        "pusCount": 28
+      },
+      {
+        "code": "03",
+        "ward": "Ward III N4",
+        "pusCount": 60
+      },
+      {
+        "code": "04",
+        "ward": "Ward IV N5a",
+        "pusCount": 53
+      },
+      {
+        "code": "05",
+        "ward": "Ward V N5b",
+        "pusCount": 68
+      },
+      {
+        "code": "06",
+        "ward": "Ward VI N6a Part I",
+        "pusCount": 27
+      },
+      {
+        "code": "07",
+        "ward": "Ward VII N6a Part II",
+        "pusCount": 32
+      },
+      {
+        "code": "08",
+        "ward": "Ward VIII N6a Part III",
+        "pusCount": 63
+      },
+      {
+        "code": "09",
+        "ward": "Ward IX N6b Part I",
+        "pusCount": 23
+      },
+      {
+        "code": "10",
+        "ward": "Ward X N6b Part II",
+        "pusCount": 34
+      },
+      {
+        "code": "11",
+        "ward": "Ward XI Nw8",
+        "pusCount": 43
+      },
+      {
+        "code": "12",
+        "ward": "Ward XII Nw8",
+        "pusCount": 63
+      }
+    ]
+  },
+  {
+    "code": "07",
+    "lga": "Ibadan North East",
+    "wardsCount": 12,
+    "pusCount": 336,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ward I Ei",
+        "pusCount": 17
+      },
+      {
+        "code": "02",
+        "ward": "Ward 2 Ni Part II",
+        "pusCount": 12
+      },
+      {
+        "code": "03",
+        "ward": "Ward III E3",
+        "pusCount": 19
+      },
+      {
+        "code": "04",
+        "ward": "Ward IV E4",
+        "pusCount": 38
+      },
+      {
+        "code": "05",
+        "ward": "Ward V E5a",
+        "pusCount": 17
+      },
+      {
+        "code": "06",
+        "ward": "Ward VI E5b",
+        "pusCount": 10
+      },
+      {
+        "code": "07",
+        "ward": "Ward VII E6",
+        "pusCount": 18
+      },
+      {
+        "code": "08",
+        "ward": "Ward VIII E7 I",
+        "pusCount": 42
+      },
+      {
+        "code": "09",
+        "ward": "Ward IX E7ii",
+        "pusCount": 44
+      },
+      {
+        "code": "10",
+        "ward": "Ward X E8",
+        "pusCount": 21
+      },
+      {
+        "code": "11",
+        "ward": "Ward XI E9 I",
+        "pusCount": 43
+      },
+      {
+        "code": "12",
+        "ward": "Ward XII E9 II",
+        "pusCount": 55
+      }
+    ]
+  },
+  {
+    "code": "08",
+    "lga": "Ibadan North West",
+    "wardsCount": 11,
+    "pusCount": 240,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ward I Ni Part I",
+        "pusCount": 12
+      },
+      {
+        "code": "02",
+        "ward": "Ward 2 Ni Part II",
+        "pusCount": 15
+      },
+      {
+        "code": "03",
+        "ward": "Ward 3 Nw1",
+        "pusCount": 15
+      },
+      {
+        "code": "04",
+        "ward": "Ward 4 Nw2",
+        "pusCount": 24
+      },
+      {
+        "code": "05",
+        "ward": "Ward 5 Nw3 Part I",
+        "pusCount": 17
+      },
+      {
+        "code": "06",
+        "ward": "Ward 6 Nw3 Part I",
+        "pusCount": 22
+      },
+      {
+        "code": "07",
+        "ward": "Ward 7 Nw4",
+        "pusCount": 20
+      },
+      {
+        "code": "08",
+        "ward": "Ward 8 Nw5",
+        "pusCount": 23
+      },
+      {
+        "code": "09",
+        "ward": "Ward 9 Nw6",
+        "pusCount": 24
+      },
+      {
+        "code": "10",
+        "ward": "Ward 10 Nw7",
+        "pusCount": 34
+      },
+      {
+        "code": "11",
+        "ward": "Ward 11 Nw7",
+        "pusCount": 34
+      }
+    ]
+  },
+  {
+    "code": "09",
+    "lga": "Ibadan South East",
+    "wardsCount": 12,
+    "pusCount": 352,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "C1",
+        "pusCount": 14
+      },
+      {
+        "code": "02",
+        "ward": "S 1",
+        "pusCount": 19
+      },
+      {
+        "code": "03",
+        "ward": "S 2a",
+        "pusCount": 14
+      },
+      {
+        "code": "04",
+        "ward": "S 2b",
+        "pusCount": 13
+      },
+      {
+        "code": "05",
+        "ward": "S 3",
+        "pusCount": 18
+      },
+      {
+        "code": "06",
+        "ward": "S 4a",
+        "pusCount": 44
+      },
+      {
+        "code": "07",
+        "ward": "S 4b",
+        "pusCount": 23
+      },
+      {
+        "code": "08",
+        "ward": "S S5",
+        "pusCount": 49
+      },
+      {
+        "code": "09",
+        "ward": "S 6a",
+        "pusCount": 18
+      },
+      {
+        "code": "10",
+        "ward": "S 6b",
+        "pusCount": 52
+      },
+      {
+        "code": "11",
+        "ward": "S 7a",
+        "pusCount": 49
+      },
+      {
+        "code": "12",
+        "ward": "S 7b",
+        "pusCount": 39
+      }
+    ]
+  },
+  {
+    "code": "10",
+    "lga": "Ibadan South West",
+    "wardsCount": 12,
+    "pusCount": 469,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ward 1 C2",
+        "pusCount": 32
+      },
+      {
+        "code": "02",
+        "ward": "Ward 2 Sw1",
+        "pusCount": 32
+      },
+      {
+        "code": "03",
+        "ward": "Ward 3 Sw2",
+        "pusCount": 17
+      },
+      {
+        "code": "04",
+        "ward": "Ward 4 Sw3a 3b",
+        "pusCount": 27
+      },
+      {
+        "code": "05",
+        "ward": "Ward 5 Sw4",
+        "pusCount": 29
+      },
+      {
+        "code": "06",
+        "ward": "Ward 6 Sw5",
+        "pusCount": 19
+      },
+      {
+        "code": "07",
+        "ward": "Ward 7 Sw6",
+        "pusCount": 23
+      },
+      {
+        "code": "08",
+        "ward": "Ward 08 Sw7",
+        "pusCount": 34
+      },
+      {
+        "code": "09",
+        "ward": "Ward 9 Sw8 1",
+        "pusCount": 55
+      },
+      {
+        "code": "10",
+        "ward": "Ward 10 Sw8 II",
+        "pusCount": 37
+      },
+      {
+        "code": "11",
+        "ward": "Ward 11 Sw9 1",
+        "pusCount": 32
+      },
+      {
+        "code": "12",
+        "ward": "Ward 12 Sw9 II",
+        "pusCount": 132
+      }
+    ]
+  },
+  {
+    "code": "11",
+    "lga": "Ibarapa Central",
+    "wardsCount": 10,
+    "pusCount": 140,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Idere I Molete",
+        "pusCount": 16
+      },
+      {
+        "code": "02",
+        "ward": "Idere II Ominigbo Oke Oba",
+        "pusCount": 7
+      },
+      {
+        "code": "03",
+        "ward": "Idere III Koso Apa",
+        "pusCount": 6
+      },
+      {
+        "code": "04",
+        "ward": "Iberekodo I Pataoju",
+        "pusCount": 12
+      },
+      {
+        "code": "05",
+        "ward": "Iberekodo Agbooro Ita Baale",
+        "pusCount": 11
+      },
+      {
+        "code": "06",
+        "ward": "Idofin Isaganun",
+        "pusCount": 13
+      },
+      {
+        "code": "07",
+        "ward": "Igbole Pako",
+        "pusCount": 22
+      },
+      {
+        "code": "08",
+        "ward": "Isale Oba",
+        "pusCount": 20
+      },
+      {
+        "code": "09",
+        "ward": "Okeserin I II",
+        "pusCount": 23
+      },
+      {
+        "code": "10",
+        "ward": "Oke Odo",
+        "pusCount": 10
+      }
+    ]
+  },
+  {
+    "code": "12",
+    "lga": "Ibarapa East",
+    "wardsCount": 10,
+    "pusCount": 148,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Oke Oba",
+        "pusCount": 17
+      },
+      {
+        "code": "02",
+        "ward": "Anko",
+        "pusCount": 16
+      },
+      {
+        "code": "03",
+        "ward": "Isaba",
+        "pusCount": 10
+      },
+      {
+        "code": "04",
+        "ward": "Aborerin",
+        "pusCount": 19
+      },
+      {
+        "code": "05",
+        "ward": "New Eruwa",
+        "pusCount": 14
+      },
+      {
+        "code": "06",
+        "ward": "Sango",
+        "pusCount": 18
+      },
+      {
+        "code": "07",
+        "ward": "Oke Imale",
+        "pusCount": 13
+      },
+      {
+        "code": "08",
+        "ward": "Isale Togun",
+        "pusCount": 13
+      },
+      {
+        "code": "09",
+        "ward": "Oke Otun",
+        "pusCount": 14
+      },
+      {
+        "code": "10",
+        "ward": "Itabo",
+        "pusCount": 14
+      }
+    ]
+  },
+  {
+    "code": "13",
+    "lga": "Ibarapa North",
+    "wardsCount": 10,
+    "pusCount": 148,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ayete I",
+        "pusCount": 14
+      },
+      {
+        "code": "02",
+        "ward": "Ayete II",
+        "pusCount": 17
+      },
+      {
+        "code": "03",
+        "ward": "Igangan I",
+        "pusCount": 14
+      },
+      {
+        "code": "04",
+        "ward": "Igangan II",
+        "pusCount": 12
+      },
+      {
+        "code": "05",
+        "ward": "Igangan III",
+        "pusCount": 20
+      },
+      {
+        "code": "06",
+        "ward": "Igangan IV",
+        "pusCount": 10
+      },
+      {
+        "code": "07",
+        "ward": "Ofiki I",
+        "pusCount": 22
+      },
+      {
+        "code": "08",
+        "ward": "Ofiki II",
+        "pusCount": 12
+      },
+      {
+        "code": "09",
+        "ward": "Tapa I",
+        "pusCount": 17
+      },
+      {
+        "code": "10",
+        "ward": "Tapa II",
+        "pusCount": 10
+      }
+    ]
+  },
+  {
+    "code": "14",
+    "lga": "Ido",
+    "wardsCount": 10,
+    "pusCount": 168,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Aba Emo Ilaju Alako",
+        "pusCount": 6
+      },
+      {
+        "code": "02",
+        "ward": "Akufo Idigba Araromi",
+        "pusCount": 10
+      },
+      {
+        "code": "03",
+        "ward": "Akinware Akindele",
+        "pusCount": 8
+      },
+      {
+        "code": "04",
+        "ward": "Apete Ayegun Awotan",
+        "pusCount": 41
+      },
+      {
+        "code": "05",
+        "ward": "Batake Idi Iya",
+        "pusCount": 9
+      },
+      {
+        "code": "06",
+        "ward": "Erinwusi Koguo Odetola",
+        "pusCount": 10
+      },
+      {
+        "code": "07",
+        "ward": "Fenwa Oganla Elenusonso",
+        "pusCount": 17
+      },
+      {
+        "code": "08",
+        "ward": "Ido Onikede Okuna Awo",
+        "pusCount": 9
+      },
+      {
+        "code": "09",
+        "ward": "Omi Adio Omi Onigbagbo Bakatari",
+        "pusCount": 33
+      },
+      {
+        "code": "10",
+        "ward": "Ogundele Alaho Siba Idi Ahun",
+        "pusCount": 25
+      }
+    ]
+  },
+  {
+    "code": "15",
+    "lga": "Irepo",
+    "wardsCount": 10,
+    "pusCount": 101,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Agoro",
+        "pusCount": 8
+      },
+      {
+        "code": "02",
+        "ward": "Ajagunna",
+        "pusCount": 10
+      },
+      {
+        "code": "03",
+        "ward": "Atipa",
+        "pusCount": 11
+      },
+      {
+        "code": "04",
+        "ward": "Iba I",
+        "pusCount": 12
+      },
+      {
+        "code": "05",
+        "ward": "Iba II",
+        "pusCount": 8
+      },
+      {
+        "code": "06",
+        "ward": "Iba III",
+        "pusCount": 11
+      },
+      {
+        "code": "07",
+        "ward": "Iba IV",
+        "pusCount": 11
+      },
+      {
+        "code": "08",
+        "ward": "Iba V",
+        "pusCount": 10
+      },
+      {
+        "code": "09",
+        "ward": "Ikolaba",
+        "pusCount": 9
+      },
+      {
+        "code": "10",
+        "ward": "Laha Ajana",
+        "pusCount": 11
+      }
+    ]
+  },
+  {
+    "code": "16",
+    "lga": "Iseyin",
+    "wardsCount": 11,
+    "pusCount": 215,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ado Awaye",
+        "pusCount": 23
+      },
+      {
+        "code": "02",
+        "ward": "Akinwumi Osoogun",
+        "pusCount": 17
+      },
+      {
+        "code": "03",
+        "ward": "Ekunle I",
+        "pusCount": 24
+      },
+      {
+        "code": "04",
+        "ward": "Ekunle II",
+        "pusCount": 23
+      },
+      {
+        "code": "05",
+        "ward": "Faramora",
+        "pusCount": 14
+      },
+      {
+        "code": "06",
+        "ward": "Ijemba Oke Ola Oke Oja",
+        "pusCount": 15
+      },
+      {
+        "code": "07",
+        "ward": "Isalu I",
+        "pusCount": 26
+      },
+      {
+        "code": "08",
+        "ward": "Isalu II",
+        "pusCount": 23
+      },
+      {
+        "code": "09",
+        "ward": "Koso I",
+        "pusCount": 18
+      },
+      {
+        "code": "10",
+        "ward": "Koso II",
+        "pusCount": 14
+      },
+      {
+        "code": "11",
+        "ward": "Ladogan Oke Eyin",
+        "pusCount": 18
+      }
+    ]
+  },
+  {
+    "code": "17",
+    "lga": "Itesiwaju",
+    "wardsCount": 10,
+    "pusCount": 97,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Babaode",
+        "pusCount": 10
+      },
+      {
+        "code": "02",
+        "ward": "Igbojaiye",
+        "pusCount": 11
+      },
+      {
+        "code": "03",
+        "ward": "Ipapo",
+        "pusCount": 9
+      },
+      {
+        "code": "04",
+        "ward": "Komu",
+        "pusCount": 13
+      },
+      {
+        "code": "05",
+        "ward": "Okaka I",
+        "pusCount": 10
+      },
+      {
+        "code": "06",
+        "ward": "Okaka II",
+        "pusCount": 7
+      },
+      {
+        "code": "07",
+        "ward": "Oke Amu",
+        "pusCount": 7
+      },
+      {
+        "code": "08",
+        "ward": "Otu 1",
+        "pusCount": 9
+      },
+      {
+        "code": "09",
+        "ward": "Otu II",
+        "pusCount": 11
+      },
+      {
+        "code": "10",
+        "ward": "Owode Ipapo",
+        "pusCount": 10
+      }
+    ]
+  },
+  {
+    "code": "18",
+    "lga": "Iwajowa",
+    "wardsCount": 10,
+    "pusCount": 120,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Agbaakin I",
+        "pusCount": 11
+      },
+      {
+        "code": "02",
+        "ward": "Agbaakin II",
+        "pusCount": 18
+      },
+      {
+        "code": "03",
+        "ward": "Iwere Ile I",
+        "pusCount": 17
+      },
+      {
+        "code": "04",
+        "ward": "Iwere Ile II",
+        "pusCount": 12
+      },
+      {
+        "code": "05",
+        "ward": "Iwere Ile III",
+        "pusCount": 6
+      },
+      {
+        "code": "06",
+        "ward": "Iwere Ile IV",
+        "pusCount": 15
+      },
+      {
+        "code": "07",
+        "ward": "Sabi Gana I",
+        "pusCount": 10
+      },
+      {
+        "code": "08",
+        "ward": "Sabi Gana II",
+        "pusCount": 8
+      },
+      {
+        "code": "09",
+        "ward": "Sabi Gana III",
+        "pusCount": 12
+      },
+      {
+        "code": "10",
+        "ward": "Sabi Gana IV",
+        "pusCount": 11
+      }
+    ]
+  },
+  {
+    "code": "19",
+    "lga": "Kajola",
+    "wardsCount": 11,
+    "pusCount": 132,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ayetoro Oke I",
+        "pusCount": 8
+      },
+      {
+        "code": "02",
+        "ward": "Elero",
+        "pusCount": 9
+      },
+      {
+        "code": "03",
+        "ward": "Gbelekale I II",
+        "pusCount": 12
+      },
+      {
+        "code": "04",
+        "ward": "Iba Ogan",
+        "pusCount": 19
+      },
+      {
+        "code": "05",
+        "ward": "Ijo",
+        "pusCount": 14
+      },
+      {
+        "code": "06",
+        "ward": "Ilaji Oke Iwere Oke",
+        "pusCount": 6
+      },
+      {
+        "code": "07",
+        "ward": "Imoba Oke Ogun",
+        "pusCount": 8
+      },
+      {
+        "code": "08",
+        "ward": "Isemi Ile Imia Ilua",
+        "pusCount": 20
+      },
+      {
+        "code": "09",
+        "ward": "Isia",
+        "pusCount": 9
+      },
+      {
+        "code": "10",
+        "ward": "Kajola",
+        "pusCount": 10
+      },
+      {
+        "code": "11",
+        "ward": "Olele",
+        "pusCount": 17
+      }
+    ]
+  },
+  {
+    "code": "20",
+    "lga": "Lagelu",
+    "wardsCount": 14,
+    "pusCount": 221,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ajara Opeodu",
+        "pusCount": 26
+      },
+      {
+        "code": "02",
+        "ward": "Apatere Kuffi Ogunbode Ogo",
+        "pusCount": 9
+      },
+      {
+        "code": "03",
+        "ward": "Arulogun Ehin Kelebe",
+        "pusCount": 12
+      },
+      {
+        "code": "04",
+        "ward": "Ejioku Igbon Ariku",
+        "pusCount": 23
+      },
+      {
+        "code": "05",
+        "ward": "Lagelu Market Kajola Gbena",
+        "pusCount": 41
+      },
+      {
+        "code": "06",
+        "ward": "Lagun",
+        "pusCount": 10
+      },
+      {
+        "code": "07",
+        "ward": "Lalupon I",
+        "pusCount": 26
+      },
+      {
+        "code": "08",
+        "ward": "Lalupon II",
+        "pusCount": 16
+      },
+      {
+        "code": "09",
+        "ward": "Lalupon III",
+        "pusCount": 11
+      },
+      {
+        "code": "10",
+        "ward": "Ofa Igbo",
+        "pusCount": 12
+      },
+      {
+        "code": "11",
+        "ward": "Ogunjana Olowode Ogburo",
+        "pusCount": 5
+      },
+      {
+        "code": "12",
+        "ward": "Ogunremi Ogunsina",
+        "pusCount": 11
+      },
+      {
+        "code": "13",
+        "ward": "Oyedeji Olode Kutayi",
+        "pusCount": 11
+      },
+      {
+        "code": "14",
+        "ward": "Sagbe Pabiekun",
+        "pusCount": 8
+      }
+    ]
+  },
+  {
+    "code": "21",
+    "lga": "Ogbomoso North",
+    "wardsCount": 10,
+    "pusCount": 186,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Abogunde",
+        "pusCount": 14
+      },
+      {
+        "code": "02",
+        "ward": "Aaje Ogunbado",
+        "pusCount": 13
+      },
+      {
+        "code": "03",
+        "ward": "Aguodo Masifa",
+        "pusCount": 40
+      },
+      {
+        "code": "04",
+        "ward": "Isale Afon",
+        "pusCount": 14
+      },
+      {
+        "code": "05",
+        "ward": "Isale Alaasa",
+        "pusCount": 16
+      },
+      {
+        "code": "06",
+        "ward": "Isale Ora Saja",
+        "pusCount": 16
+      },
+      {
+        "code": "07",
+        "ward": "Jagun",
+        "pusCount": 10
+      },
+      {
+        "code": "08",
+        "ward": "Okelerin",
+        "pusCount": 14
+      },
+      {
+        "code": "09",
+        "ward": "Osupa",
+        "pusCount": 26
+      },
+      {
+        "code": "10",
+        "ward": "Sabo Tara",
+        "pusCount": 23
+      }
+    ]
+  },
+  {
+    "code": "22",
+    "lga": "Ogbomoso South",
+    "wardsCount": 10,
+    "pusCount": 181,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Akata",
+        "pusCount": 19
+      },
+      {
+        "code": "02",
+        "ward": "Alapata",
+        "pusCount": 25
+      },
+      {
+        "code": "03",
+        "ward": "Arowomole",
+        "pusCount": 19
+      },
+      {
+        "code": "04",
+        "ward": "Ibapon",
+        "pusCount": 33
+      },
+      {
+        "code": "05",
+        "ward": "Ijeru I",
+        "pusCount": 16
+      },
+      {
+        "code": "06",
+        "ward": "Ijeru II",
+        "pusCount": 12
+      },
+      {
+        "code": "07",
+        "ward": "Ilogbo",
+        "pusCount": 14
+      },
+      {
+        "code": "08",
+        "ward": "Isoko",
+        "pusCount": 14
+      },
+      {
+        "code": "09",
+        "ward": "Lagbedu",
+        "pusCount": 15
+      },
+      {
+        "code": "10",
+        "ward": "Oke Ola Farm Settlement",
+        "pusCount": 14
+      }
+    ]
+  },
+  {
+    "code": "23",
+    "lga": "Ogo Oluwa",
+    "wardsCount": 10,
+    "pusCount": 94,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ajaawa I",
+        "pusCount": 15
+      },
+      {
+        "code": "02",
+        "ward": "Ajaawa II",
+        "pusCount": 5
+      },
+      {
+        "code": "03",
+        "ward": "Ayede",
+        "pusCount": 6
+      },
+      {
+        "code": "04",
+        "ward": "Ayetoro",
+        "pusCount": 6
+      },
+      {
+        "code": "05",
+        "ward": "Idewure",
+        "pusCount": 6
+      },
+      {
+        "code": "06",
+        "ward": "Lagbedu",
+        "pusCount": 9
+      },
+      {
+        "code": "07",
+        "ward": "Mowolowo Iwo Ate",
+        "pusCount": 8
+      },
+      {
+        "code": "08",
+        "ward": "Odo Oba",
+        "pusCount": 17
+      },
+      {
+        "code": "09",
+        "ward": "Opete",
+        "pusCount": 10
+      },
+      {
+        "code": "10",
+        "ward": "Otamokun",
+        "pusCount": 12
+      }
+    ]
+  },
+  {
+    "code": "24",
+    "lga": "Olorunsogo",
+    "wardsCount": 10,
+    "pusCount": 68,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Aboke Aboyun Ogun",
+        "pusCount": 9
+      },
+      {
+        "code": "02",
+        "ward": "Elerugba Elehinke Sagbo Aperu",
+        "pusCount": 6
+      },
+      {
+        "code": "03",
+        "ward": "Ikolaba Obadimo",
+        "pusCount": 6
+      },
+      {
+        "code": "04",
+        "ward": "Onigbeti I Iyamopo",
+        "pusCount": 7
+      },
+      {
+        "code": "05",
+        "ward": "Onigbeti II Sagbon Agoro Sagbon",
+        "pusCount": 7
+      },
+      {
+        "code": "06",
+        "ward": "Onigbeti III IV Agbeni",
+        "pusCount": 8
+      },
+      {
+        "code": "07",
+        "ward": "Opa Ogunniyi",
+        "pusCount": 6
+      },
+      {
+        "code": "08",
+        "ward": "Seriki I Abosino Okin",
+        "pusCount": 7
+      },
+      {
+        "code": "09",
+        "ward": "Seriki II Agbele",
+        "pusCount": 6
+      },
+      {
+        "code": "10",
+        "ward": "Waro Apata Alaje",
+        "pusCount": 6
+      }
+    ]
+  },
+  {
+    "code": "25",
+    "lga": "Oluyole",
+    "wardsCount": 10,
+    "pusCount": 223,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ayegun",
+        "pusCount": 14
+      },
+      {
+        "code": "02",
+        "ward": "Idi Iroko Ikereku",
+        "pusCount": 51
+      },
+      {
+        "code": "03",
+        "ward": "Idi Osan Egbeda Atuba",
+        "pusCount": 13
+      },
+      {
+        "code": "04",
+        "ward": "Muslim Ogbere",
+        "pusCount": 28
+      },
+      {
+        "code": "05",
+        "ward": "Odo Ona Nla",
+        "pusCount": 28
+      },
+      {
+        "code": "06",
+        "ward": "Okanhinde Latunde",
+        "pusCount": 9
+      },
+      {
+        "code": "07",
+        "ward": "Olomi Olurinde",
+        "pusCount": 42
+      },
+      {
+        "code": "08",
+        "ward": "Olonde Aba Nla",
+        "pusCount": 14
+      },
+      {
+        "code": "09",
+        "ward": "Onipe",
+        "pusCount": 10
+      },
+      {
+        "code": "10",
+        "ward": "Orisunbare Ojo Ekun",
+        "pusCount": 14
+      }
+    ]
+  },
+  {
+    "code": "26",
+    "lga": "Ona Ara",
+    "wardsCount": 11,
+    "pusCount": 146,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Akanran Olorunda",
+        "pusCount": 8
+      },
+      {
+        "code": "02",
+        "ward": "Araromi Aperin",
+        "pusCount": 8
+      },
+      {
+        "code": "03",
+        "ward": "Badeku",
+        "pusCount": 8
+      },
+      {
+        "code": "04",
+        "ward": "Gbada Efon",
+        "pusCount": 7
+      },
+      {
+        "code": "05",
+        "ward": "Odi Odeyale Odi Aperin",
+        "pusCount": 18
+      },
+      {
+        "code": "06",
+        "ward": "Ogbere",
+        "pusCount": 15
+      },
+      {
+        "code": "07",
+        "ward": "Ogbere Tioya",
+        "pusCount": 26
+      },
+      {
+        "code": "08",
+        "ward": "Ojoku Ajia",
+        "pusCount": 9
+      },
+      {
+        "code": "09",
+        "ward": "Olorunsogo",
+        "pusCount": 21
+      },
+      {
+        "code": "10",
+        "ward": "Olode Gbedun Ojebode",
+        "pusCount": 9
+      },
+      {
+        "code": "11",
+        "ward": "Oremeji Agugu",
+        "pusCount": 17
+      }
+    ]
+  },
+  {
+    "code": "27",
+    "lga": "Oorelope",
+    "wardsCount": 10,
+    "pusCount": 92,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Alepata",
+        "pusCount": 11
+      },
+      {
+        "code": "02",
+        "ward": "Aare",
+        "pusCount": 8
+      },
+      {
+        "code": "03",
+        "ward": "Bonni",
+        "pusCount": 16
+      },
+      {
+        "code": "04",
+        "ward": "Igbope Iyeye I",
+        "pusCount": 5
+      },
+      {
+        "code": "05",
+        "ward": "Igbope Iyeye II",
+        "pusCount": 5
+      },
+      {
+        "code": "06",
+        "ward": "Igi Isubu",
+        "pusCount": 6
+      },
+      {
+        "code": "07",
+        "ward": "Onibode I",
+        "pusCount": 6
+      },
+      {
+        "code": "08",
+        "ward": "Onibode II",
+        "pusCount": 8
+      },
+      {
+        "code": "09",
+        "ward": "Onibode III",
+        "pusCount": 12
+      },
+      {
+        "code": "10",
+        "ward": "Onigboho Alomo Okere",
+        "pusCount": 15
+      }
+    ]
+  },
+  {
+    "code": "28",
+    "lga": "Ori Ire",
+    "wardsCount": 10,
+    "pusCount": 167,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Ori Ire I",
+        "pusCount": 21
+      },
+      {
+        "code": "02",
+        "ward": "Ori Ire II",
+        "pusCount": 15
+      },
+      {
+        "code": "03",
+        "ward": "Ori Ire III",
+        "pusCount": 17
+      },
+      {
+        "code": "04",
+        "ward": "Ori Ire IV",
+        "pusCount": 9
+      },
+      {
+        "code": "05",
+        "ward": "Ori Ire V",
+        "pusCount": 16
+      },
+      {
+        "code": "06",
+        "ward": "Ori Ire VI",
+        "pusCount": 21
+      },
+      {
+        "code": "07",
+        "ward": "Ori Ire VII",
+        "pusCount": 15
+      },
+      {
+        "code": "08",
+        "ward": "Ori Ire VIII",
+        "pusCount": 12
+      },
+      {
+        "code": "09",
+        "ward": "Ori Ire IX",
+        "pusCount": 20
+      },
+      {
+        "code": "10",
+        "ward": "Ori Ire X",
+        "pusCount": 21
+      }
+    ]
+  },
+  {
+    "code": "29",
+    "lga": "Oyo East",
+    "wardsCount": 10,
+    "pusCount": 147,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Agboye Molete",
+        "pusCount": 11
+      },
+      {
+        "code": "02",
+        "ward": "Ajagba",
+        "pusCount": 20
+      },
+      {
+        "code": "03",
+        "ward": "Alaodi Modeke",
+        "pusCount": 11
+      },
+      {
+        "code": "04",
+        "ward": "Apaara",
+        "pusCount": 15
+      },
+      {
+        "code": "05",
+        "ward": "Apinni",
+        "pusCount": 15
+      },
+      {
+        "code": "06",
+        "ward": "Balogun",
+        "pusCount": 11
+      },
+      {
+        "code": "07",
+        "ward": "Jabata",
+        "pusCount": 17
+      },
+      {
+        "code": "08",
+        "ward": "Oke Apo",
+        "pusCount": 14
+      },
+      {
+        "code": "09",
+        "ward": "Oluajo",
+        "pusCount": 10
+      },
+      {
+        "code": "10",
+        "ward": "Owode Araromi",
+        "pusCount": 23
+      }
+    ]
+  },
+  {
+    "code": "30",
+    "lga": "Oyo West",
+    "wardsCount": 10,
+    "pusCount": 138,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Akeetan",
+        "pusCount": 10
+      },
+      {
+        "code": "02",
+        "ward": "Ajokidero Akewugberu",
+        "pusCount": 13
+      },
+      {
+        "code": "03",
+        "ward": "Fasola Soku",
+        "pusCount": 12
+      },
+      {
+        "code": "04",
+        "ward": "Iseke",
+        "pusCount": 11
+      },
+      {
+        "code": "05",
+        "ward": "Isokun I",
+        "pusCount": 16
+      },
+      {
+        "code": "06",
+        "ward": "Isokun II",
+        "pusCount": 23
+      },
+      {
+        "code": "07",
+        "ward": "Iyaji",
+        "pusCount": 10
+      },
+      {
+        "code": "08",
+        "ward": "Opapa",
+        "pusCount": 12
+      },
+      {
+        "code": "09",
+        "ward": "Owode",
+        "pusCount": 20
+      },
+      {
+        "code": "10",
+        "ward": "Pakoyi Idode",
+        "pusCount": 11
+      }
+    ]
+  },
+  {
+    "code": "31",
+    "lga": "Saki East",
+    "wardsCount": 11,
+    "pusCount": 105,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Agbonle",
+        "pusCount": 10
+      },
+      {
+        "code": "02",
+        "ward": "Ago Amodu I",
+        "pusCount": 9
+      },
+      {
+        "code": "03",
+        "ward": "Ago Amodu II",
+        "pusCount": 9
+      },
+      {
+        "code": "04",
+        "ward": "Ogbooro I",
+        "pusCount": 10
+      },
+      {
+        "code": "05",
+        "ward": "Ogbooro II",
+        "pusCount": 9
+      },
+      {
+        "code": "06",
+        "ward": "Oje Owode I",
+        "pusCount": 11
+      },
+      {
+        "code": "07",
+        "ward": "Oje Owode II",
+        "pusCount": 11
+      },
+      {
+        "code": "08",
+        "ward": "Sepeteri I",
+        "pusCount": 9
+      },
+      {
+        "code": "09",
+        "ward": "Sepeteri II",
+        "pusCount": 9
+      },
+      {
+        "code": "10",
+        "ward": "Sepeteri III",
+        "pusCount": 10
+      },
+      {
+        "code": "11",
+        "ward": "Sepeteri IV",
+        "pusCount": 8
+      }
+    ]
+  },
+  {
+    "code": "32",
+    "lga": "Saki West",
+    "wardsCount": 11,
+    "pusCount": 227,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Aganmu Kooko",
+        "pusCount": 17
+      },
+      {
+        "code": "02",
+        "ward": "Ajegunle",
+        "pusCount": 36
+      },
+      {
+        "code": "03",
+        "ward": "Bagii",
+        "pusCount": 17
+      },
+      {
+        "code": "04",
+        "ward": "Ekokan Imua",
+        "pusCount": 16
+      },
+      {
+        "code": "05",
+        "ward": "Iya",
+        "pusCount": 19
+      },
+      {
+        "code": "06",
+        "ward": "Ogidigbo Kinnikinni",
+        "pusCount": 20
+      },
+      {
+        "code": "07",
+        "ward": "Oke Oro",
+        "pusCount": 17
+      },
+      {
+        "code": "08",
+        "ward": "Okere I",
+        "pusCount": 13
+      },
+      {
+        "code": "09",
+        "ward": "Okere II",
+        "pusCount": 27
+      },
+      {
+        "code": "10",
+        "ward": "Sangote Booda Baabo Ilua",
+        "pusCount": 24
+      },
+      {
+        "code": "11",
+        "ward": "Sepeteri Bapon",
+        "pusCount": 21
+      }
+    ]
+  },
+  {
+    "code": "33",
+    "lga": "Surulere",
+    "wardsCount": 10,
+    "pusCount": 159,
+    "wards": [
+      {
+        "code": "01",
+        "ward": "Baya Oje",
+        "pusCount": 16
+      },
+      {
+        "code": "02",
+        "ward": "Igbon Gambari",
+        "pusCount": 21
+      },
+      {
+        "code": "03",
+        "ward": "Iresaapa",
+        "pusCount": 18
+      },
+      {
+        "code": "04",
+        "ward": "Arolu",
+        "pusCount": 15
+      },
+      {
+        "code": "05",
+        "ward": "Iresaadu",
+        "pusCount": 14
+      },
+      {
+        "code": "06",
+        "ward": "Iregba",
+        "pusCount": 16
+      },
+      {
+        "code": "07",
+        "ward": "Iwofin",
+        "pusCount": 10
+      },
+      {
+        "code": "08",
+        "ward": "Oko",
+        "pusCount": 17
+      },
+      {
+        "code": "09",
+        "ward": "Ilajue",
+        "pusCount": 15
+      },
+      {
+        "code": "10",
+        "ward": "Mayin",
+        "pusCount": 17
+      }
+    ]
+  }
+]

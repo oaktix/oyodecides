@@ -146,16 +146,17 @@ export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: I
   const currentLgaName = OYO_LGAS.find((l) => l.id === selectedLga)?.name || (selectedLga === 'all' ? 'All 33 LGAs' : 'Ibadan North');
 
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 clamp(16px, 2.5vw, 32px) clamp(24px, 3vw, 40px)' }}>
-      {/* Metrics & Filter Row */}
+    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: '0 0 var(--space-12) 0' }}>
+      {/* Metrics & Filter Row (Purity UI Elevated Card) */}
       <div
+        className="purity-card"
         style={{
           padding: '16px 20px',
           marginBottom: 'var(--space-6)',
           backgroundColor: '#FFFFFF',
           border: '1px solid #ECE6DC',
-          borderRadius: 'var(--radius-xl, 24px)',
-          boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03)',
+          borderRadius: 'var(--radius-purity-card, 20px)',
+          boxShadow: 'var(--shadow-purity-card)',
         }}
       >
         <div className="flex items-center justify-between flex-wrap gap-4">

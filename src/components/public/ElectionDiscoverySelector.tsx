@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { ElectionType } from '@/types';
 import { PUBLIC_ELECTIONS, PublicElectionEvent } from '@/data/oyo-data';
@@ -23,7 +23,7 @@ export function ElectionDiscoverySelector({
   defaultType = 'GOVERNORSHIP',
   showExploreButton = true,
 }: ElectionDiscoverySelectorProps) {
-  const { elections } = useElectionData();
+  const { elections, results, pollingUnits } = useElectionData();
   const [selectedType, setSelectedType] = useState<ElectionType>(defaultType);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -68,22 +68,52 @@ export function ElectionDiscoverySelector({
       label: 'State Assembly',
       sublabel: '32 State Constituencies',
       count: elections.filter(e => e.type === 'STATE_HOUSE_OF_ASSEMBLY').length || 1,
-      hasActive: true,
+      hasActive: false,
     },
   ];
 
-  // Filter elections matching selected type and search
-  const filteredElections = (elections && elections.length > 0 ? elections : PUBLIC_ELECTIONS).filter((e) => {
-    const matchesType = e.type === selectedType;
-    const q = searchQuery.toLowerCase().trim();
-    const matchesSearch =
-      !q ||
-      e.name.toLowerCase().includes(q) ||
-      e.scope.toLowerCase().includes(q) ||
-      (e.constituencyCode && e.constituencyCode.toLowerCase().includes(q));
+  const filteredElections = useMemo(() => {
+    return (elections && elections.length > 0 ? elections : PUBLIC_ELECTIONS).filter((e) => {
+      const matchesType = e.type === selectedType;
+      const q = searchQuery.toLowerCase().trim();
+      const matchesSearch =
+        !q ||
+        e.name.toLowerCase().includes(q) ||
+        e.scope.toLowerCase().includes(q) ||
+        (e.constituencyCode && e.constituencyCode.toLowerCase().includes(q));
 
-    return matchesType && matchesSearch;
-  });
+      return matchesType && matchesSearch;
+    });
+  }, [elections, selectedType, searchQuery]);
+
+  // Compute pure live metrics per election from submitted results
+  const getElectionLiveMetrics = (election: PublicElectionEvent) => {
+    const totalEligible = election.totalEligiblePUs || 6289;
+    const electionResults = results.filter(
+      (r) => (!r.election_id || r.election_id === election.id || (election.type === 'GOVERNORSHIP' && (!r.election_id || r.election_id.includes('gov')))) &&
+             (r.status !== 'REJECTED')
+    );
+
+    const pusReporting = new Set(electionResults.map((r) => r.polling_unit_id)).size;
+    const coveragePercentage = totalEligible > 0 ? Number(((pusReporting / totalEligible) * 100).toFixed(1)) : 0;
+    const verifiedResults = electionResults.filter(
+      (r) => r.verification_level === 'PUBLISHED' ||
+             r.verification_level === 'ORGANISATION_REVIEWED' ||
+             r.status === 'APPROVED' ||
+             r.status === 'SYSTEM_VERIFIED'
+    ).length;
+    const openDiscrepancies = electionResults.filter(
+      (r) => r.status === 'CLARIFICATION_REQUIRED' || Boolean(r.has_mathematical_discrepancy)
+    ).length;
+
+    return {
+      totalEligible,
+      pusReporting,
+      coveragePercentage,
+      verifiedResults,
+      openDiscrepancies,
+    };
+  };
 
   return (
     <div
@@ -300,182 +330,187 @@ export function ElectionDiscoverySelector({
               gap: 16,
             }}
           >
-            {filteredElections.map((election) => (
-              <div
-                key={election.id}
-                style={{
-                  border: '1px solid var(--border-default, #DED8CE)',
-                  borderRadius: 'var(--radius-sm, 10px)',
-                  padding: '18px 20px',
-                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  gap: 16,
-                  transition: 'border-color 150ms ease, box-shadow 150ms ease',
-                }}
-                className="hover:border-stone-400 hover:shadow-sm"
-              >
-                <div>
-                  {/* Scope & Status Badges */}
+            {filteredElections.map((election) => {
+              const live = getElectionLiveMetrics(election);
+              const hasReturns = live.pusReporting > 0;
+
+              return (
+                <div
+                  key={election.id}
+                  style={{
+                    border: '1px solid var(--border-default, #DED8CE)',
+                    borderRadius: 'var(--radius-sm, 10px)',
+                    padding: '18px 20px',
+                    backgroundColor: 'var(--bg-surface, #FFFFFF)',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'space-between',
+                    gap: 16,
+                    transition: 'border-color 150ms ease, box-shadow 150ms ease',
+                  }}
+                  className="hover:border-stone-400 hover:shadow-sm"
+                >
+                  <div>
+                    {/* Scope & Status Badges */}
+                    <div
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        flexWrap: 'wrap',
+                        gap: 8,
+                        marginBottom: 10,
+                      }}
+                    >
+                      <span
+                        style={{
+                          fontSize: '11px',
+                          fontWeight: 700,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.04em',
+                          color: 'var(--color-mustard, #C99A27)',
+                          backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
+                          padding: '2px 8px',
+                          borderRadius: 4,
+                          border: '1px solid var(--border-subtle, #ECE6DC)',
+                        }}
+                      >
+                        {election.scope}
+                      </span>
+
+                      {hasReturns ? (
+                        <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                      ) : (
+                        <VerificationBadge status="NO_REPORT_RECEIVED" size="sm" />
+                      )}
+                    </div>
+
+                    {/* Election Title */}
+                    <h3
+                      style={{
+                        fontSize: '16px',
+                        fontWeight: 750,
+                        color: 'var(--text-primary, #24211F)',
+                        margin: '0 0 6px 0',
+                        lineHeight: 1.3,
+                      }}
+                    >
+                      {election.name}
+                    </h3>
+
+                    <p
+                      style={{
+                        fontSize: '12px',
+                        color: 'var(--text-secondary, #5A534D)',
+                        lineHeight: 1.5,
+                        margin: '0 0 14px 0',
+                      }}
+                    >
+                      {election.description}
+                    </p>
+
+                    {/* Metrics snapshot or Countdown */}
+                    {election.isoDate && !election.isLive ? (
+                      <div style={{ marginTop: 10, padding: '10px 14px', borderRadius: 8, backgroundColor: 'var(--bg-surface-raised, #F4F0E8)', border: '1px solid var(--border-subtle, #ECE6DC)' }}>
+                        <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--color-mustard, #C99A27)', textTransform: 'uppercase', marginBottom: 4 }}>
+                          Upcoming Scheduled Election
+                        </div>
+                        <CountdownTimer targetDate={election.isoDate} compact={true} />
+                        <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 6 }}>
+                          Scheduled: {election.date}
+                        </div>
+                      </div>
+                    ) : (
+                      <div
+                        style={{
+                          backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
+                          borderRadius: 8,
+                          padding: '10px 14px',
+                          display: 'grid',
+                          gridTemplateColumns: '1fr 1fr',
+                          gap: 12,
+                          border: '1px solid var(--border-subtle, #ECE6DC)',
+                        }}
+                      >
+                        <div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontWeight: 550 }}>
+                            Reporting Coverage
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '16px',
+                              fontWeight: 800,
+                              color: 'var(--text-primary, #24211F)',
+                              fontFamily: 'var(--font-mono, monospace)',
+                              marginTop: 2,
+                            }}
+                          >
+                            {live.coveragePercentage}%
+                          </div>
+                          <div style={{ fontSize: '10px', color: 'var(--text-secondary, #5A534D)' }}>
+                            {live.pusReporting.toLocaleString()} / {live.totalEligible.toLocaleString()} PUs
+                          </div>
+                        </div>
+
+                        <div>
+                          <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontWeight: 550 }}>
+                            Verified Results
+                          </div>
+                          <div
+                            style={{
+                              fontSize: '16px',
+                              fontWeight: 800,
+                              color: 'var(--color-status-verified, #1F6B38)',
+                              fontFamily: 'var(--font-mono, monospace)',
+                              marginTop: 2,
+                            }}
+                          >
+                            {live.verifiedResults.toLocaleString()}
+                          </div>
+                          <div style={{ fontSize: '10px', color: 'var(--text-secondary, #5A534D)' }}>
+                            {live.openDiscrepancies > 0 ? `${live.openDiscrepancies} flagged` : 'No flags'}
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Footer action */}
                   <div
                     style={{
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'space-between',
-                      flexWrap: 'wrap',
-                      gap: 8,
-                      marginBottom: 10,
+                      paddingTop: 12,
+                      borderTop: '1px solid var(--border-subtle, #ECE6DC)',
+                      gap: 12,
                     }}
                   >
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        textTransform: 'uppercase',
-                        letterSpacing: '0.04em',
-                        color: 'var(--color-mustard, #C99A27)',
-                        backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-                        padding: '2px 8px',
-                        borderRadius: 4,
-                        border: '1px solid var(--border-subtle, #ECE6DC)',
-                      }}
-                    >
-                      {election.scope}
+                    <span style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)' }}>
+                      Date: {election.date}
                     </span>
 
-                    {election.isLive ? (
-                      <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
-                    ) : (
-                      <VerificationBadge status="NO_REPORT_RECEIVED" size="sm" />
+                    {showExploreButton && (
+                      <Link
+                        href={`/results?electionId=${election.id}`}
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          fontSize: '12px',
+                          fontWeight: 700,
+                          color: 'var(--color-deep-chocolate, #2A1C16)',
+                          textDecoration: 'none',
+                        }}
+                      >
+                        <span>Inspect Race</span>
+                        <IconChevronRight size={13} />
+                      </Link>
                     )}
                   </div>
-
-                  {/* Election Title */}
-                  <h3
-                    style={{
-                      fontSize: '16px',
-                      fontWeight: 750,
-                      color: 'var(--text-primary, #24211F)',
-                      margin: '0 0 6px 0',
-                      lineHeight: 1.3,
-                    }}
-                  >
-                    {election.name}
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: '12px',
-                      color: 'var(--text-secondary, #5A534D)',
-                      lineHeight: 1.5,
-                      margin: '0 0 14px 0',
-                    }}
-                  >
-                    {election.description}
-                  </p>
-
-                  {/* Metrics snapshot or Countdown */}
-                  {election.isoDate && !election.isLive ? (
-                    <div style={{ marginTop: 10, padding: '10px 14px', borderRadius: 8, backgroundColor: 'var(--bg-surface-raised, #F4F0E8)', border: '1px solid var(--border-subtle, #ECE6DC)' }}>
-                      <div style={{ fontSize: '10.5px', fontWeight: 700, color: 'var(--color-mustard, #C99A27)', textTransform: 'uppercase', marginBottom: 4 }}>
-                        Upcoming Scheduled Election
-                      </div>
-                      <CountdownTimer targetDate={election.isoDate} compact={true} />
-                      <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 6 }}>
-                        Scheduled: {election.date}
-                      </div>
-                    </div>
-                  ) : (
-                    <div
-                      style={{
-                        backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-                        borderRadius: 8,
-                        padding: '10px 14px',
-                        display: 'grid',
-                        gridTemplateColumns: '1fr 1fr',
-                        gap: 12,
-                        border: '1px solid var(--border-subtle, #ECE6DC)',
-                      }}
-                    >
-                      <div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontWeight: 550 }}>
-                          Reporting Coverage
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '16px',
-                            fontWeight: 800,
-                            color: 'var(--text-primary, #24211F)',
-                            fontFamily: 'var(--font-mono, monospace)',
-                            marginTop: 2,
-                          }}
-                        >
-                          {election.coveragePercentage}%
-                        </div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-secondary, #5A534D)' }}>
-                          {election.pusReporting.toLocaleString()} / {election.totalEligiblePUs.toLocaleString()} PUs
-                        </div>
-                      </div>
-
-                      <div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontWeight: 550 }}>
-                          Verified Results
-                        </div>
-                        <div
-                          style={{
-                            fontSize: '16px',
-                            fontWeight: 800,
-                            color: 'var(--color-status-verified, #1F6B38)',
-                            fontFamily: 'var(--font-mono, monospace)',
-                            marginTop: 2,
-                          }}
-                        >
-                          {election.organisationVerifiedResults.toLocaleString()}
-                        </div>
-                        <div style={{ fontSize: '10px', color: 'var(--text-secondary, #5A534D)' }}>
-                          {election.openDiscrepancies} flagged flags
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
-
-                {/* Footer action */}
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingTop: 12,
-                    borderTop: '1px solid var(--border-subtle, #ECE6DC)',
-                    gap: 12,
-                  }}
-                >
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)' }}>
-                    Date: {election.date}
-                  </span>
-
-                  {showExploreButton && (
-                    <Link
-                      href={`/results?electionId=${election.id}`}
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        color: 'var(--color-deep-chocolate, #2A1C16)',
-                        textDecoration: 'none',
-                      }}
-                    >
-                      <span>Inspect Results</span>
-                      <IconChevronRight size={14} />
-                    </Link>
-                  )}
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

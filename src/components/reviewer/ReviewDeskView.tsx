@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useId } from 'react';
 import { Result } from '@/types';
 import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
@@ -13,111 +13,255 @@ import {
   IconSearch,
   IconClock,
   IconChevronDown,
-  IconChevronUp
+  IconChevronUp,
+  IconRefresh,
+  IconCheckCircle,
+  IconArrowUpRight,
+  IconX,
+  IconShield,
+  IconLock,
+  IconMessageSquare,
 } from '@/components/common/Icons';
-import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 import { EmptyState } from '@/components/common/EmptyState';
+
+const COMMON_REJECTION_REASONS = [
+  'Form EC8A photograph is blurry or illegible',
+  'Total votes cast exceeds BVAS accredited voters count (Over-voting)',
+  'Candidate tally arithmetic does not sum to valid votes',
+  'Physical Form EC8A sheet lacks required INEC stamp or signature',
+  'Mismatched polling unit delimitation code on physical sheet',
+];
 
 export function ReviewDeskView() {
   const { results, updateResult } = useElectionData();
-  const [activeTab, setActiveTab] = useState<'ALL' | 'NEW' | 'REVIEW' | 'CLARIFICATION' | 'APPROVED'>('ALL');
-  const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
+  const fileInputId = useId();
+
+  // Tab State
+  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
+  const [searchTerm, setSearchTerm] = useState('');
+  const [selectedLgaFilter, setSelectedLgaFilter] = useState('ALL');
   const [expandedResultId, setExpandedResultId] = useState<string | null>(null);
 
-  const filteredResults = results.filter((r) => {
-    if (activeTab === 'ALL') return true;
-    if (activeTab === 'NEW') return r.verification_level === 'AGENT_REPORTED';
-    if (activeTab === 'REVIEW') return r.verification_level === 'ORGANISATION_REVIEWED' || r.has_mathematical_discrepancy;
-    if (activeTab === 'CLARIFICATION') return r.status === 'REJECTED';
-    if (activeTab === 'APPROVED') return r.verification_level === 'PUBLISHED';
-    return true;
-  });
+  // Modal / Drawer state for Form EC8A inspection
+  const [viewImageResult, setViewImageResult] = useState<Result | null>(null);
+  const [imageZoom, setImageZoom] = useState(1);
+  const [customImageUrl, setCustomImageUrl] = useState('');
+  const [isUploading, setIsUploading] = useState(false);
 
-  const handleInspect = (r: Result) => {
-    const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Ibadan North';
-    const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward 01 (N1 - Agodi/Secretariat)';
-    const partyEntries = (r.entries && r.entries.length > 0)
-      ? r.entries.map((e) => ({
-          partyName: e.party?.name || e.party_id.replace('party-', '').toUpperCase(),
-          partyCode: e.party?.abbreviation || e.party_id.replace('party-', '').toUpperCase(),
-          votes: e.votes,
-          isLeading: e.party?.abbreviation === 'APM' || e.party_id === 'party-apm',
-        }))
-      : [
-          { partyName: 'Allied Peoples Movement', partyCode: 'APM', votes: 206, isLeading: true },
-          { partyName: 'All Progressives Congress', partyCode: 'APC', votes: 154, isLeading: false },
-          { partyName: 'Peoples Democratic Party', partyCode: 'PDP', votes: 72, isLeading: false },
-          { partyName: 'Accord Party', partyCode: 'A', votes: 28, isLeading: false },
-          { partyName: 'Labour Party', partyCode: 'LP', votes: 10, isLeading: false },
-          { partyName: 'Action Democratic Party', partyCode: 'ADP', votes: 4, isLeading: false },
-        ];
+  // Detailed Dual-Audit Drawer state
+  const [inspectedResult, setInspectedResult] = useState<Result | null>(null);
 
-    setInspectedObject({
-      type: 'result',
-      id: r.id,
-      title: `Form EC8A & Result Ledger • ${r.polling_unit?.name || 'PU 001'}`,
-      subtitle: `Code: ${r.polling_unit?.delimitation_code || r.polling_unit_id} • ${lga}`,
-      status: r.verification_level.replace(/_/g, ' '),
-      statusType: r.verification_level === 'PUBLISHED' ? 'verified' : (r.has_mathematical_discrepancy ? 'critical' : 'review'),
-      submittedAt: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      pollingUnitName: r.polling_unit?.name,
-      pollingUnitCode: r.polling_unit?.code || undefined,
-      lgaName: lga,
-      wardName: ward,
-      electionType: 'GUBERNATORIAL',
-      partyEntries,
-      agentName: r.agent?.full_name || 'Michael Ade',
-      evidenceUrl: r.result_sheet_url || undefined,
-      morningSelfieUrl: r.morning_selfie_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg',
-      submissionSelfieUrl: r.selfie_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg',
-      details: {
-        accredited_voters: r.accredited_voters || 486,
-        valid_votes: r.valid_votes || 474,
-        invalid_votes: r.invalid_votes || 12,
-        total_votes_cast: r.total_votes_cast || 486,
-        mathDiscrepancy: r.has_mathematical_discrepancy,
-        entries_count: r.entries?.length || 6,
-      }
-    });
+  // Rejection / Clarification modal state
+  const [rejectionModalResult, setRejectionModalResult] = useState<Result | null>(null);
+  const [rejectionReason, setRejectionReason] = useState(COMMON_REJECTION_REASONS[0]);
+  const [rejectionNotes, setRejectionNotes] = useState('');
+
+  // Toast notification
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 4000);
   };
 
-  const handleApprove = (id: string) => {
-    updateResult(id, {
+  // 1. Approve & Certify Result (Publish to statutory collation)
+  const handleApproveResult = (resultId: string) => {
+    const target = results.find((r) => r.id === resultId);
+    if (!target) return;
+
+    updateResult(resultId, {
       verification_level: 'PUBLISHED',
       status: 'PUBLISHED',
       has_mathematical_discrepancy: false,
+      reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
+      reviewed_at: new Date().toISOString(),
       published_at: new Date().toISOString(),
-      published_by: 'Dr. Kehinde Ojo (Review Desk)',
+      published_by: 'Dr. Kehinde Ojo',
+      reviewer_notes: target.reviewer_notes || 'Form EC8A photographic returns verified and certified by Review Desk.',
     });
+
     broadcastLiveEvent('AUDIT_APPROVED', {
-      resultId: id,
+      resultId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
-    setInspectedObject(null);
+    broadcastLiveEvent('RESULTS_UPDATED', results);
+
+    showToast(`✓ Certified & Published: ${target.polling_unit?.name || 'PU Result'}. Active in statutory collation.`);
+
+    if (inspectedResult?.id === resultId) {
+      setInspectedResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              verification_level: 'PUBLISHED',
+              status: 'PUBLISHED',
+              has_mathematical_discrepancy: false,
+              reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
+              reviewed_at: new Date().toISOString(),
+              published_at: new Date().toISOString(),
+              published_by: 'Dr. Kehinde Ojo',
+            }
+          : null
+      );
+    }
   };
 
-  const handleReject = (id: string, reason: string, notes: string) => {
-    updateResult(id, {
-      verification_level: 'AGENT_REPORTED',
+  // 2. Request Clarification / Reject Result
+  const handleConfirmRejection = () => {
+    if (!rejectionModalResult) return;
+    const resultId = rejectionModalResult.id;
+    const finalReason = rejectionReason.trim() || 'Arithmetic discrepancy or unclear Form EC8A photograph';
+
+    updateResult(resultId, {
       status: 'REJECTED',
       has_mathematical_discrepancy: true,
-      reviewer_notes: notes,
-      discrepancy_explanation: `${reason}${notes ? ` — ${notes}` : ''}`,
+      discrepancy_explanation: finalReason,
+      reviewer_notes: rejectionNotes.trim() || null,
+      reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
+      reviewed_at: new Date().toISOString(),
     });
 
-    // Broadcast rejection event across tabs to notify field agent
     broadcastLiveEvent('SUBMISSION_REJECTED', {
-      resultId: id,
-      reason,
-      notes,
-      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+      resultId,
+      reason: finalReason,
+      notes: rejectionNotes.trim() || undefined,
     });
+    broadcastLiveEvent('RESULTS_UPDATED', results);
 
-    setInspectedObject(null);
+    showToast(`⚠ Clarification requested: Field agent notified of discrepancy.`);
+
+    if (inspectedResult?.id === resultId) {
+      setInspectedResult((prev) =>
+        prev
+          ? {
+              ...prev,
+              status: 'REJECTED',
+              has_mathematical_discrepancy: true,
+              discrepancy_explanation: finalReason,
+              reviewer_notes: rejectionNotes.trim() || null,
+            }
+          : null
+      );
+    }
+
+    setRejectionModalResult(null);
+    setRejectionReason(COMMON_REJECTION_REASONS[0]);
+    setRejectionNotes('');
   };
 
+  // 3. Attach / Update Form EC8A image (e.g. higher-res scan)
+  const handleSaveEc8aImage = (resultId: string, url: string) => {
+    if (!url.trim()) return;
+
+    updateResult(resultId, {
+      result_sheet_url: url.trim(),
+      updated_at: new Date().toISOString(),
+      reviewer_notes: 'High-resolution Form EC8A verified and attached by Review Desk.',
+    });
+
+    broadcastLiveEvent('RESULTS_UPDATED', results);
+    showToast('✓ Form EC8A document scan updated.');
+    setViewImageResult(null);
+    setCustomImageUrl('');
+    setImageZoom(1);
+
+    if (inspectedResult?.id === resultId) {
+      setInspectedResult((prev) => (prev ? { ...prev, result_sheet_url: url.trim() } : null));
+    }
+  };
+
+  // Handle local file upload
+  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setIsUploading(true);
+    const reader = new FileReader();
+    reader.onload = () => {
+      const base64 = reader.result as string;
+      setCustomImageUrl(base64);
+      setIsUploading(false);
+    };
+    reader.onerror = () => {
+      setIsUploading(false);
+      showToast('⚠ Failed to read file. Please try another image.');
+    };
+    reader.readAsDataURL(file);
+  };
+
+  // Counts for tabs and 4-stat metric strip
+  const pendingCount = results.filter(
+    (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !r.has_mathematical_discrepancy
+  ).length;
+  const certifiedCount = results.filter(
+    (r) => r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED'
+  ).length;
+  const discrepancyCount = results.filter(
+    (r) => r.has_mathematical_discrepancy && r.status !== 'REJECTED'
+  ).length;
+  const rejectedCount = results.filter((r) => r.status === 'REJECTED').length;
+
+  // Filtered list
+  const filteredResults = results.filter((r) => {
+    // Tab filter
+    if (activeTab === 'PENDING') {
+      if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || r.has_mathematical_discrepancy) {
+        return false;
+      }
+    } else if (activeTab === 'CERTIFIED') {
+      if (r.verification_level !== 'PUBLISHED' && r.status !== 'PUBLISHED') return false;
+    } else if (activeTab === 'DISCREPANCY') {
+      if (!r.has_mathematical_discrepancy || r.status === 'REJECTED') return false;
+    } else if (activeTab === 'REJECTED') {
+      if (r.status !== 'REJECTED') return false;
+    }
+
+    // LGA filter
+    if (selectedLgaFilter !== 'ALL') {
+      const puLga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || '';
+      if (!puLga.toLowerCase().includes(selectedLgaFilter.toLowerCase())) return false;
+    }
+
+    // Search query
+    if (searchTerm.trim()) {
+      const q = searchTerm.toLowerCase();
+      const puName = r.polling_unit?.name?.toLowerCase() || '';
+      const puCode = (r.polling_unit?.delimitation_code || r.polling_unit?.code || '').toLowerCase();
+      const lgaName = (OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || '').toLowerCase();
+      return puName.includes(q) || puCode.includes(q) || lgaName.includes(q);
+    }
+
+    return true;
+  });
+
   return (
-    <div style={{ maxWidth: 1400, margin: '0 auto', width: '100%', padding: 'var(--space-8) var(--space-8)' }}>
+    <div style={{ maxWidth: 1440, margin: '0 auto', width: '100%', padding: '0 0 var(--space-12) 0' }}>
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div
+          style={{
+            position: 'fixed',
+            top: 24,
+            right: 24,
+            zIndex: 9999,
+            backgroundColor: '#1E293B',
+            color: '#FFFFFF',
+            padding: '12px 20px',
+            borderRadius: 12,
+            boxShadow: '0 8px 24px rgba(0,0,0,0.18)',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 10,
+            fontSize: 13.5,
+            fontWeight: 600,
+            border: '1px solid rgba(255,255,255,0.1)',
+          }}
+        >
+          <IconCheckCircle size={18} style={{ color: '#22c55e' }} />
+          <span>{toastMessage}</span>
+        </div>
+      )}
+
       {/* 1. EDITORIAL HEADER */}
       <div className="flex items-start justify-between flex-wrap gap-4" style={{ marginBottom: 'var(--space-6)' }}>
         <div>
@@ -125,19 +269,21 @@ export function ReviewDeskView() {
             style={{
               display: 'inline-flex',
               alignItems: 'center',
+              gap: 6,
               padding: '4px 12px',
               borderRadius: 9999,
-              backgroundColor: 'rgba(201, 154, 39, 0.1)',
-              border: '1px solid rgba(201, 154, 39, 0.25)',
+              backgroundColor: 'rgba(201, 154, 39, 0.12)',
+              border: '1px solid rgba(201, 154, 39, 0.3)',
               fontSize: '11px',
-              fontWeight: 600,
+              fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
               color: 'var(--color-mustard, #C99A27)',
               marginBottom: 10,
             }}
           >
-            Review Desk
+            <IconShield size={13} />
+            Reviewer &amp; Collation Verification Desk
           </div>
           <h1
             style={{
@@ -149,69 +295,168 @@ export function ReviewDeskView() {
               lineHeight: 1.2,
             }}
           >
-            Evidence Review Queue
+            Polling Unit Results Audit &amp; Certification
           </h1>
+          <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: 740, lineHeight: 1.5 }}>
+            Accredited polling unit field agents capture BVAS figures and physical Form EC8A photographs on-site.
+            Audit numbers, inspect the photographic evidence, and approve returns to certify them for statutory collation.
+          </p>
         </div>
 
+        {/* Status Chip */}
         <div className="flex items-center gap-2" style={{ alignSelf: 'center' }}>
-          <span
-            className="font-mono"
+          <div
             style={{
-              height: '32px',
-              padding: '0 12px',
-              fontSize: '11.5px',
-              fontWeight: 600,
-              borderRadius: 9999,
               display: 'inline-flex',
               alignItems: 'center',
-              backgroundColor: 'rgba(217, 119, 6, 0.1)',
-              color: 'var(--color-status-review)',
-              border: '1px solid rgba(217, 119, 6, 0.25)',
-            }}
-          >
-            {results.filter(r => r.has_mathematical_discrepancy).length} Math Mismatches
-          </span>
-          <span
-            className="font-mono"
-            style={{
-              height: '32px',
-              padding: '0 12px',
-              fontSize: '11.5px',
-              fontWeight: 600,
+              gap: 8,
+              height: 38,
+              padding: '0 16px',
               borderRadius: 9999,
-              display: 'inline-flex',
-              alignItems: 'center',
-              backgroundColor: '#FAF8F2',
-              color: 'var(--text-primary)',
+              backgroundColor: '#FFFFFF',
               border: '1px solid #ECE6DC',
+              color: 'var(--text-primary, #24211F)',
+              fontSize: '12.5px',
+              fontWeight: 600,
+              boxShadow: 'var(--shadow-purity-card)',
             }}
           >
-            {filteredResults.length} In Active Queue
-          </span>
+            <span
+              style={{
+                width: 8,
+                height: 8,
+                borderRadius: '50%',
+                backgroundColor: '#16A34A',
+                boxShadow: '0 0 0 3px rgba(22, 163, 74, 0.2)',
+              }}
+            />
+            Observer Flow: PU Agent ➔ Review Desk ➔ Collation Matrix
+          </div>
         </div>
       </div>
 
-      {/* 2. COINBASE PILL TAB TRACK */}
+      {/* 2. STATS & STATUS PILLS (Purity UI 4-Stat Strip) */}
       <div
         style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: 4,
-          padding: '4px',
-          backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-          borderRadius: 9999,
-          border: '1px solid #ECE6DC',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+          gap: 16,
           marginBottom: 'var(--space-6)',
-          overflowX: 'auto',
+        }}
+      >
+        {/* Card 1: Awaiting Audit */}
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Awaiting Audit
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-primary, #2A1C16)', marginTop: 4, letterSpacing: '-0.02em' }}>
+              {pendingCount}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Field agent submissions queued
+            </div>
+          </div>
+          <div
+            className="purity-icon-box"
+            style={{
+              backgroundColor: 'rgba(201, 154, 39, 0.12)',
+              color: 'var(--color-mustard, #C99A27)',
+            }}
+          >
+            <IconClock size={20} />
+          </div>
+        </div>
+
+        {/* Card 2: Certified & Published */}
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Certified &amp; Published
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-status-verified, #15803d)', marginTop: 4, letterSpacing: '-0.02em' }}>
+              {certifiedCount}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Feeding statutory collation layers
+            </div>
+          </div>
+          <div
+            className="purity-icon-box"
+            style={{
+              backgroundColor: 'rgba(21, 128, 61, 0.12)',
+              color: 'var(--color-status-verified, #15803d)',
+            }}
+          >
+            <IconCheckCircle size={20} />
+          </div>
+        </div>
+
+        {/* Card 3: Math Discrepancies */}
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Math Discrepancies
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-status-critical, #dc2626)', marginTop: 4, letterSpacing: '-0.02em' }}>
+              {discrepancyCount}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Arithmetic mismatch flagged
+            </div>
+          </div>
+          <div
+            className="purity-icon-box"
+            style={{
+              backgroundColor: 'rgba(220, 38, 38, 0.1)',
+              color: 'var(--color-status-critical, #dc2626)',
+            }}
+          >
+            <IconAlertTriangle size={20} />
+          </div>
+        </div>
+
+        {/* Card 4: Clarification Sent */}
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              Clarification Sent
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#B45309', marginTop: 4, letterSpacing: '-0.02em' }}>
+              {rejectedCount}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              Awaiting agent re-submission
+            </div>
+          </div>
+          <div
+            className="purity-icon-box"
+            style={{
+              backgroundColor: 'rgba(180, 83, 9, 0.1)',
+              color: '#B45309',
+            }}
+          >
+            <IconRefresh size={20} />
+          </div>
+        </div>
+      </div>
+
+      {/* 3. SEGMENTED TAB TRACK (Purity UI Segmented Control) */}
+      <div
+        className="purity-segmented-control"
+        style={{
+          marginBottom: 'var(--space-4)',
           maxWidth: '100%',
+          overflowX: 'auto',
+          padding: 4,
         }}
       >
         {[
-          { id: 'ALL', label: 'All Submissions' },
-          { id: 'NEW', label: 'New / Agent Reported' },
-          { id: 'REVIEW', label: 'Requires Review (Discrepancy)' },
-          { id: 'CLARIFICATION', label: 'Clarifications Pending' },
-          { id: 'APPROVED', label: 'Approved & Certified' },
+          { id: 'ALL', label: `All Submissions (${results.length})` },
+          { id: 'PENDING', label: `Awaiting Audit (${pendingCount})` },
+          { id: 'DISCREPANCY', label: `Math Discrepancies (${discrepancyCount})` },
+          { id: 'REJECTED', label: `Clarification Sent (${rejectedCount})` },
+          { id: 'CERTIFIED', label: `Certified & Published (${certifiedCount})` },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
           return (
@@ -219,16 +464,11 @@ export function ReviewDeskView() {
               key={tab.id}
               type="button"
               onClick={() => setActiveTab(tab.id as any)}
+              className="purity-segmented-item"
+              data-active={isActive}
               style={{
-                padding: '7px 16px',
-                borderRadius: 9999,
-                fontSize: '12.5px',
-                fontWeight: isActive ? 600 : 500,
                 border: 'none',
                 cursor: 'pointer',
-                backgroundColor: isActive ? 'var(--color-primary, #2A1C16)' : 'transparent',
-                color: isActive ? '#FAF8F2' : 'var(--text-secondary, #5A534D)',
-                transition: 'all 0.15s ease',
                 whiteSpace: 'nowrap',
               }}
             >
@@ -238,214 +478,1206 @@ export function ReviewDeskView() {
         })}
       </div>
 
-      {/* 3. EDITORIAL DATA TABLE / MOBILE ACCORDION */}
+      {/* 4. SEARCH & LGA FILTER BAR */}
+      <div
+        style={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 12,
+          flexWrap: 'wrap',
+          marginBottom: 'var(--space-6)',
+        }}
+      >
+        <div style={{ position: 'relative', flex: 1, minWidth: 260 }}>
+          <IconSearch
+            size={16}
+            style={{
+              position: 'absolute',
+              left: 14,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              color: 'var(--text-muted)',
+            }}
+          />
+          <input
+            type="text"
+            placeholder="Search by PU name, code (30/...), ward, or LGA..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            style={{
+              width: '100%',
+              height: 40,
+              paddingLeft: 40,
+              paddingRight: 16,
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              fontSize: '13px',
+              outline: 'none',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          />
+        </div>
+
+        <select
+          value={selectedLgaFilter}
+          onChange={(e) => setSelectedLgaFilter(e.target.value)}
+          style={{
+            height: 40,
+            padding: '0 16px',
+            borderRadius: 'var(--radius-purity-pill, 15px)',
+            border: '1px solid #ECE6DC',
+            backgroundColor: '#FFFFFF',
+            fontSize: '12.5px',
+            fontWeight: 500,
+            color: 'var(--text-primary)',
+            outline: 'none',
+            cursor: 'pointer',
+            boxShadow: 'var(--shadow-purity-card)',
+          }}
+        >
+          <option value="ALL">All 33 Local Governments</option>
+          {OYO_LGAS.map((l) => (
+            <option key={l.id} value={l.name}>
+              {l.name}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      {/* 5. DATA TABLE / MOBILE ACCORDIONS */}
       {filteredResults.length === 0 ? (
         <EmptyState
-          title="Review Queue Clear"
-          description="There are currently no Form EC8A result sheets awaiting dual-audit verification matching this category. New field submissions will appear automatically via live sync."
+          title="No Results in this Category"
+          description="There are currently no polling unit results matching this filter. Switch tabs or wait for field agents to submit their Form EC8A returns."
           actionText="Show All Submissions"
-          onActionClick={() => setActiveTab('ALL')}
+          onActionClick={() => {
+            setActiveTab('ALL');
+            setSearchTerm('');
+            setSelectedLgaFilter('ALL');
+          }}
         />
       ) : (
         <>
+          {/* Desktop Table View */}
           <div className="table-desktop-view">
             <div
-              className="table-container"
-          style={{
-            borderRadius: 'var(--radius-xl, 24px)',
-            border: '1px solid #ECE6DC',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
-            overflow: 'hidden',
-            backgroundColor: '#FFFFFF',
-          }}
-        >
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Status</th>
-                <th>Polling Unit &amp; Code</th>
-                <th>LGA</th>
-                <th style={{ textAlign: 'right' }}>Accredited</th>
-                <th style={{ textAlign: 'right' }}>Votes Cast</th>
-                <th>Verification Level</th>
-                <th>Math Audit</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredResults.map((r) => (
-                <tr
-                  key={r.id}
-                  onClick={() => handleInspect(r)}
-                  style={{ cursor: 'pointer' }}
-                >
-                  <td>
-                    <span
-                      className={`badge badge-${r.verification_level === 'PUBLISHED' ? 'verified' : (r.has_mathematical_discrepancy ? 'critical' : 'review')}`}
-                      style={{ borderRadius: 9999 }}
-                    >
-                      ● {r.verification_level.replace(/_/g, ' ')}
-                    </span>
-                  </td>
-                  <td>
-                    <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{r.polling_unit?.name || 'PU 001 Post Office'}</div>
-                    <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{r.polling_unit?.code || '30/01/01/001'}</div>
-                  </td>
-                  <td style={{ color: 'var(--text-secondary)' }}>
-                    Ibadan North
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono">
-                    {r.accredited_voters}
-                  </td>
-                  <td style={{ textAlign: 'right' }} className="font-mono font-bold">
-                    {r.total_votes_cast}
-                  </td>
-                  <td>
-                    <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                      {r.verification_level}
-                    </span>
-                  </td>
-                  <td>
-                    {r.has_mathematical_discrepancy ? (
-                      <span className="badge badge-critical" style={{ height: '22px', fontSize: '11px', borderRadius: 9999 }}>
-                        Mismatch Detected
-                      </span>
-                    ) : (
-                      <span className="badge badge-verified" style={{ height: '22px', fontSize: '11px', borderRadius: 9999 }}>
-                        Reconciled
-                      </span>
-                    )}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <span
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '4px 12px',
-                        borderRadius: 9999,
-                        backgroundColor: '#FAF8F2',
-                        border: '1px solid #ECE6DC',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        color: 'var(--color-primary, #2A1C16)',
-                      }}
-                    >
-                      Inspect →
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      {/* Mobile Touch-Friendly Accordion Cards for Review Desk (No Horizontal Scrolling) */}
-      <div className="table-mobile-accordion">
-        {filteredResults.map((r) => {
-          const isExpanded = expandedResultId === r.id;
-          return (
-            <div
-              key={r.id}
-              className={`accordion-row-card ${isExpanded ? 'is-expanded' : ''}`}
-              onClick={() => setExpandedResultId(isExpanded ? null : r.id)}
+              className="table-container purity-card"
+              style={{
+                borderRadius: 'var(--radius-purity-card, 20px)',
+                border: '1px solid #ECE6DC',
+                boxShadow: 'var(--shadow-purity-card)',
+                overflow: 'hidden',
+                backgroundColor: '#FFFFFF',
+              }}
             >
-              <div className="accordion-card-header">
-                <div style={{ minWidth: 0, flex: 1 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <span style={{ fontSize: '14.5px', fontWeight: 700, color: 'var(--text-primary)' }}>
-                      {r.polling_unit?.name || 'PU 001'}
-                    </span>
-                    <span className="font-mono text-muted" style={{ fontSize: '11px' }}>
-                      {r.polling_unit?.code || '30/01/01/001'}
-                    </span>
+              <table className="table">
+                <thead>
+                  <tr>
+                    <th>Status &amp; Verification</th>
+                    <th>Polling Unit &amp; Code</th>
+                    <th>LGA &amp; Ward</th>
+                    <th style={{ textAlign: 'right' }}>BVAS Accredited</th>
+                    <th style={{ textAlign: 'right' }}>Total Cast</th>
+                    <th>Top Candidate</th>
+                    <th>Form EC8A Photo</th>
+                    <th style={{ textAlign: 'right' }}>Audit Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredResults.map((r) => {
+                    const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Ibadan North';
+                    const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward 01';
+                    const isPublished = r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED';
+                    const isRejected = r.status === 'REJECTED';
+                    const hasDiscrepancy = r.has_mathematical_discrepancy && !isRejected;
+                    const hasImage = Boolean(r.result_sheet_url);
+
+                    // Find lead entry
+                    const sortedEntries = (r.entries || []).slice().sort((a, b) => b.votes - a.votes);
+                    const lead = sortedEntries[0];
+
+                    return (
+                      <tr key={r.id}>
+                        {/* Status Badge */}
+                        <td>
+                          {isPublished ? (
+                            <span
+                              className="badge badge-verified"
+                              style={{ borderRadius: 9999, fontSize: 11, fontWeight: 700 }}
+                            >
+                              ✓ Certified &amp; Published
+                            </span>
+                          ) : isRejected ? (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '3px 10px',
+                                borderRadius: 9999,
+                                backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                                color: '#B91C1C',
+                                border: '1px solid rgba(239, 68, 68, 0.25)',
+                                fontSize: 11,
+                                fontWeight: 700,
+                              }}
+                            >
+                              ✖ Clarification Sent
+                            </span>
+                          ) : hasDiscrepancy ? (
+                            <span
+                              className="badge badge-critical"
+                              style={{ borderRadius: 9999, fontSize: 11, fontWeight: 700 }}
+                            >
+                              ⚠ Math Discrepancy
+                            </span>
+                          ) : (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '3px 10px',
+                                borderRadius: 9999,
+                                backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                                color: '#1D4ED8',
+                                border: '1px solid rgba(59, 130, 246, 0.25)',
+                                fontSize: 11,
+                                fontWeight: 700,
+                              }}
+                            >
+                              ● Awaiting Audit (PU Agent)
+                            </span>
+                          )}
+                        </td>
+
+                        {/* PU & Delimitation Code */}
+                        <td>
+                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                            {r.polling_unit?.name || 'Polling Unit'}
+                          </div>
+                          <div className="font-mono text-muted" style={{ fontSize: '11px' }}>
+                            {r.polling_unit?.delimitation_code || r.polling_unit?.code || '30/...'}
+                          </div>
+                        </td>
+
+                        {/* LGA & Ward */}
+                        <td>
+                          <div style={{ fontWeight: 500, color: 'var(--text-primary)', fontSize: 12.5 }}>{lga}</div>
+                          <div className="text-muted" style={{ fontSize: 11 }}>
+                            {ward}
+                          </div>
+                        </td>
+
+                        {/* Accredited */}
+                        <td style={{ textAlign: 'right' }} className="font-mono">
+                          {r.accredited_voters || '—'}
+                        </td>
+
+                        {/* Total Cast */}
+                        <td style={{ textAlign: 'right' }} className="font-mono font-bold">
+                          {r.total_votes_cast || '—'}
+                        </td>
+
+                        {/* Leading Candidate */}
+                        <td>
+                          {lead ? (
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                              <span
+                                style={{
+                                  padding: '2px 6px',
+                                  borderRadius: 4,
+                                  backgroundColor: lead.party?.colour || '#1e40af',
+                                  color: '#FFFFFF',
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                }}
+                              >
+                                {lead.party?.abbreviation || 'PARTY'}
+                              </span>
+                              <span className="font-mono" style={{ fontSize: 12, fontWeight: 600 }}>
+                                {lead.votes.toLocaleString()} votes
+                              </span>
+                            </div>
+                          ) : (
+                            <span className="text-muted" style={{ fontSize: 12 }}>
+                              —
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Form EC8A Photo Indicator */}
+                        <td>
+                          {hasImage ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setViewImageResult(r);
+                                setImageZoom(1);
+                              }}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '4px 10px',
+                                borderRadius: 9999,
+                                backgroundColor: '#F0FDF4',
+                                border: '1px solid #BBF7D0',
+                                color: '#166534',
+                                fontSize: 11.5,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <IconFileText size={13} />
+                              View Form EC8A
+                            </button>
+                          ) : (
+                            <span
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '4px 10px',
+                                borderRadius: 9999,
+                                backgroundColor: '#F1F5F9',
+                                color: '#64748B',
+                                fontSize: 11,
+                                fontWeight: 600,
+                              }}
+                            >
+                              Pending Upload
+                            </span>
+                          )}
+                        </td>
+
+                        {/* Actions */}
+                        <td style={{ textAlign: 'right' }}>
+                          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                            {!isPublished && (
+                              <button
+                                type="button"
+                                onClick={() => handleApproveResult(r.id)}
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 4,
+                                  padding: '5px 12px',
+                                  borderRadius: 9999,
+                                  backgroundColor: 'var(--color-primary, #2A1C16)',
+                                  color: '#FAF8F2',
+                                  border: 'none',
+                                  fontSize: 12,
+                                  fontWeight: 600,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                Approve &amp; Certify
+                              </button>
+                            )}
+
+                            <button
+                              type="button"
+                              onClick={() => setInspectedResult(r)}
+                              style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                                padding: '5px 12px',
+                                borderRadius: 9999,
+                                backgroundColor: '#FAF8F2',
+                                border: '1px solid #ECE6DC',
+                                color: 'var(--text-primary)',
+                                fontSize: 12,
+                                fontWeight: 600,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              Audit Details →
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Mobile Accordion Cards View */}
+          <div className="table-mobile-accordion">
+            {filteredResults.map((r) => {
+              const isExpanded = expandedResultId === r.id;
+              const isPublished = r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED';
+              const isRejected = r.status === 'REJECTED';
+              const hasImage = Boolean(r.result_sheet_url);
+              const lga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || 'Ibadan North';
+
+              return (
+                <div
+                  key={r.id}
+                  className={`accordion-row-card ${isExpanded ? 'is-expanded' : ''}`}
+                  onClick={() => setExpandedResultId(isExpanded ? null : r.id)}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderRadius: 16,
+                    border: '1px solid #ECE6DC',
+                    padding: 16,
+                    marginBottom: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14.5, color: 'var(--text-primary)' }}>
+                        {r.polling_unit?.name || 'PU Result'}
+                      </div>
+                      <div className="font-mono text-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                        {r.polling_unit?.delimitation_code || r.polling_unit?.code} • {lga}
+                      </div>
+                    </div>
+
+                    <div>
+                      {isPublished ? (
+                        <span
+                          className="badge badge-verified"
+                          style={{ borderRadius: 9999, fontSize: 10.5 }}
+                        >
+                          ✓ Certified
+                        </span>
+                      ) : isRejected ? (
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 9999,
+                            backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                            color: '#B91C1C',
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                          }}
+                        >
+                          ✖ Clarification
+                        </span>
+                      ) : (
+                        <span
+                          style={{
+                            padding: '2px 8px',
+                            borderRadius: 9999,
+                            backgroundColor: 'rgba(59, 130, 246, 0.12)',
+                            color: '#1D4ED8',
+                            fontSize: 10.5,
+                            fontWeight: 700,
+                          }}
+                        >
+                          ● Awaiting Audit
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Ibadan North • {r.total_votes_cast} votes cast
+
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12 }}>
+                    <div className="font-mono text-muted" style={{ fontSize: 12 }}>
+                      Accredited: <strong style={{ color: 'var(--text-primary)' }}>{r.accredited_voters || '—'}</strong> | Cast:{' '}
+                      <strong style={{ color: 'var(--text-primary)' }}>{r.total_votes_cast || '—'}</strong>
+                    </div>
+
+                    <div style={{ color: 'var(--text-muted)' }}>
+                      {isExpanded ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+                    </div>
+                  </div>
+
+                  {isExpanded && (
+                    <div
+                      style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid #ECE6DC' }}
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* Candidate entries */}
+                      <div style={{ marginBottom: 12 }}>
+                        <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 6 }}>
+                          Candidate Vote Breakdown
+                        </div>
+                        {r.entries?.map((e) => (
+                          <div
+                            key={e.id}
+                            style={{
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'space-between',
+                              padding: '4px 0',
+                              fontSize: 12.5,
+                            }}
+                          >
+                            <span style={{ fontWeight: 600 }}>{e.party?.abbreviation || 'PARTY'}</span>
+                            <span className="font-mono">{e.votes.toLocaleString()} votes</span>
+                          </div>
+                        ))}
+                      </div>
+
+                      {/* Mobile action buttons */}
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+                        {!isPublished && (
+                          <button
+                            type="button"
+                            onClick={() => handleApproveResult(r.id)}
+                            style={{
+                              flex: 1,
+                              height: 38,
+                              borderRadius: 9999,
+                              backgroundColor: 'var(--color-primary, #2A1C16)',
+                              color: '#FAF8F2',
+                              border: 'none',
+                              fontSize: 12,
+                              fontWeight: 600,
+                            }}
+                          >
+                            Approve &amp; Certify
+                          </button>
+                        )}
+
+                        {hasImage && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setViewImageResult(r);
+                              setImageZoom(1);
+                            }}
+                            style={{
+                              flex: 1,
+                              height: 38,
+                              borderRadius: 9999,
+                              backgroundColor: '#F0FDF4',
+                              border: '1px solid #ECE6DC',
+                              color: '#166534',
+                              fontSize: 12,
+                              fontWeight: 600,
+                            }}
+                          >
+                            View Form EC8A
+                          </button>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() => setInspectedResult(r)}
+                          style={{
+                            height: 38,
+                            padding: '0 16px',
+                            borderRadius: 9999,
+                            backgroundColor: '#FAF8F2',
+                            border: '1px solid #ECE6DC',
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          Audit Details
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+
+      {/* 6. FORM EC8A HIGH-RES VIEWER MODAL */}
+      {viewImageResult && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            backgroundColor: 'rgba(0,0,0,0.65)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setViewImageResult(null)}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 24,
+              maxWidth: 780,
+              width: '100%',
+              maxHeight: '92vh',
+              overflowY: 'auto',
+              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
+              padding: 24,
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 16 }}>
+              <div>
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-mustard)' }}>
+                  Form EC8A Photographic Result Sheet
+                </div>
+                <h3 style={{ margin: '4px 0 0 0', fontSize: 18, fontWeight: 600 }}>
+                  {viewImageResult.polling_unit?.name}
+                </h3>
+                <div className="font-mono text-muted" style={{ fontSize: 11.5 }}>
+                  Code: {viewImageResult.polling_unit?.delimitation_code || viewImageResult.polling_unit?.code}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setViewImageResult(null)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  backgroundColor: '#FAF8F2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            {/* Image Preview Container */}
+            <div
+              style={{
+                position: 'relative',
+                borderRadius: 16,
+                border: '1px solid #ECE6DC',
+                overflow: 'hidden',
+                backgroundColor: '#F8FAFC',
+                marginBottom: 16,
+                textAlign: 'center',
+              }}
+            >
+              {/* Zoom controls */}
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 10,
+                  right: 10,
+                  zIndex: 10,
+                  display: 'flex',
+                  gap: 6,
+                  backgroundColor: 'rgba(255,255,255,0.95)',
+                  backdropFilter: 'blur(4px)',
+                  padding: 4,
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  boxShadow: '0 2px 6px rgba(0,0,0,0.1)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setImageZoom((z) => Math.min(z + 0.25, 2.5))}
+                  style={{ border: 'none', background: 'none', fontWeight: 700, padding: '2px 8px', cursor: 'pointer' }}
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageZoom(1)}
+                  style={{ border: 'none', background: 'none', fontSize: 11, padding: '2px 6px', cursor: 'pointer' }}
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setImageZoom((z) => Math.max(z - 0.25, 0.5))}
+                  style={{ border: 'none', background: 'none', fontWeight: 700, padding: '2px 8px', cursor: 'pointer' }}
+                >
+                  -
+                </button>
+              </div>
+
+              <div style={{ overflow: 'auto', maxHeight: 420, padding: 12 }}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={viewImageResult.result_sheet_url || ''}
+                  alt="Form EC8A Sheet"
+                  style={{
+                    transform: `scale(${imageZoom})`,
+                    transformOrigin: 'top center',
+                    transition: 'transform 0.15s ease',
+                    maxWidth: '100%',
+                    borderRadius: 8,
+                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                  }}
+                />
+              </div>
+            </div>
+
+            {/* Re-upload / Enhance scan section */}
+            <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 14, marginTop: 10 }}>
+              <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
+                Optional: Upload High-Resolution Replacement Scan
+              </div>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <input
+                  type="text"
+                  placeholder="Paste direct URL or browse local file..."
+                  value={customImageUrl}
+                  onChange={(e) => setCustomImageUrl(e.target.value)}
+                  style={{
+                    flex: 1,
+                    height: 38,
+                    padding: '0 14px',
+                    borderRadius: 9999,
+                    border: '1px solid #ECE6DC',
+                    fontSize: 12.5,
+                    outline: 'none',
+                  }}
+                />
+
+                <label
+                  htmlFor={fileInputId}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    height: 38,
+                    padding: '0 16px',
+                    borderRadius: 9999,
+                    backgroundColor: '#FAF8F2',
+                    border: '1px solid #ECE6DC',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Browse File
+                </label>
+                <input
+                  id={fileInputId}
+                  type="file"
+                  accept="image/*"
+                  onChange={handleFileUpload}
+                  style={{ display: 'none' }}
+                />
+
+                {customImageUrl.trim() && (
+                  <button
+                    type="button"
+                    onClick={() => handleSaveEc8aImage(viewImageResult.id, customImageUrl)}
+                    style={{
+                      height: 38,
+                      padding: '0 16px',
+                      borderRadius: 9999,
+                      backgroundColor: 'var(--color-primary, #2A1C16)',
+                      color: '#FAF8F2',
+                      border: 'none',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Save Scan
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Footer Actions */}
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 20 }}>
+              <button
+                type="button"
+                onClick={() => setViewImageResult(null)}
+                style={{
+                  height: 38,
+                  padding: '0 20px',
+                  borderRadius: 9999,
+                  backgroundColor: '#FAF8F2',
+                  border: '1px solid #ECE6DC',
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 7. DETAILED DUAL-AUDIT INSPECTION DRAWER */}
+      {inspectedResult && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10000,
+            backgroundColor: 'rgba(0,0,0,0.5)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            justifyContent: 'flex-end',
+          }}
+          onClick={() => setInspectedResult(null)}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              width: '100%',
+              maxWidth: 620,
+              height: '100%',
+              overflowY: 'auto',
+              padding: 24,
+              boxShadow: '-8px 0 24px rgba(0,0,0,0.15)',
+              display: 'flex',
+              flexDirection: 'column',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* Header */}
+            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', marginBottom: 20 }}>
+              <div>
+                <span
+                  style={{
+                    display: 'inline-block',
+                    padding: '3px 10px',
+                    borderRadius: 9999,
+                    backgroundColor: 'rgba(201, 154, 39, 0.12)',
+                    color: '#B45309',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    marginBottom: 6,
+                  }}
+                >
+                  Dual-Audit Ledger • Polling Unit Return
+                </span>
+                <h2 style={{ margin: 0, fontSize: 20, fontWeight: 600 }}>
+                  {inspectedResult.polling_unit?.name || 'PU Result Audit'}
+                </h2>
+                <div className="font-mono text-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                  {inspectedResult.polling_unit?.delimitation_code || inspectedResult.polling_unit?.code}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setInspectedResult(null)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  backgroundColor: '#FAF8F2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            {/* Reporting Agent Information */}
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 14px',
+                borderRadius: 12,
+                backgroundColor: '#FAF8F2',
+                border: '1px solid #ECE6DC',
+                marginBottom: 16,
+                fontSize: 12,
+              }}
+            >
+              <div>
+                <span style={{ color: 'var(--text-muted)' }}>Reporting Field Agent:</span>{' '}
+                <strong>{inspectedResult.agent?.full_name || 'Abayomi Balogun (Accredited Agent)'}</strong>
+              </div>
+              <div className="font-mono text-muted">
+                {inspectedResult.device_timestamp
+                  ? new Date(inspectedResult.device_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+                  : 'On-site'}
+              </div>
+            </div>
+
+            {/* Form EC8A Photo Section in Drawer */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                <span>Physical Form EC8A Photographic Evidence</span>
+                {inspectedResult.result_sheet_url && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setViewImageResult(inspectedResult);
+                      setImageZoom(1);
+                    }}
+                    style={{
+                      border: 'none',
+                      background: 'none',
+                      color: 'var(--color-mustard, #C99A27)',
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Open Full Zoom ↗
+                  </button>
+                )}
+              </div>
+
+              {inspectedResult.result_sheet_url ? (
+                <div
+                  style={{
+                    borderRadius: 12,
+                    border: '1px solid #ECE6DC',
+                    overflow: 'hidden',
+                    maxHeight: 220,
+                    backgroundColor: '#F8FAFC',
+                    textAlign: 'center',
+                    cursor: 'pointer',
+                  }}
+                  onClick={() => {
+                    setViewImageResult(inspectedResult);
+                    setImageZoom(1);
+                  }}
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={inspectedResult.result_sheet_url}
+                    alt="Form EC8A Preview"
+                    style={{
+                      maxHeight: 220,
+                      width: 'auto',
+                      maxWidth: '100%',
+                      objectFit: 'contain',
+                    }}
+                  />
+                </div>
+              ) : (
+                <div
+                  style={{
+                    padding: 24,
+                    textAlign: 'center',
+                    backgroundColor: '#F8FAFC',
+                    borderRadius: 12,
+                    border: '1px dashed #CBD5E1',
+                    color: 'var(--text-muted)',
+                    fontSize: 12,
+                  }}
+                >
+                  No Form EC8A sheet attached. Waiting for agent upload.
+                </div>
+              )}
+            </div>
+
+            {/* Arithmetic Reconciliation Card */}
+            <div
+              style={{
+                borderRadius: 16,
+                backgroundColor: inspectedResult.has_mathematical_discrepancy ? '#FEF2F2' : '#F0FDF4',
+                border: `1px solid ${inspectedResult.has_mathematical_discrepancy ? '#FECACA' : '#BBF7D0'}`,
+                padding: 16,
+                marginBottom: 20,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                {inspectedResult.has_mathematical_discrepancy ? (
+                  <IconAlertTriangle size={18} style={{ color: '#DC2626' }} />
+                ) : (
+                  <IconCheckCircle size={18} style={{ color: '#16A34A' }} />
+                )}
+                <span
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 700,
+                    color: inspectedResult.has_mathematical_discrepancy ? '#991B1B' : '#166534',
+                  }}
+                >
+                  {inspectedResult.has_mathematical_discrepancy
+                    ? 'Arithmetic Mismatch Detected'
+                    : 'BVAS & Arithmetic Reconciled'}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
+                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Accredited (BVAS)</div>
+                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                    {inspectedResult.accredited_voters || '—'}
                   </div>
                 </div>
-
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
-                  <span
-                    className={`badge badge-${r.verification_level === 'PUBLISHED' ? 'verified' : (r.has_mathematical_discrepancy ? 'critical' : 'review')}`}
-                    style={{ borderRadius: 9999, fontSize: '10.5px' }}
-                  >
-                    ● {r.verification_level === 'PUBLISHED' ? 'Certified' : (r.has_mathematical_discrepancy ? 'Mismatch' : 'Review')}
-                  </span>
-                  <div style={{ color: 'var(--text-muted)' }}>
-                    {isExpanded ? <IconChevronUp size={18} /> : <IconChevronDown size={18} />}
+                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Valid Votes</div>
+                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                    {inspectedResult.valid_votes || '—'}
+                  </div>
+                </div>
+                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Total Cast</div>
+                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                    {inspectedResult.total_votes_cast || '—'}
                   </div>
                 </div>
               </div>
 
-              {isExpanded && (
-                <div className="accordion-card-details" onClick={(e) => e.stopPropagation()}>
-                  <div className="accordion-detail-grid">
-                    <div className="accordion-detail-item">
-                      <span className="accordion-detail-label">Accredited Voters</span>
-                      <span className="accordion-detail-value font-mono">{r.accredited_voters}</span>
-                    </div>
-                    <div className="accordion-detail-item">
-                      <span className="accordion-detail-label">Total Votes Cast</span>
-                      <span className="accordion-detail-value font-mono">{r.total_votes_cast}</span>
-                    </div>
-                    <div className="accordion-detail-item">
-                      <span className="accordion-detail-label">Math Audit</span>
-                      <span className="accordion-detail-value">
-                        {r.has_mathematical_discrepancy ? (
-                          <span style={{ color: 'var(--color-status-critical)', fontWeight: 700 }}>Mismatch Detected</span>
-                        ) : (
-                          <span style={{ color: 'var(--color-status-verified)', fontWeight: 700 }}>✓ Reconciled</span>
-                        )}
-                      </span>
-                    </div>
-                    <div className="accordion-detail-item">
-                      <span className="accordion-detail-label">Dual-Selfie Check</span>
-                      <span className="accordion-detail-value" style={{ color: 'var(--color-status-verified)', fontWeight: 700 }}>
-                        ✓ Morning &amp; Return Matched
-                      </span>
-                    </div>
-                  </div>
-
-                  <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid #ECE6DC', display: 'flex', gap: 8, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
-                    <button
-                      type="button"
-                      onClick={() => handleInspect(r)}
-                      className="btn btn-primary btn-sm"
-                      style={{ borderRadius: 9999, fontSize: '12px' }}
-                    >
-                      <IconEye size={14} />
-                      <span>Inspect Form EC8A &amp; Selfies</span>
-                    </button>
-                    {r.verification_level !== 'PUBLISHED' && (
-                      <button
-                        type="button"
-                        onClick={() => handleApprove(r.id)}
-                        className="btn btn-mustard btn-sm"
-                        style={{ borderRadius: 9999, fontSize: '12px' }}
-                      >
-                        <IconCheck size={14} />
-                        <span>Approve &amp; Certify</span>
-                      </button>
-                    )}
-                  </div>
+              {inspectedResult.discrepancy_explanation && (
+                <div style={{ fontSize: 12, color: '#DC2626', marginTop: 10, fontWeight: 500 }}>
+                  <strong>Flagged Issue:</strong> {inspectedResult.discrepancy_explanation}
                 </div>
               )}
             </div>
-          );
-        })}
-      </div>
-    </>
-  )}
 
-      {/* 4. SIDE INSPECTION DRAWER */}
-      <InspectionDrawer
-        object={inspectedObject}
-        onClose={() => setInspectedObject(null)}
-        onApprove={handleApprove}
-        onReject={handleReject}
-      />
+            {/* Candidate Breakdown */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Party Vote Entries (Transcribed by Agent)
+              </div>
+              <div style={{ borderRadius: 12, border: '1px solid #ECE6DC', overflow: 'hidden' }}>
+                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <thead>
+                    <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '1px solid #ECE6DC' }}>
+                      <th style={{ padding: '8px 12px', textAlign: 'left' }}>Party</th>
+                      <th style={{ padding: '8px 12px', textAlign: 'left' }}>Candidate</th>
+                      <th style={{ padding: '8px 12px', textAlign: 'right' }}>Votes</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {(inspectedResult.entries || []).map((e) => (
+                      <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                        <td style={{ padding: '8px 12px', fontWeight: 700 }}>
+                          <span
+                            style={{
+                              padding: '2px 6px',
+                              borderRadius: 4,
+                              backgroundColor: e.party?.colour || '#1e40af',
+                              color: '#FFFFFF',
+                              fontSize: 10,
+                            }}
+                          >
+                            {e.party?.abbreviation || 'PARTY'}
+                          </span>
+                        </td>
+                        <td style={{ padding: '8px 12px' }}>{e.candidate?.full_name || 'Flagbearer'}</td>
+                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }} className="font-mono">
+                          {e.votes.toLocaleString()}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {/* Drawer Actions */}
+            <div style={{ marginTop: 'auto', paddingTop: 16, borderTop: '1px solid #ECE6DC', display: 'flex', gap: 10 }}>
+              {inspectedResult.verification_level !== 'PUBLISHED' && inspectedResult.status !== 'PUBLISHED' ? (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => handleApproveResult(inspectedResult.id)}
+                    style={{
+                      flex: 1.4,
+                      height: 42,
+                      borderRadius: 9999,
+                      backgroundColor: 'var(--color-primary, #2A1C16)',
+                      color: '#FAF8F2',
+                      border: 'none',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    ✓ Approve &amp; Certify
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRejectionModalResult(inspectedResult)}
+                    style={{
+                      flex: 1,
+                      height: 42,
+                      borderRadius: 9999,
+                      backgroundColor: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      color: '#DC2626',
+                      fontSize: 13,
+                      fontWeight: 600,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Request Clarification
+                  </button>
+                </>
+              ) : (
+                <div
+                  style={{
+                    flex: 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    padding: '8px 16px',
+                    borderRadius: 9999,
+                    backgroundColor: '#F0FDF4',
+                    border: '1px solid #BBF7D0',
+                    color: '#166534',
+                    fontSize: 12.5,
+                    fontWeight: 600,
+                  }}
+                >
+                  <IconCheckCircle size={16} />
+                  <span>Certified on {new Date(inspectedResult.published_at || inspectedResult.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setInspectedResult(null)}
+                style={{
+                  height: 42,
+                  padding: '0 20px',
+                  borderRadius: 9999,
+                  backgroundColor: '#FAF8F2',
+                  border: '1px solid #ECE6DC',
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 8. REJECTION / CLARIFICATION REASON MODAL */}
+      {rejectionModalResult && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10001,
+            backgroundColor: 'rgba(0,0,0,0.6)',
+            backdropFilter: 'blur(3px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setRejectionModalResult(null)}
+        >
+          <div
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderRadius: 24,
+              maxWidth: 520,
+              width: '100%',
+              padding: 24,
+              boxShadow: '0 20px 40px rgba(0,0,0,0.25)',
+            }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 12, color: '#DC2626' }}>
+              <IconAlertTriangle size={22} />
+              <h3 style={{ margin: 0, fontSize: 17, fontWeight: 700, color: 'var(--text-primary)' }}>
+                Request Clarification from Field Agent
+              </h3>
+            </div>
+
+            <p style={{ fontSize: 13, color: 'var(--text-secondary)', margin: '0 0 16px 0', lineHeight: 1.5 }}>
+              This will notify <strong>{rejectionModalResult.agent?.full_name || 'the PU agent'}</strong> of the
+              discrepancy. The physical Form EC8A sheet remains sealed; the agent will be instructed to revise figures
+              or submit explanatory notes.
+            </p>
+
+            <div style={{ marginBottom: 16 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                Primary Reason for Discrepancy
+              </label>
+              <select
+                value={rejectionReason}
+                onChange={(e) => setRejectionReason(e.target.value)}
+                style={{
+                  width: '100%',
+                  height: 40,
+                  padding: '0 12px',
+                  borderRadius: 12,
+                  border: '1px solid #ECE6DC',
+                  fontSize: 13,
+                  outline: 'none',
+                }}
+              >
+                {COMMON_REJECTION_REASONS.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div style={{ marginBottom: 20 }}>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
+                Reviewer Instructions / Notes (Optional)
+              </label>
+              <textarea
+                rows={3}
+                placeholder="Provide specific advice for the agent (e.g. check Accord line tally vs Form EC8A)..."
+                value={rejectionNotes}
+                onChange={(e) => setRejectionNotes(e.target.value)}
+                style={{
+                  width: '100%',
+                  padding: '10px 12px',
+                  borderRadius: 12,
+                  border: '1px solid #ECE6DC',
+                  fontSize: 12.5,
+                  outline: 'none',
+                  resize: 'vertical',
+                }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                onClick={() => setRejectionModalResult(null)}
+                style={{
+                  height: 38,
+                  padding: '0 16px',
+                  borderRadius: 9999,
+                  backgroundColor: 'transparent',
+                  border: '1px solid #ECE6DC',
+                  fontSize: 12.5,
+                  cursor: 'pointer',
+                }}
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                onClick={handleConfirmRejection}
+                style={{
+                  height: 38,
+                  padding: '0 20px',
+                  borderRadius: 9999,
+                  backgroundColor: '#DC2626',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  fontSize: 12.5,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Send Clarification Request
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

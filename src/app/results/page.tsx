@@ -8,6 +8,7 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { VerificationBadge } from '@/components/public/VerificationBadge';
 import { PollingUnitInspectionModal } from '@/components/public/PollingUnitInspectionModal';
 import { CandidateStandingsTable } from '@/components/public/CandidateStandingsTable';
+import { PublicDeclarationBanner } from '@/components/public/PublicDeclarationBanner';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
 import {
@@ -17,10 +18,9 @@ import {
   OYO_POLLING_UNITS,
   OYO_SENATORIAL_DISTRICTS,
   OYO_FEDERAL_CONSTITUENCIES,
-  MOCK_RESULTS,
-  MOCK_LGA_STATUS_ROWS,
   ELECTION_CANDIDATES_MAP,
   GUBERNATORIAL_CANDIDATES,
+  getCandidatesForElectionType,
   getLgasForSenatorialDistrict,
   getLgasForFederalConstituency,
   getWardsForLga,
@@ -35,6 +35,7 @@ import {
   calculateLgaVotes,
   getPuResultForInspection,
 } from '@/lib/results/pu-vote-calculator';
+import { computeDeclarationStatus } from '@/lib/results/declaration-engine';
 import {
   IconSearch,
   IconChevronRight,
@@ -47,7 +48,7 @@ function ResultsExplorerContent() {
   const [internalElectionId, setInternalElectionId] = useState<string>('elec-oyo-gov-2027');
   const selectedElectionId = qElection || internalElectionId;
 
-  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits, results } = useElectionData();
+  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits, results, declareElectionWinner, revokeElectionDeclaration, toggleAllPUsReturned } = useElectionData();
 
   // Geographic drill-down state
   const [selectedLgaId, setSelectedLgaId] = useState<string | null>(null);
@@ -63,16 +64,17 @@ function ResultsExplorerContent() {
   const currentElection =
     elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
 
-  // Candidates for current active election
-  const activeElectionCandidates = useMemo(() => {
-    return (
-      candidatesMap[currentElection.id] ??
-      ELECTION_CANDIDATES_MAP[currentElection.id] ??
-      GUBERNATORIAL_CANDIDATES
-    );
-  }, [candidatesMap, currentElection.id]);
+  // Determine if the viewer is an admin (role-based via storage fallback)
+  const isAdmin = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    try {
+      const stored = localStorage.getItem('oyo_session_role');
+      if (stored && ['OWNER', 'ADMIN', 'REVIEWER', 'SUPERVISOR'].includes(stored)) return true;
+    } catch { /* noop */ }
+    return false;
+  }, []);
 
-  // Complete reactive pool of all 4,783 Polling Units (from Supabase or local authoritative hierarchy)
+  // Complete reactive pool of all 6,289 Polling Units (from Supabase or local authoritative hierarchy)
   const allCurrentPus = useMemo(() => {
     return pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
   }, [pollingUnits]);
@@ -123,25 +125,169 @@ function ResultsExplorerContent() {
     return OYO_LGAS;
   }, [currentElection, districtFilter]);
 
-  // Filtered LGA status rows
+  // Dynamic calculation of verified votes per candidate directly from live submitted results
+  const activeElectionCandidates = useMemo(() => {
+    const baseCandidates = (
+      candidatesMap[currentElection.id] ??
+      ELECTION_CANDIDATES_MAP[currentElection.id] ??
+      getCandidatesForElectionType(currentElection.type, { electionId: currentElection.id })
+    ).map(c => ({ ...c }));
+
+    // Find all results matching current election scope
+    const electionResults = results.filter(
+      (r) => (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
+             (r.status !== 'REJECTED')
+    );
+
+    // If there are real submitted results in the live store, aggregate dynamically
+    if (electionResults.length > 0) {
+      const tallyByCandidate: Record<string, number> = {};
+      const tallyByParty: Record<string, number> = {};
+      baseCandidates.forEach((c) => {
+        tallyByCandidate[c.id] = 0;
+        tallyByParty[c.partyAcronym.toUpperCase()] = 0;
+      });
+
+      electionResults.forEach((r) => {
+        if (Array.isArray(r.entries)) {
+          r.entries.forEach((e) => {
+            const votes = Number(e.votes) || 0;
+            const partyCode = (e.party?.abbreviation || e.party_id || '').toUpperCase().replace('PARTY-', '');
+            if (e.candidate_id && tallyByCandidate[e.candidate_id] !== undefined) {
+              tallyByCandidate[e.candidate_id] += votes;
+            } else if (partyCode && tallyByParty[partyCode] !== undefined) {
+              tallyByParty[partyCode] += votes;
+            }
+          });
+        }
+      });
+
+      const totalValid = baseCandidates.reduce((sum, c) => {
+        const cVotes = (tallyByCandidate[c.id] || 0) + (tallyByParty[c.partyAcronym.toUpperCase()] || 0);
+        return sum + cVotes;
+      }, 0);
+
+      return baseCandidates.map((c) => {
+        const candVotes = (tallyByCandidate[c.id] || 0) + (tallyByParty[c.partyAcronym.toUpperCase()] || 0);
+        return {
+          ...c,
+          verifiedVotes: candVotes,
+          percentageShare: totalValid > 0 ? Number(((candVotes / totalValid) * 100).toFixed(1)) : 0,
+          evidenceSheetsCount: electionResults.length,
+          lastUpdated: 'Live Audit Reconciled',
+        };
+      });
+    }
+
+    // Baseline when 0 returns have been submitted: explicitly 0 votes and 0% share
+    return baseCandidates.map((c) => ({
+      ...c,
+      verifiedVotes: 0,
+      percentageShare: 0,
+      lgasLeadingCount: 0,
+      evidenceSheetsCount: 0,
+      lastUpdated: 'Awaiting returns',
+    }));
+  }, [candidatesMap, currentElection.id, currentElection.type, results]);
+
+  // Dynamic Live Metrics (Eligible PUs, PUs Reporting, Coverage %, Verified Returns)
+  const liveElectionMetrics = useMemo(() => {
+    // Determine eligible PUs for current election scope
+    let eligiblePus = allCurrentPus;
+    if (currentElection.type === 'SENATORIAL' || currentElection.id.includes('sen')) {
+      const lgaIds = new Set(eligibleLgas.map(l => l.id));
+      eligiblePus = allCurrentPus.filter(p => lgaIds.has(p.lga_id));
+    } else if (currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' || currentElection.id.includes('rep')) {
+      const lgaIds = new Set(eligibleLgas.map(l => l.id));
+      eligiblePus = allCurrentPus.filter(p => lgaIds.has(p.lga_id));
+    }
+    const totalEligible = eligiblePus.length > 0 ? eligiblePus.length : (currentElection.totalEligiblePUs || 6289);
+
+    const eligiblePuIds = new Set(eligiblePus.map(p => p.id).concat(eligiblePus.map(p => p.code || '')));
+    const reportingResults = results.filter(
+      r => (eligiblePuIds.has(r.polling_unit_id) || eligiblePuIds.size === 0) &&
+           (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
+           (r.status !== 'REJECTED')
+    );
+
+    const distinctReportingPuIds = new Set(reportingResults.map(r => r.polling_unit_id));
+    const pusReporting = distinctReportingPuIds.size;
+    const coveragePercentage = totalEligible > 0 ? Number(((pusReporting / totalEligible) * 100).toFixed(1)) : 0;
+    const verifiedReturns = reportingResults.filter(
+      r => r.verification_level === 'PUBLISHED' ||
+           r.verification_level === 'ORGANISATION_REVIEWED' ||
+           r.status === 'APPROVED' ||
+           r.status === 'SYSTEM_VERIFIED'
+    ).length;
+    const underReview = reportingResults.filter(
+      r => r.status === 'UNDER_REVIEW' ||
+           r.status === 'SUBMITTED' ||
+           r.status === 'QUEUED' ||
+           r.verification_level === 'AGENT_REPORTED'
+    ).length;
+    const openDiscrepancies = reportingResults.filter(
+      r => r.status === 'CLARIFICATION_REQUIRED' ||
+           r.status === 'REJECTED' ||
+           Boolean(r.has_mathematical_discrepancy)
+    ).length;
+
+    return {
+      totalEligible,
+      pusReporting,
+      coveragePercentage,
+      verifiedReturns,
+      underReview,
+      openDiscrepancies,
+    };
+  }, [allCurrentPus, eligibleLgas, currentElection, results]);
+
+  // Declaration status computed dynamically from active live election & candidates
+  const declarationAnalysis = useMemo(() => {
+    if (!activeElectionCandidates || activeElectionCandidates.length === 0) return null;
+    const totalValidVotes = activeElectionCandidates.reduce((sum, c) => sum + c.verifiedVotes, 0);
+    const dynamicElection = {
+      ...currentElection,
+      totalEligiblePUs: liveElectionMetrics.totalEligible,
+      pusReporting: liveElectionMetrics.pusReporting,
+      coveragePercentage: liveElectionMetrics.coveragePercentage,
+    };
+    return computeDeclarationStatus(dynamicElection, activeElectionCandidates, totalValidVotes, Boolean(currentElection.isDeclared));
+  }, [currentElection, activeElectionCandidates, liveElectionMetrics]);
+
+  // Filtered LGA status rows purely derived from real submitted results & authoritative PUs
   const filteredLgaRows = useMemo(() => {
     return eligibleLgas.map((lga) => {
       const lgaPUs = allCurrentPus.filter((p) => p.lga_id === lga.id);
       const lgaVotes = calculateLgaVotes(lga, currentElection.id, lgaPUs, activeElectionCandidates, results);
-      const row = MOCK_LGA_STATUS_ROWS.find((r) => r.lga.id === lga.id);
+      const lgaPuIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
+      const lgaResults = results.filter(
+        (r) => (lgaPuIds.has(r.polling_unit_id) || lgaPuIds.has((r.polling_unit as any)?.id || '')) &&
+               (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
+               (r.status !== 'REJECTED')
+      );
+      const reportingPUsCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
+      const verifiedCount = lgaResults.filter(
+        (r) => r.verification_level === 'PUBLISHED' ||
+               r.verification_level === 'ORGANISATION_REVIEWED' ||
+               r.status === 'APPROVED' ||
+               r.status === 'SYSTEM_VERIFIED'
+      ).length;
+      const incidentsCount = lgaResults.filter(
+        (r) => r.status === 'CLARIFICATION_REQUIRED' || Boolean(r.has_mathematical_discrepancy)
+      ).length;
 
       return {
         lga,
-        total_pus: lgaPUs.length || row?.total_pus || 140,
-        covered_pus: lgaPUs.length || row?.covered_pus || 140,
-        active_agents: lgaPUs.length || row?.active_agents || 140,
-        checked_in: lgaPUs.length || row?.checked_in || 140,
-        incidents_count: row?.incidents_count || 0,
-        emergencies_count: row?.emergencies_count || 0,
-        results_received: lgaPUs.length || row?.results_received || 140,
-        verified_results: lgaPUs.length || row?.verified_results || 140,
-        turnout_rate: `${lgaVotes.turnoutPercentage}%`,
-        status: 'OPTIMAL' as const,
+        total_pus: lgaPUs.length,
+        covered_pus: reportingPUsCount,
+        active_agents: reportingPUsCount,
+        checked_in: reportingPUsCount,
+        incidents_count: incidentsCount,
+        emergencies_count: 0,
+        results_received: reportingPUsCount,
+        verified_results: verifiedCount,
+        turnout_rate: lgaVotes.turnoutPercentage > 0 ? `${lgaVotes.turnoutPercentage}%` : '0.0%',
+        status: incidentsCount > 0 ? ('ATTENTION' as const) : ('OPTIMAL' as const),
         lgaVotes,
       };
     }).filter((row) => {
@@ -166,7 +312,7 @@ function ResultsExplorerContent() {
     return allCurrentWards.filter((w) => w.lga_id === selectedLgaId);
   }, [allCurrentWards, selectedLgaId]);
 
-  // Polling units for selected Ward or LGA (All 4,783 units)
+  // Polling units for selected Ward or LGA (All 6,289 units)
   const availablePUs = useMemo(() => {
     let pus: PollingUnit[] = [];
     if (selectedWardId) {
@@ -427,7 +573,7 @@ function ResultsExplorerContent() {
                   letterSpacing: '-0.02em',
                 }}
               >
-                {currentElection.totalEligiblePUs.toLocaleString()}
+                {liveElectionMetrics.totalEligible.toLocaleString()}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
                 INEC registered scope
@@ -458,10 +604,10 @@ function ResultsExplorerContent() {
                   letterSpacing: '-0.02em',
                 }}
               >
-                {currentElection.pusReporting.toLocaleString()}
+                {liveElectionMetrics.pusReporting.toLocaleString()}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--color-mustard, #C99A27)', fontWeight: 600, marginTop: 4 }}>
-                {currentElection.coveragePercentage}% distinct PUs reporting
+                {liveElectionMetrics.coveragePercentage}% distinct PUs reporting
               </div>
             </div>
 
@@ -488,7 +634,7 @@ function ResultsExplorerContent() {
                   letterSpacing: '-0.02em',
                 }}
               >
-                {currentElection.organisationVerifiedResults.toLocaleString()}
+                {liveElectionMetrics.verifiedReturns.toLocaleString()}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
                 Form EC8A &amp; math passed
@@ -518,7 +664,7 @@ function ResultsExplorerContent() {
                   letterSpacing: '-0.02em',
                 }}
               >
-                {currentElection.underReviewCount.toLocaleString()}
+                {liveElectionMetrics.underReview.toLocaleString()}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
                 Verification queue
@@ -548,7 +694,7 @@ function ResultsExplorerContent() {
                   letterSpacing: '-0.02em',
                 }}
               >
-                {currentElection.openDiscrepancies}
+                {liveElectionMetrics.openDiscrepancies}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--color-status-critical, #9E2A2B)', fontWeight: 600, marginTop: 4 }}>
                 Publicly flagged &amp; quarantined
@@ -556,12 +702,39 @@ function ResultsExplorerContent() {
             </div>
           </div>
 
-          {/* C. CANDIDATE STANDINGS TABLE */}
+          {/* C. DECLARATION BANNER + CANDIDATE STANDINGS TABLE */}
+          {/* Declaration Banner — appears above standings when live */}
+          {declarationAnalysis && (
+            <div style={{ marginBottom: 24 }}>
+              <PublicDeclarationBanner
+                analysis={declarationAnalysis}
+                isAdmin={isAdmin}
+                onAdminDeclareClick={() => {
+                  if (declarationAnalysis?.isDeclared) {
+                    revokeElectionDeclaration(currentElection.id);
+                  } else {
+                    declareElectionWinner(
+                      currentElection.id,
+                      declarationAnalysis?.leadingCandidate
+                        ? `${declarationAnalysis.leadingCandidate.candidateName} (${declarationAnalysis.leadingCandidate.partyAcronym})`
+                        : undefined
+                    );
+                  }
+                }}
+                onAdminToggleAllReturned={() => toggleAllPUsReturned(currentElection.id)}
+              />
+            </div>
+          )}
+
           <div style={{ marginBottom: 32 }}>
             <CandidateStandingsTable
-              candidates={candidatesMap[currentElection.id] ?? ELECTION_CANDIDATES_MAP[currentElection.id] ?? []}
+              candidates={activeElectionCandidates}
               electionName={currentElection.name}
-              coveragePercentage={currentElection.coveragePercentage}
+              coveragePercentage={liveElectionMetrics.coveragePercentage}
+              isIncomplete={!declarationAnalysis?.isAllReturned}
+              declarationStatus={declarationAnalysis?.status}
+              isAllReturned={declarationAnalysis?.isAllReturned ?? false}
+              isDeclared={declarationAnalysis?.isDeclared ?? false}
             />
           </div>
 
@@ -814,35 +987,41 @@ function ResultsExplorerContent() {
                           </td>
 
                           <td style={{ padding: '14px 16px' }}>
-                            <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                              <span
-                                style={{
-                                  backgroundColor: lead.partyColour + '20',
-                                  color: lead.partyColour,
-                                  border: `1px solid ${lead.partyColour}40`,
-                                  padding: '2px 8px',
-                                  borderRadius: 'var(--radius-pill, 9999px)',
-                                  fontWeight: 750,
-                                  fontSize: '11px',
-                                  fontFamily: 'var(--font-mono, monospace)',
-                                }}
-                              >
-                                {lead.partyAcronym}
+                            {lead.votes > 0 ? (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
+                                <span
+                                  style={{
+                                    backgroundColor: lead.partyColour + '20',
+                                    color: lead.partyColour,
+                                    border: `1px solid ${lead.partyColour}40`,
+                                    padding: '2px 8px',
+                                    borderRadius: 'var(--radius-pill, 9999px)',
+                                    fontWeight: 750,
+                                    fontSize: '11px',
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                  }}
+                                >
+                                  {lead.partyAcronym}
+                                </span>
+                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                  {lead.candidateName}
+                                </span>
+                                <span
+                                  style={{
+                                    fontFamily: 'var(--font-mono, monospace)',
+                                    fontWeight: 700,
+                                    color: 'var(--color-status-verified, #1F6B38)',
+                                    fontSize: '11.5px',
+                                  }}
+                                >
+                                  {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
+                                </span>
+                              </div>
+                            ) : (
+                              <span style={{ fontSize: '12px', color: 'var(--text-muted, #8C8278)' }}>
+                                Awaiting PU returns
                               </span>
-                              <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
-                                {lead.candidateName}
-                              </span>
-                              <span
-                                style={{
-                                  fontFamily: 'var(--font-mono, monospace)',
-                                  fontWeight: 700,
-                                  color: 'var(--color-status-verified, #1F6B38)',
-                                  fontSize: '11.5px',
-                                }}
-                              >
-                                {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
-                              </span>
-                            </div>
+                            )}
                           </td>
 
                           <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)' }}>
@@ -963,35 +1142,41 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 16px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                                <span
-                                  style={{
-                                    backgroundColor: lead.partyColour + '20',
-                                    color: lead.partyColour,
-                                    border: `1px solid ${lead.partyColour}40`,
-                                    padding: '2px 8px',
-                                    borderRadius: 'var(--radius-pill, 9999px)',
-                                    fontWeight: 750,
-                                    fontSize: '11px',
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                  }}
-                                >
-                                  {lead.partyAcronym}
+                              {lead.votes > 0 ? (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                                  <span
+                                    style={{
+                                      backgroundColor: lead.partyColour + '20',
+                                      color: lead.partyColour,
+                                      border: `1px solid ${lead.partyColour}40`,
+                                      padding: '2px 8px',
+                                      borderRadius: 'var(--radius-pill, 9999px)',
+                                      fontWeight: 750,
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                    }}
+                                  >
+                                    {lead.partyAcronym}
+                                  </span>
+                                  <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                    {lead.candidateName}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                      fontWeight: 700,
+                                      color: 'var(--color-status-verified, #1F6B38)',
+                                      fontSize: '11.5px',
+                                    }}
+                                  >
+                                    {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
+                                  </span>
+                                </div>
+                              ) : (
+                                <span style={{ fontSize: '12px', color: 'var(--text-muted, #8C8278)' }}>
+                                  Awaiting PU returns
                                 </span>
-                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
-                                  {lead.candidateName}
-                                </span>
-                                <span
-                                  style={{
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                    fontWeight: 700,
-                                    color: 'var(--color-status-verified, #1F6B38)',
-                                    fontSize: '11.5px',
-                                  }}
-                                >
-                                  {lead.votes.toLocaleString()} ({lead.sharePercentage}%)
-                                </span>
-                              </div>
+                              )}
                             </td>
 
                             <td style={{ padding: '14px 16px' }}>
@@ -1016,7 +1201,14 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'center' }}>
-                              <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                              {(() => {
+    const wardPuIds = new Set(wardPUs.map(p => p.id).concat(wardPUs.map(p => p.code || '')));
+    const wardResults = results.filter(r => wardPuIds.has(r.polling_unit_id));
+    if (wardResults.length === 0) return <VerificationBadge status="NO_REPORT_RECEIVED" size="sm" />;
+    if (wardResults.some(r => r.status === 'CLARIFICATION_REQUIRED' || r.has_mathematical_discrepancy)) return <VerificationBadge status="DISCREPANCY_DETECTED" size="sm" />;
+    if (wardResults.every(r => r.status === 'APPROVED' || r.verification_level === 'PUBLISHED')) return <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />;
+    return <VerificationBadge status="UNDER_REVIEW" size="sm" />;
+  })()}
                             </td>
 
                             <td style={{ padding: '14px 20px', textAlign: 'right' }}>
@@ -1136,35 +1328,41 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 16px' }}>
-                              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                                <span
-                                  style={{
-                                    backgroundColor: lead.partyColour + '20',
-                                    color: lead.partyColour,
-                                    border: `1px solid ${lead.partyColour}40`,
-                                    padding: '2px 8px',
-                                    borderRadius: 'var(--radius-pill, 9999px)',
-                                    fontWeight: 750,
-                                    fontSize: '11px',
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                  }}
-                                >
-                                  {lead.partyAcronym}
+                              {lead.votes > 0 ? (
+                                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                                  <span
+                                    style={{
+                                      backgroundColor: lead.partyColour + '20',
+                                      color: lead.partyColour,
+                                      border: `1px solid ${lead.partyColour}40`,
+                                      padding: '2px 8px',
+                                      borderRadius: 'var(--radius-pill, 9999px)',
+                                      fontWeight: 750,
+                                      fontSize: '11px',
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                    }}
+                                  >
+                                    {lead.partyAcronym}
+                                  </span>
+                                  <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
+                                    {lead.candidateName.split(' ')[0]}
+                                  </span>
+                                  <span
+                                    style={{
+                                      fontFamily: 'var(--font-mono, monospace)',
+                                      fontWeight: 700,
+                                      color: 'var(--color-status-verified, #1F6B38)',
+                                      fontSize: '11.5px',
+                                    }}
+                                  >
+                                    {lead.votes} ({lead.sharePercentage}%)
+                                  </span>
+                                </div>
+                              ) : (
+                                <span style={{ fontSize: '12px', color: 'var(--text-muted, #8C8278)' }}>
+                                  Pending return
                                 </span>
-                                <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)', fontSize: '12px' }}>
-                                  {lead.candidateName.split(' ')[0]}
-                                </span>
-                                <span
-                                  style={{
-                                    fontFamily: 'var(--font-mono, monospace)',
-                                    fontWeight: 700,
-                                    color: 'var(--color-status-verified, #1F6B38)',
-                                    fontSize: '11.5px',
-                                  }}
-                                >
-                                  {lead.votes} ({lead.sharePercentage}%)
-                                </span>
-                              </div>
+                              )}
                             </td>
 
                             <td style={{ padding: '14px 16px' }}>
@@ -1189,7 +1387,13 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'center' }}>
-                              <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />
+                              {(() => {
+                                const puResult = results.find(r => r.polling_unit_id === pu.id || r.polling_unit_id === pu.code);
+                                if (!puResult) return <VerificationBadge status="NO_REPORT_RECEIVED" size="sm" />;
+                                if (puResult.status === 'APPROVED' || puResult.verification_level === 'PUBLISHED') return <VerificationBadge status="ORGANISATION_VERIFIED" size="sm" />;
+                                if (puResult.status === 'CLARIFICATION_REQUIRED' || puResult.has_mathematical_discrepancy) return <VerificationBadge status="DISCREPANCY_DETECTED" size="sm" />;
+                                return <VerificationBadge status="UNDER_REVIEW" size="sm" />;
+                              })()}
                             </td>
 
                             <td style={{ padding: '14px 20px', textAlign: 'right' }}>

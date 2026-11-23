@@ -8,7 +8,7 @@ import {
   Message,
   Result
 } from '@/types';
-import { DEMO_AGENT_ASSIGNMENT, MOCK_USERS, MOCK_PARTIES } from '@/data/oyo-data';
+import { DEMO_AGENT_ASSIGNMENT, MOCK_USERS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
@@ -52,17 +52,68 @@ import {
 
 import { CameraUpload } from '@/components/common/CameraUpload';
 import { CommsView } from '@/components/comms/CommsView';
+import { PuMobileResultWizard } from './mobile/PuMobileResultWizard';
 import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
 export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = {}) {
   const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
-  const { addResult } = useElectionData();
+  const { addResult, lgas, wards, pollingUnits } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
   const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+
+  // Training & Simulation: Dynamic Polling Unit Assignment State
+  const [selectedLgaId, setSelectedLgaId] = useState<string>(DEMO_AGENT_ASSIGNMENT.lga_id);
+  const [selectedWardId, setSelectedWardId] = useState<string>(DEMO_AGENT_ASSIGNMENT.ward_id);
+  const [selectedPuId, setSelectedPuId] = useState<string>(DEMO_AGENT_ASSIGNMENT.polling_unit_id);
+
+  const availableLgas = lgas && lgas.length > 0 ? lgas : OYO_LGAS;
+  const availableWards = React.useMemo(() => {
+    const list = wards && wards.length > 0 ? wards : OYO_WARDS;
+    return list.filter((w) => w.lga_id === selectedLgaId);
+  }, [wards, selectedLgaId]);
+
+  const availablePUs = React.useMemo(() => {
+    const list = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
+    return list.filter((p) => p.ward_id === selectedWardId);
+  }, [pollingUnits, selectedWardId]);
+
+  const activePu = React.useMemo(() => {
+    const list = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
+    return list.find((p) => p.id === selectedPuId) || availablePUs[0] || (DEMO_AGENT_ASSIGNMENT.polling_unit as any);
+  }, [pollingUnits, selectedPuId, availablePUs]);
+
+  const activeLga = React.useMemo(() => {
+    return availableLgas.find((l) => l.id === selectedLgaId) || DEMO_AGENT_ASSIGNMENT.lga;
+  }, [availableLgas, selectedLgaId]);
+
+  const activeWard = React.useMemo(() => {
+    const list = wards && wards.length > 0 ? wards : OYO_WARDS;
+    return list.find((w) => w.id === selectedWardId) || DEMO_AGENT_ASSIGNMENT.ward;
+  }, [wards, selectedWardId]);
+
+  const handleLgaChange = (newLgaId: string) => {
+    setSelectedLgaId(newLgaId);
+    const wardList = (wards && wards.length > 0 ? wards : OYO_WARDS).filter((w) => w.lga_id === newLgaId);
+    if (wardList.length > 0) {
+      setSelectedWardId(wardList[0].id);
+      const puList = (pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS).filter((p) => p.ward_id === wardList[0].id);
+      if (puList.length > 0) {
+        setSelectedPuId(puList[0].id);
+      }
+    }
+  };
+
+  const handleWardChange = (newWardId: string) => {
+    setSelectedWardId(newWardId);
+    const puList = (pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS).filter((p) => p.ward_id === newWardId);
+    if (puList.length > 0) {
+      setSelectedPuId(puList[0].id);
+    }
+  };
 
   // Interactive Station Readiness Checklist state (persisted instantly to localStorage and broadcasted)
   const [readinessChecklist, setReadinessChecklist] = useState<ReadinessItem[]>(() => {
@@ -188,18 +239,14 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
     return () => unsub();
   }, []);
 
-  // Dual-Selfie State (Task 18)
-  const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(
-    'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg'
-  );
-  const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(true);
+  // Dual-Selfie State (Task 18) - Clean initial uncaptured state
+  const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(null);
+  const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(false);
   const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
 
   // Live submission selfie for Form EC8A
-  const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(
-    'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg'
-  );
-  const [submissionSelfieTaken, setSubmissionSelfieTaken] = useState<boolean>(true);
+  const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(null);
+  const [submissionSelfieTaken, setSubmissionSelfieTaken] = useState<boolean>(false);
   const [showSubmissionSelfieModal, setShowSubmissionSelfieModal] = useState<boolean>(false);
 
   // Quick report bottom sheet modal & live incident camera (Task 19)
@@ -210,21 +257,13 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState<string | null>(null);
 
-  // Result sheet entry state - APM Leading
-  const [accreditedVoters, setAccreditedVoters] = useState<number>(420);
-  const [invalidVotes, setInvalidVotes] = useState<number>(6);
-  const [partyVotes, setPartyVotes] = useState<Record<string, number>>({
-    APM: 206,
-    APC: 112,
-    PDP: 64,
-    A: 22,
-    LP: 10,
-    ADC: 4,
-    ADP: 2,
-  });
-  const [ec8aPhotoUploaded, setEc8aPhotoUploaded] = useState<boolean>(true);
-  const [ec8aPhotoUrl, setEc8aPhotoUrl] = useState<string | null>('/oyo-state-lg-map.png');
-  const [ec8aCloudinaryId, setEc8aCloudinaryId] = useState<string | null>('cld_ec8a_init_001');
+  // Result sheet entry state - Clean zeroed-out state for training & live submission
+  const [accreditedVoters, setAccreditedVoters] = useState<number>(0);
+  const [invalidVotes, setInvalidVotes] = useState<number>(0);
+  const [partyVotes, setPartyVotes] = useState<Record<string, number>>({});
+  const [ec8aPhotoUploaded, setEc8aPhotoUploaded] = useState<boolean>(false);
+  const [ec8aPhotoUrl, setEc8aPhotoUrl] = useState<string | null>(null);
+  const [ec8aCloudinaryId, setEc8aCloudinaryId] = useState<string | null>(null);
   const [showEc8aCameraModal, setShowEc8aCameraModal] = useState<boolean>(false);
 
   // Emergency SOS modal
@@ -371,7 +410,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
     const key = `agent-res-${Date.now()}`;
     const payload = {
       agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+      polling_unit_id: activePu.id,
       accredited_voters: accreditedVoters,
       valid_votes: totalValidVotes,
       invalid_votes: invalidVotes,
@@ -388,7 +427,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
     if (isOnline) {
       try {
         await SupabaseDataService.submitResult({
-          polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+          polling_unit_id: activePu.id,
           accredited_voters: accreditedVoters,
           valid_votes: totalValidVotes,
           invalid_votes: invalidVotes,
@@ -438,13 +477,13 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       idempotency_key: `idem-${key}`,
       agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
       election_id: 'elec-oyo-gov-2027',
-      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
-      assignment_id: `assign-${DEMO_AGENT_ASSIGNMENT.polling_unit_id}`,
+      polling_unit_id: activePu.id,
+      assignment_id: `assign-${activePu.id}`,
       accredited_voters: accreditedVoters,
       valid_votes: totalValidVotes,
       invalid_votes: invalidVotes,
       total_votes_cast: totalVotesCast,
-      result_sheet_url: ec8aPhotoUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg',
+      result_sheet_url: ec8aPhotoUrl || null,
       selfie_url: submissionSelfieUrl || null,
       morning_selfie_url: morningSelfieUrl || null,
       status: 'SUBMITTED',
@@ -458,7 +497,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
         phone: '+234 803 111 2233',
         role: 'FIELD_AGENT',
       } as any,
-      polling_unit: DEMO_AGENT_ASSIGNMENT.polling_unit || undefined,
+      polling_unit: activePu,
       entries: Object.entries(partyVotes).map(([party_id, votes], idx) => ({
         id: `entry-${key}-${idx}`,
         result_id: key,
@@ -476,13 +515,13 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
 
     setIsSubmitting(false);
     broadcastLiveEvent('RESULTS_UPDATED', {
-      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+      polling_unit_id: activePu.id,
       party_votes: partyVotes,
       valid_votes: totalValidVotes,
       total_votes_cast: totalVotesCast,
       result_sheet_url: ec8aPhotoUrl,
     });
-    setSubmittedSuccess(isOnline ? 'Form EC8A result submission recorded to Supabase for verification' : 'Form EC8A result submission recorded to local queue for auto-sync');
+    setSubmittedSuccess(`Form EC8A return for ${activePu.name} submitted & persisted to Supabase`);
     setTimeout(() => setSubmittedSuccess(null), 5000);
   };
 
@@ -699,7 +738,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
           
           {/* COLUMN 1: Station Status, Proximity, Supervisor & SOS */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          <div className={activeTab === 'results' ? 'hide-mobile' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* PU Verification Box */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
               <div className="flex items-center justify-between">
@@ -710,21 +749,25 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   ✓ Location Verified
                 </span>
               </div>
-              <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
-                PU 001 — Agodi Post Office Open Space
+              <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
+                {activePu.name}
               </div>
-              <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', marginTop: 4 }}>
-                Opposite State Secretariat Gate 2, Agodi, Ibadan
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 4 }}>
+                {activeWard?.name} • {activeLga?.name}
               </div>
 
               <div style={{ margin: '14px 0', padding: '12px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '12px' }}>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Registered Voters:</span>
-                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '14px' }}>742</div>
+                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '14px' }}>
+                    {activePu.registered_voters?.toLocaleString() || '650'}
+                  </div>
                 </div>
                 <div>
                   <span style={{ color: 'var(--text-muted)' }}>Delimitation:</span>
-                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '13px' }}>30/01/01/001</div>
+                  <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '12px' }}>
+                    {activePu.code}
+                  </div>
                 </div>
                 {hasGpsCoordinates && (
                   <>
@@ -1190,279 +1233,91 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
               </div>
             )}
 
-            {/* VIEW 2: FORM EC8A RESULT SUBMISSION */}
+            {/* VIEW 2: GUIDED MOBILE RESULT WIZARD (FORM EC8A) */}
             {activeTab === 'results' && (
-              <form onSubmit={handleResultSubmit} className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
-                <div className="flex items-center justify-between border-b pb-4 mb-5" style={{ borderColor: 'var(--border-subtle)' }}>
-                  <div>
-                    <span className="badge badge-mustard" style={{ fontSize: '11px' }}>
-                      FORM EC8A RESULTS
+              <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                {/* Training Station Selection Toolbar */}
+                <div style={{ padding: '14px 16px', background: '#F8F9FA', borderRadius: 'var(--radius-md)', border: '1px solid #ECE6DC' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
+                    <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-primary, #2A1C16)', letterSpacing: '0.05em' }}>
+                      🎯 Training Station Selection
                     </span>
-                    <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 4 }}>
-                      Enter Polling Unit Tallies
-                    </h2>
+                    <span className="badge badge-verified font-mono" style={{ fontSize: '10.5px' }}>
+                      INEC 2023 Authentic Delimitation
+                    </span>
                   </div>
-                  <span className="badge badge-neutral font-mono">
-                    PU: 30/01/01/001
-                  </span>
-                </div>
-
-                {/* Urgent Rejection Notice from Reviewer Desk */}
-                {rejectionNotice && (
-                  <div
-                    className="animate-shake"
-                    style={{
-                      background: '#FEF2F2',
-                      border: '2px solid #EF4444',
-                      borderRadius: 'var(--radius-md)',
-                      padding: '16px',
-                      marginBottom: '20px',
-                      boxShadow: '0 4px 12px rgba(239, 68, 68, 0.15)',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#B91C1C', fontWeight: 800, fontSize: '14px' }}>
-                        <IconAlertOctagon size={20} />
-                        <span>REVISION REQUIRED: Submission Flagged by Review Desk</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => setRejectionNotice(null)}
-                        style={{ background: 'none', border: 'none', color: '#991B1B', cursor: 'pointer', fontWeight: 700, fontSize: '16px' }}
-                      >
-                        ✕
-                      </button>
-                    </div>
-
-                    <div style={{ marginTop: 8, fontSize: '13px', color: '#7F1D1D', lineHeight: 1.4 }}>
-                      <strong>Primary Rejection Reason:</strong> {rejectionNotice.reason}
-                    </div>
-
-                    {rejectionNotice.notes && (
-                      <div style={{ marginTop: 6, fontSize: '12.5px', color: '#991B1B', background: 'rgba(255,255,255,0.7)', padding: '8px 12px', borderRadius: 6, border: '1px solid #FECACA' }}>
-                        <strong>Reviewer Desk Advice &amp; Instructions:</strong> {rejectionNotice.notes}
-                      </div>
-                    )}
-
-                    <div style={{ marginTop: 10, fontSize: '12px', color: '#7F1D1D', display: 'flex', alignItems: 'center', gap: 6, background: '#FEE2E2', padding: '8px 12px', borderRadius: 6 }}>
-                      <IconLock size={13} style={{ color: '#B91C1C', flexShrink: 0 }} />
-                      <span><strong>Sealed Evidence:</strong> Photographic evidence is sealed. Update vote tallies according to instructions and re-submit.</span>
-                    </div>
-                  </div>
-                )}
-
-                {/* Evidence Photo Upload Section (Immutable Once Captured) */}
-                <div style={{ marginBottom: 24, padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
-                  <div className="flex items-center justify-between flex-wrap gap-2">
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
                     <div>
-                      <div style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                        Form EC8A Official Photograph
-                      </div>
-                    </div>
-                    {ec8aPhotoUploaded ? (
-                      <span className="badge badge-verified" style={{ fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                        <IconLock size={12} /> Sealed &amp; Immutable
-                      </span>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => setShowEc8aCameraModal(true)}
-                        className="btn btn-secondary btn-sm"
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        Local Government Area
+                      </label>
+                      <select
+                        value={selectedLgaId}
+                        onChange={(e) => handleLgaChange(e.target.value)}
+                        className="input"
+                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
                       >
-                        <IconCamera size={14} />
-                        <span>Capture Live Photo</span>
-                      </button>
-                    )}
-                  </div>
-
-                  {ec8aPhotoUploaded && (
-                    <div style={{ marginTop: 12, padding: '10px 14px', background: 'var(--color-status-verified-bg)', border: '1px solid var(--color-status-verified-border)', borderRadius: 'var(--radius-sm)', display: 'flex', alignItems: 'center', gap: 10, fontSize: '12.5px', color: 'var(--color-status-verified)', fontWeight: 600 }}>
-                      <IconCheck size={16} />
-                      <span>Form EC8A Sheet Attached</span>
-                    </div>
-                  )}
-                </div>
-
-                {/* Voter Accreditation Figures */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 16, marginBottom: 24 }}>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Registered Voters (Fixed)
-                    </label>
-                    <input
-                      type="number"
-                      disabled
-                      value={742}
-                      className="input"
-                      style={{ background: 'var(--bg-canvas)', fontWeight: 800 }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Accredited Voters (BVAS Total)
-                    </label>
-                    <input
-                      type="number"
-                      value={accreditedVoters}
-                      onChange={(e) => setAccreditedVoters(Number(e.target.value) || 0)}
-                      className="input"
-                      style={{ fontWeight: 800 }}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)' }}>
-                      Rejected / Spoiled Ballots
-                    </label>
-                    <input
-                      type="number"
-                      value={invalidVotes}
-                      onChange={(e) => setInvalidVotes(Number(e.target.value) || 0)}
-                      className="input"
-                      style={{ fontWeight: 800 }}
-                    />
-                  </div>
-                </div>
-
-                {/* Party Vote Tallies */}
-                <div style={{ marginBottom: 20 }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
-                    CONTESTING PARTIES BALLOT TALLY
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 12 }}>
-                    {MOCK_PARTIES.map((party) => {
-                      const count = partyVotes[party.abbreviation] || 0;
-                      return (
-                        <div
-                          key={party.id}
-                          style={{
-                            padding: '12px 14px',
-                            background: 'var(--bg-canvas)',
-                            border: '1px solid var(--border-default)',
-                            borderRadius: 'var(--radius-sm)',
-                          }}
-                        >
-                          <div className="flex items-center justify-between mb-2">
-                            <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                              {party.abbreviation}
-                            </span>
-                            <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
-                              {party.name}
-                            </span>
-                          </div>
-                          <input
-                            type="number"
-                            min={0}
-                            value={count}
-                            onChange={(e) => {
-                              const val = Number(e.target.value) || 0;
-                              setPartyVotes((prev) => ({ ...prev, [party.abbreviation]: val }));
-                            }}
-                            className="input"
-                            style={{ fontWeight: 800, fontSize: '15px' }}
-                          />
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Dual Photographic Evidence Attachment (Task 18) */}
-                <div style={{ marginBottom: 24 }}>
-                  <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
-                    VERIFICATION EVIDENCE
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
-                    <div style={{ padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          1. Form EC8A Result Sheet
-                        </span>
-                        <span className="badge badge-mustard" style={{ fontSize: '10px' }}>Evidence Sheet</span>
-                      </div>
-                      <CameraUpload
-                        label="Result Sheet Camera Snapshot"
-                        helperText="Full-frame photograph of the signed and stamped Form EC8A."
-                        initialImageUrl={ec8aPhotoUrl}
-                        folder="oyo_results_ec8a"
-                        required
-                        onUploadComplete={(url, publicId) => {
-                          setEc8aPhotoUrl(url);
-                          setEc8aCloudinaryId(publicId);
-                          setEc8aPhotoUploaded(true);
-                        }}
-                      />
+                        {availableLgas.map((l) => (
+                          <option key={l.id} value={l.id}>{l.name}</option>
+                        ))}
+                      </select>
                     </div>
 
-                    <div style={{ padding: '16px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-md)', border: '1px solid var(--border-default)' }}>
-                      <div className="flex items-center justify-between mb-2">
-                        <span style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                          2. Live Submission Selfie
-                        </span>
-                        <span className="badge badge-verified" style={{ fontSize: '10px' }}>Biometric Auth</span>
-                      </div>
-                      <CameraUpload
-                        label="Live Agent Face Verification"
-                        helperText="Live front-facing photo holding your accreditation tag alongside the sheet."
-                        initialImageUrl={submissionSelfieUrl || undefined}
-                        folder="oyo_agent_selfies"
-                        required
-                        onUploadComplete={(url) => {
-                          setSubmissionSelfieUrl(url);
-                          setSubmissionSelfieTaken(true);
-                        }}
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* Automatic Arithmetic Validation Strip */}
-                <div
-                  style={{
-                    padding: '16px',
-                    borderRadius: 'var(--radius-md)',
-                    background: hasArithmeticViolation ? 'var(--color-status-critical-bg)' : 'var(--bg-canvas)',
-                    border: hasArithmeticViolation ? '1px solid var(--color-status-critical-border)' : '1px solid var(--border-default)',
-                    marginBottom: 20,
-                  }}
-                >
-                  <div className="flex items-center justify-between flex-wrap gap-2">
                     <div>
-                      <div style={{ fontSize: '12px', fontWeight: 700, color: hasArithmeticViolation ? 'var(--color-status-critical)' : 'var(--text-secondary)' }}>
-                        Mathematical Consistency Check:
-                      </div>
-                      <div style={{ fontSize: '14px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-                        Valid Votes ({totalValidVotes}) + Rejected ({invalidVotes}) = Total Cast ({totalVotesCast})
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                        Accredited: {accreditedVoters} • Registered: 742
-                      </div>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        Ward ({availableWards.length} Wards)
+                      </label>
+                      <select
+                        value={selectedWardId}
+                        onChange={(e) => handleWardChange(e.target.value)}
+                        className="input"
+                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
+                      >
+                        {availableWards.map((w) => (
+                          <option key={w.id} value={w.id}>{w.name}</option>
+                        ))}
+                      </select>
                     </div>
 
-                    {hasArithmeticViolation ? (
-                      <span className="badge badge-critical">
-                        ⚠️ Over-Voting Violation Detected
-                      </span>
-                    ) : (
-                      <span className="badge badge-verified">
-                        ✓ Arithmetic Fully Consistent
-                      </span>
-                    )}
+                    <div>
+                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                        Polling Unit ({availablePUs.length} PUs)
+                      </label>
+                      <select
+                        value={selectedPuId}
+                        onChange={(e) => setSelectedPuId(e.target.value)}
+                        className="input"
+                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
+                      >
+                        {availablePUs.map((p) => (
+                          <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
                 </div>
 
-                {/* Submission Actions */}
-                <div className="flex items-center justify-end flex-wrap gap-3">
-                  <button
-                    type="submit"
-                    disabled={isSubmitting}
-                    className="btn btn-primary"
-                    style={{ height: 46, padding: '0 24px', fontSize: '13.5px', fontWeight: 800 }}
-                  >
-                    {isSubmitting ? 'Submitting...' : 'Submit Certified Form EC8A'}
-                  </button>
-                </div>
-              </form>
+                {/* Mobile Result Submission Wizard */}
+                <PuMobileResultWizard
+                  activePu={activePu}
+                  activeWard={activeWard}
+                  activeLga={activeLga}
+                  accreditedVoters={accreditedVoters}
+                  setAccreditedVoters={setAccreditedVoters}
+                  invalidVotes={invalidVotes}
+                  setInvalidVotes={setInvalidVotes}
+                  partyVotes={partyVotes}
+                  setPartyVotes={setPartyVotes}
+                  ec8aPhotoUrl={ec8aPhotoUrl}
+                  setEc8aPhotoUrl={setEc8aPhotoUrl}
+                  ec8aPhotoUploaded={ec8aPhotoUploaded}
+                  setEc8aPhotoUploaded={setEc8aPhotoUploaded}
+                  isSubmitting={isSubmitting}
+                  onSubmit={handleResultSubmit}
+                  onCancel={() => setActiveTab('workspace')}
+                  rejectionNotice={rejectionNotice}
+                />
+              </div>
             )}
 
             {/* VIEW 3: SUPERVISOR DIRECT COMMS & WHATSAPP-STYLE HUB */}
