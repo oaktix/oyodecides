@@ -455,11 +455,7 @@ INSERT INTO candidates (
   54,
   'M',
   'FSLC, WAEC, B.Sc Economics, MBA',
-  492680,
-  52.41,
-  24,
-  'PROJECTED_WINNER',
-  3202
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-gov-apc-02',
@@ -470,11 +466,7 @@ INSERT INTO candidates (
   61,
   'M',
   'FSLC, WASC, LL.B, BL',
-  274310,
-  29.18,
-  6,
-  'VERIFIED_INDEPENDENT_TALLY',
-  3150
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-gov-pdp-03',
@@ -485,11 +477,7 @@ INSERT INTO candidates (
   66,
   'M',
   'FSLC, GCE, B.A History, MPA',
-  138400,
-  14.72,
-  3,
-  'VERIFIED_INDEPENDENT_TALLY',
-  2980
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-gov-a-04',
@@ -500,11 +488,7 @@ INSERT INTO candidates (
   48,
   'M',
   'FSLC, SSCE, HND Mass Comm',
-  24190,
-  2.57,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  1200
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-gov-lp-05',
@@ -515,11 +499,7 @@ INSERT INTO candidates (
   44,
   'M',
   'FSLC, SSCE, B.Sc Political Science',
-  10850,
-  1.15,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  850
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -542,11 +522,7 @@ INSERT INTO candidates (
   52,
   'M',
   'FSLC, WASC, B.Sc Computer Science',
-  134800,
-  54.80,
-  7,
-  'PROJECTED_WINNER',
-  1120
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-south-apc-02',
@@ -557,11 +533,7 @@ INSERT INTO candidates (
   46,
   'M',
   'FSLC, SSCE, B.Sc Economics, M.Sc Finance',
-  72400,
-  29.43,
-  2,
-  'VERIFIED_INDEPENDENT_TALLY',
-  1080
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-south-pdp-03',
@@ -572,11 +544,7 @@ INSERT INTO candidates (
   58,
   'M',
   'FSLC, WASC, B.Sc Civil Eng, FCA',
-  34200,
-  13.90,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  1020
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-south-accord-04',
@@ -587,11 +555,7 @@ INSERT INTO candidates (
   50,
   'M',
   'FSLC, SSCE, B.Sc Public Admin',
-  4600,
-  1.87,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  600
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -613,11 +577,7 @@ INSERT INTO candidates (
   45,
   'M',
   'FSLC, SSCE, B.Sc Business Admin',
-  128420,
-  54.83,
-  8,
-  'PROJECTED_WINNER',
-  1090
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-central-apc-02',
@@ -628,11 +588,7 @@ INSERT INTO candidates (
   62,
   'M',
   'FSLC, WASC, Ph.D Energy Studies',
-  68900,
-  29.42,
-  2,
-  'VERIFIED_INDEPENDENT_TALLY',
-  1050
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-central-pdp-03',
@@ -643,11 +599,7 @@ INSERT INTO candidates (
   64,
   'M',
   'FSLC, WASC, LL.B, BL',
-  31500,
-  13.45,
-  1,
-  'VERIFIED_INDEPENDENT_TALLY',
-  980
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-central-accord-04',
@@ -658,11 +610,7 @@ INSERT INTO candidates (
   49,
   'M',
   'FSLC, SSCE, HND Marketing',
-  5380,
-  2.30,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  550
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -684,11 +632,7 @@ INSERT INTO candidates (
   51,
   'M',
   'FSLC, SSCE, B.Sc Chemical Eng, Master of Business',
-  138540,
-  54.91,
-  9,
-  'PROJECTED_WINNER',
-  1025
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-north-apc-02',
@@ -699,11 +643,7 @@ INSERT INTO candidates (
   61,
   'M',
   'FSLC, WASC, B.Sc Accounting, Ph.D Public Policy',
-  71200,
-  28.22,
-  3,
-  'VERIFIED_INDEPENDENT_TALLY',
-  980
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-north-pdp-03',
@@ -714,11 +654,7 @@ INSERT INTO candidates (
   47,
   'M',
   'FSLC, SSCE, B.Sc Applied Geology',
-  37400,
-  14.82,
-  1,
-  'VERIFIED_INDEPENDENT_TALLY',
-  920
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-sen-north-accord-04',
@@ -729,11 +665,7 @@ INSERT INTO candidates (
   55,
   'M',
   'FSLC, SSCE, B.Sc Education',
-  5160,
-  2.05,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  480
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -755,11 +687,7 @@ INSERT INTO candidates (
   46,
   'M',
   'FSLC, SSCE, B.Sc Mass Comm',
-  34840,
-  54.27,
-  1,
-  'PROJECTED_WINNER',
-  380
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ibn-apc-02',
@@ -770,11 +698,7 @@ INSERT INTO candidates (
   53,
   'M',
   'FSLC, WASC, B.Sc Business Admin',
-  18920,
-  29.47,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  360
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ibn-pdp-03',
@@ -785,11 +709,7 @@ INSERT INTO candidates (
   44,
   'M',
   'FSLC, SSCE, B.Sc Economics',
-  8910,
-  13.88,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  310
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ibn-accord-04',
@@ -800,11 +720,7 @@ INSERT INTO candidates (
   50,
   'M',
   'FSLC, SSCE, HND Accounting',
-  1530,
-  2.38,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  180
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -826,11 +742,7 @@ INSERT INTO candidates (
   49,
   'M',
   'FSLC, SSCE, B.Sc Political Science',
-  39410,
-  53.77,
-  2,
-  'PROJECTED_WINNER',
-  395
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ne-se-apc-02',
@@ -841,11 +753,7 @@ INSERT INTO candidates (
   46,
   'M',
   'FSLC, WASC, B.Sc Business',
-  21640,
-  29.52,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  380
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ne-se-pdp-03',
@@ -856,11 +764,7 @@ INSERT INTO candidates (
   52,
   'M',
   'FSLC, SSCE, B.Sc Public Admin',
-  10530,
-  14.37,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  340
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 ),
 (
   'cand-rep-ne-se-accord-04',
@@ -871,11 +775,7 @@ INSERT INTO candidates (
   45,
   'M',
   'FSLC, SSCE, HND Mass Comm',
-  1710,
-  2.34,
-  0,
-  'VERIFIED_INDEPENDENT_TALLY',
-  190
+  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
 )
 ON CONFLICT (id) DO UPDATE SET
   full_name = EXCLUDED.full_name,
@@ -983,7 +883,7 @@ VALUES (
     "heroSubheadline": "Independent, evidence-backed digital election monitoring, observation and verification infrastructure for Oyo State.",
     "heroPrimaryCtaText": "Explore Verified Live Results",
     "heroSecondaryCtaText": "Open Situation Room Portal",
-    "heroStatusTicker": "33 LGAs Reporting • 4,783 Polling Units Under Continuous Surveillance",
+    "heroStatusTicker": "33 LGAs Reporting • 6,289 Polling Units Under Continuous Surveillance",
     "heroMarqueeAlert": "Certified Live Returns: Form EC8A Photographic Result Sheets Certified by Dual-Review Desk. APM candidates leading across all elections in Oyo State.",
     "breakingNewsEnabled": true,
     "breakingNewsText": "LIVE SENTINEL ADVISORY: Collation proceeding peacefully across all 33 Oyo State LGAs. Forensic math audits active on all incoming Form EC8A uploads. APM maintaining dominant leads.",
@@ -1036,39 +936,39 @@ ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, active = EXCLUDED.active;
 INSERT INTO lga_collation_status (
   lga_id, leading_party, leading_candidate, apm_votes, apc_votes, pdp_votes, accord_votes, turnout_rate, collation_status
 ) VALUES
-('lga-ibadan-north', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 34840, 18920, 8910, 1530, '64.8%', '100% COLLATED & CERTIFIED'),
-('lga-ibadan-ne', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 28450, 15200, 7120, 1200, '62.4%', '100% COLLATED & CERTIFIED'),
-('lga-ibadan-nw', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 22100, 11800, 5600, 950, '61.2%', '100% COLLATED & CERTIFIED'),
-('lga-ibadan-se', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 31200, 16800, 8100, 1400, '63.9%', '100% COLLATED & CERTIFIED'),
-('lga-ibadan-sw', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 36500, 19400, 9300, 1650, '65.1%', '100% COLLATED & CERTIFIED'),
-('lga-ido', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 24300, 13100, 6400, 1100, '59.8%', '100% COLLATED & CERTIFIED'),
-('lga-ibarapa-central', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 14200, 7600, 3800, 650, '58.4%', '100% COLLATED & CERTIFIED'),
-('lga-ibarapa-east', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 15800, 8400, 4100, 720, '57.9%', '100% COLLATED & CERTIFIED'),
-('lga-ibarapa-north', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 16400, 8800, 4300, 780, '58.2%', '100% COLLATED & CERTIFIED'),
-('lga-afijio', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 13200, 7100, 3500, 600, '60.5%', '100% COLLATED & CERTIFIED'),
-('lga-akinyele', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 27800, 14900, 7200, 1250, '63.2%', '100% COLLATED & CERTIFIED'),
-('lga-atiba', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 19400, 10400, 5100, 890, '61.7%', '100% COLLATED & CERTIFIED'),
-('lga-egbeda', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 29600, 15800, 7800, 1350, '64.0%', '100% COLLATED & CERTIFIED'),
-('lga-lagelu', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 23400, 12500, 6100, 1050, '62.1%', '100% COLLATED & CERTIFIED'),
-('lga-ogo-oluwa', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 12800, 6900, 3400, 580, '56.8%', '100% COLLATED & CERTIFIED'),
-('lga-oluyole', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 28900, 15500, 7600, 1300, '63.5%', '100% COLLATED & CERTIFIED'),
-('lga-ona-ara', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 21500, 11500, 5700, 980, '61.9%', '100% COLLATED & CERTIFIED'),
-('lga-oyo-east', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 18900, 10100, 4900, 850, '62.8%', '100% COLLATED & CERTIFIED'),
-('lga-oyo-west', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 17600, 9400, 4600, 790, '61.4%', '100% COLLATED & CERTIFIED'),
-('lga-surulere', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 14500, 7800, 3900, 660, '57.3%', '100% COLLATED & CERTIFIED'),
-('lga-atisbo', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 13900, 7400, 3700, 620, '55.9%', '100% COLLATED & CERTIFIED'),
-('lga-irepo', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 12400, 6600, 3300, 560, '54.8%', '100% COLLATED & CERTIFIED'),
-('lga-iseyin', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 26800, 14300, 7100, 1200, '63.1%', '100% COLLATED & CERTIFIED'),
-('lga-itesiwaju', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 11800, 6300, 3100, 530, '55.2%', '100% COLLATED & CERTIFIED'),
-('lga-iwajowa', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 12600, 6700, 3300, 570, '56.0%', '100% COLLATED & CERTIFIED'),
-('lga-kajola', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 18400, 9800, 4800, 830, '59.4%', '100% COLLATED & CERTIFIED'),
-('lga-ogbomoso-north', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 31500, 16900, 8300, 1420, '65.7%', '100% COLLATED & CERTIFIED'),
-('lga-ogbomoso-south', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 23200, 12400, 6100, 1040, '62.9%', '100% COLLATED & CERTIFIED'),
-('lga-olorunsogo', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 10900, 5800, 2900, 490, '53.6%', '100% COLLATED & CERTIFIED'),
-('lga-oorelope', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 11500, 6100, 3050, 520, '54.5%', '100% COLLATED & CERTIFIED'),
-('lga-oriire', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 14800, 7900, 3950, 670, '57.8%', '100% COLLATED & CERTIFIED'),
-('lga-saki-east', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 13500, 7200, 3600, 610, '56.3%', '100% COLLATED & CERTIFIED'),
-('lga-saki-west', 'APM', 'ADEKANMBI ABIMBOLA (APM)', 27400, 14600, 7300, 1240, '63.4%', '100% COLLATED & CERTIFIED')
+('lga-ibadan-north', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibadan-ne', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibadan-nw', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibadan-se', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibadan-sw', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ido', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibarapa-central', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibarapa-east', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ibarapa-north', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-afijio', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-akinyele', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-atiba', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-egbeda', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-lagelu', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ogo-oluwa', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-oluyole', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ona-ara', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-oyo-east', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-oyo-west', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-surulere', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-atisbo', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-irepo', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-iseyin', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-itesiwaju', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-iwajowa', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-kajola', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ogbomoso-north', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-ogbomoso-south', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-olorunsogo', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-oorelope', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-oriire', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-saki-east', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS'),
+('lga-saki-west', 'AWAITING', 'Awaiting returns', 0, 0, 0, 0, '0.0%', 'AWAITING RETURNS')
 ON CONFLICT (lga_id) DO UPDATE SET
   leading_party = EXCLUDED.leading_party,
   leading_candidate = EXCLUDED.leading_candidate,

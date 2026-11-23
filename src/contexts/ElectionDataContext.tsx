@@ -34,21 +34,21 @@ export interface AnnouncementItem {
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
   {
     id: 'ann-1',
-    text: 'LIVE AUDIT SENTINEL: 3,202 Form EC8A Photographic Result Sheets Certified by Dual-Review Verification Desk across all 33 LGAs.',
+    text: 'Oyo State Election Monitoring & Verification Platform active across all 33 LGAs, 351 Wards, and 6,289 Polling Units.',
     active: true,
     timestamp: 'Just now',
   },
   {
     id: 'ann-2',
-    text: 'Certified Live Tallies: APM candidates leading across all 33 LGAs in Gubernatorial, Senatorial, and Reps elections with over 54% audited vote share.',
+    text: 'Standby Mode: Awaiting initial field returns from accredited polling unit observers. Results and certified Form EC8A sheets will populate live.',
     active: true,
-    timestamp: '5 mins ago',
+    timestamp: '1 min ago',
   },
   {
     id: 'ann-3',
-    text: 'Zero discrepancies identified in Ibadan North, Ogbomoso North, and Oyo East LGA collation hubs.',
+    text: 'Mathematical tally reconciliation, cryptographic audit trail, and discrepancy verification systems operational.',
     active: true,
-    timestamp: '15 mins ago',
+    timestamp: '2 mins ago',
   },
 ];
 
