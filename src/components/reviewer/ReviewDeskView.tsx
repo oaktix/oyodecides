@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState, useId } from 'react';
-import { Result } from '@/types';
-import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { Result, UserRole } from '@/types';
+import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
@@ -32,9 +32,28 @@ const COMMON_REJECTION_REASONS = [
   'Mismatched polling unit delimitation code on physical sheet',
 ];
 
-export function ReviewDeskView() {
+function resolveResultLgaId(r: Result): string | undefined {
+  if (r.polling_unit?.lga_id) return r.polling_unit.lga_id;
+  const puCode = (r.polling_unit?.delimitation_code || r.polling_unit?.code || '').replace(/[\s_]/g, '-').toLowerCase();
+  const matched = OYO_POLLING_UNITS.find(
+    (p) =>
+      p.id === r.polling_unit_id ||
+      (puCode && (p.delimitation_code?.toLowerCase().replace(/[\s_]/g, '-') === puCode || p.code?.toLowerCase().replace(/[\s_]/g, '-') === puCode)),
+  );
+  return matched?.lga_id;
+}
+
+export function ReviewDeskView({
+  assignedLgaId,
+  currentRole,
+}: {
+  assignedLgaId?: string;
+  currentRole?: UserRole;
+} = {}) {
   const { results, updateResult } = useElectionData();
   const fileInputId = useId();
+  const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
+  const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
 
   // Tab State
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
@@ -230,9 +249,15 @@ export function ReviewDeskView() {
       if (r.status !== 'REJECTED') return false;
     }
 
-    // LGA filter
-    if (selectedLgaFilter !== 'ALL') {
-      const puLga = OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || '';
+    // LGA routing: if Reviewer is assigned one LGA, route only results from that LGA (via PU code / lga_id)
+    const resolvedLgaId = resolveResultLgaId(r);
+    if (isLgaLockedReviewer && assignedLgaId && resolvedLgaId !== assignedLgaId) {
+      return false;
+    }
+
+    // Manual LGA filter (for Situation Room / Admin)
+    if (!isLgaLockedReviewer && selectedLgaFilter !== 'ALL') {
+      const puLga = OYO_LGAS.find((l) => l.id === resolvedLgaId)?.name || '';
       if (!puLga.toLowerCase().includes(selectedLgaFilter.toLowerCase())) return false;
     }
 
@@ -241,7 +266,7 @@ export function ReviewDeskView() {
       const q = searchTerm.toLowerCase();
       const puName = r.polling_unit?.name?.toLowerCase() || '';
       const puCode = (r.polling_unit?.delimitation_code || r.polling_unit?.code || '').toLowerCase();
-      const lgaName = (OYO_LGAS.find((l) => l.id === r.polling_unit?.lga_id)?.name || '').toLowerCase();
+      const lgaName = (OYO_LGAS.find((l) => l.id === resolvedLgaId)?.name || '').toLowerCase();
       return puName.includes(q) || puCode.includes(q) || lgaName.includes(q);
     }
 
@@ -533,30 +558,50 @@ export function ReviewDeskView() {
           />
         </div>
 
-        <select
-          value={selectedLgaFilter}
-          onChange={(e) => setSelectedLgaFilter(e.target.value)}
-          style={{
-            height: 40,
-            padding: '0 16px',
-            borderRadius: 'var(--radius-purity-pill, 15px)',
-            border: '1px solid #ECE6DC',
-            backgroundColor: '#FFFFFF',
-            fontSize: '12.5px',
-            fontWeight: 500,
-            color: 'var(--text-primary)',
-            outline: 'none',
-            cursor: 'pointer',
-            boxShadow: 'var(--shadow-purity-card)',
-          }}
-        >
-          <option value="ALL">All 33 Local Governments</option>
-          {OYO_LGAS.map((l) => (
-            <option key={l.id} value={l.name}>
-              {l.name}
-            </option>
-          ))}
-        </select>
+        {isLgaLockedReviewer ? (
+          <div
+            style={{
+              height: 40,
+              padding: '0 16px',
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              border: '1px solid #C99A27',
+              backgroundColor: 'rgba(201, 154, 39, 0.1)',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              color: '#92400E',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+            }}
+          >
+            <span>Assigned LGA Desk: {assignedLgaName || assignedLgaId}</span>
+          </div>
+        ) : (
+          <select
+            value={selectedLgaFilter}
+            onChange={(e) => setSelectedLgaFilter(e.target.value)}
+            style={{
+              height: 40,
+              padding: '0 16px',
+              borderRadius: 'var(--radius-purity-pill, 15px)',
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              fontSize: '12.5px',
+              fontWeight: 500,
+              color: 'var(--text-primary)',
+              outline: 'none',
+              cursor: 'pointer',
+              boxShadow: 'var(--shadow-purity-card)',
+            }}
+          >
+            <option value="ALL">All 33 Local Governments</option>
+            {OYO_LGAS.map((l) => (
+              <option key={l.id} value={l.name}>
+                {l.name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {/* 5. DATA TABLE / MOBILE ACCORDIONS */}

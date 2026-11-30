@@ -4,45 +4,21 @@
  * Rimbra fires this endpoint when an agent sends a WhatsApp message to the
  * platform's linked number.
  *
- * Expected Rimbra webhook event shape (message.received):
- * {
- *   event: "message.received",
- *   data: {
- *     from: "+2348012345678",   // sender phone in E.164
- *     to:   "+2348099999999",   // platform number
- *     body: "RESULTS\nPU: 30-01-01-001\nBVAS: 300\nAPM: 120\n...",
- *     media_url: "https://...", // set when agent attaches Form EC8A image
- *     media_type: "image",
- *     message_id: "rimbra-msg-id",
- *     timestamp: "2026-11-30T06:00:00Z"
- *   }
- * }
- *
- * Agent Submission Text Format (case-insensitive):
- * RESULTS
- * PU: <delimitation_code>
- * BVAS: <accredited_voters>
- * <PARTY_ABBR>: <votes>   (one per line, repeat for each party)
- * REJECTED: <invalid_votes>
- *
- * Example:
- * RESULTS
- * PU: 30-01-01-001
- * BVAS: 300
- * APM: 120
- * APC: 95
- * PDP: 60
- * A: 15
- * LP: 10
- * REJECTED: 10
+ * 3-Step Sequential Verification Flow:
+ *   Step 1 — Results First (Text): Agent sends RESULTS + PU code + BVAS + Party votes + REJECTED.
+ *            System validates PU code and math accuracy; asks agent to resubmit if math fails.
+ *   Step 2 — Form EC8A Photo (Image): System prompts for clear Form EC8A photograph.
+ *   Step 3 — Dual Selfie Verification (Image): System prompts for live agent selfie.
+ *            Once received, result is persisted, routed to the PU's LGA Reviewer Desk,
+ *            and the WhatsApp session is LOCKED (communication line cut).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
-import { createClient } from '@/lib/supabase/server';
+import { createClient } from '@supabase/supabase-js';
 import { addIncomingResults } from '@/lib/results/server-store';
-import { sendSubmissionAck, sendWhatsApp } from '@/lib/rimbra/client';
+import { sendWhatsApp } from '@/lib/rimbra/client';
 import {
   OYO_LGAS,
   OYO_WARDS,
@@ -59,417 +35,588 @@ import type {
   ResultSource,
 } from '@/types';
 
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+);
+
+const SESSIONS_KEY = 'whatsapp_submission_sessions';
+const RESULTS_KEY = 'live_submitted_results';
+
+type WhatsAppStep = 'AWAITING_EC8A' | 'AWAITING_SELFIE' | 'LOCKED';
+
+interface WhatsAppSession {
+  phone: string;
+  step: WhatsAppStep;
+  puId: string;
+  puName: string;
+  puCode: string;
+  lgaId: string;
+  lgaName: string;
+  bvas: number;
+  validVotes: number;
+  invalidVotes: number;
+  totalVotesCast: number;
+  votes: Array<{ party: string; votes: number }>;
+  ec8aUrl?: string;
+  selfieUrl?: string;
+  resultId?: string;
+  updatedAt: string;
+}
+
 // ─── Webhook Signature Verification ───────────────────────────────────────────
 
-  function verifyRimbraSignature(req: NextRequest, rawBodyText: string): boolean {
-    const secret = process.env.RIMBRA_WEBHOOK_SECRET;
-      if (!secret || secret === 'your_rimbra_webhook_secret_here') {
-        // If no secret configured, skip verification (dev mode)
-        console.warn('[WhatsApp Webhook] RIMBRA_WEBHOOK_SECRET not set — skipping signature check.');
-        return true;
-      }
+function verifyRimbraSignature(req: NextRequest, rawBodyText: string): boolean {
+  const secret = process.env.RIMBRA_WEBHOOK_SECRET;
+  if (!secret || secret === 'your_rimbra_webhook_secret_here') {
+    console.warn('[WhatsApp Webhook] RIMBRA_WEBHOOK_SECRET not set — skipping signature check.');
+    return true;
+  }
 
-      const timestamp = req.headers.get('x-rimbra-timestamp') ?? '';
-      const sigHeader = req.headers.get('x-rimbra-signature') ?? '';
+  const timestamp = req.headers.get('x-rimbra-timestamp') ?? '';
+  const sigHeader = req.headers.get('x-rimbra-signature') ?? '';
 
-      if (!timestamp || !sigHeader) {
-        console.warn('[WhatsApp Webhook] Missing x-rimbra-timestamp or x-rimbra-signature header.');
-        return false;
-      }
+  if (!timestamp || !sigHeader) {
+    console.warn('[WhatsApp Webhook] Missing x-rimbra-timestamp or x-rimbra-signature header.');
+    return false;
+  }
 
-      // Reject timestamps older/newer than 5 minutes (300s)
-      if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
-        console.warn('[WhatsApp Webhook] Timestamp outside 300s window:', timestamp);
-        return false;
-      }
+  if (Math.abs(Date.now() / 1000 - Number(timestamp)) > 300) {
+    console.warn('[WhatsApp Webhook] Timestamp outside 300s window:', timestamp);
+    return false;
+  }
 
-      const expectedHeader =
-        'sha256=' +
-        crypto
-          .createHmac('sha256', secret)
-          .update(`${timestamp}.${rawBodyText}`)
-          .digest('hex');
+  const expectedHeader =
+    'sha256=' +
+    crypto
+      .createHmac('sha256', secret)
+      .update(`${timestamp}.${rawBodyText}`)
+      .digest('hex');
 
-      if (sigHeader.length !== expectedHeader.length) {
-        return false;
-      }
+  if (sigHeader.length !== expectedHeader.length) {
+    return false;
+  }
 
-      // Constant-time comparison to prevent timing attacks
-      try {
-        return crypto.timingSafeEqual(
-          Buffer.from(sigHeader, 'utf8'),
-          Buffer.from(expectedHeader, 'utf8')
-        );
-      } catch {
-        return false;
+  try {
+    return crypto.timingSafeEqual(
+      Buffer.from(sigHeader, 'utf8'),
+      Buffer.from(expectedHeader, 'utf8'),
+    );
+  } catch {
+    return false;
+  }
+}
+
+// ─── Session Store Helpers (Supabase system_settings) ─────────────────────────
+
+async function loadSessions(): Promise<Record<string, WhatsAppSession>> {
+  try {
+    const { data } = await supabaseAdmin
+      .from('system_settings')
+      .select('value')
+      .eq('key', SESSIONS_KEY)
+      .maybeSingle();
+    if (data && data.value && typeof data.value === 'object' && !Array.isArray(data.value)) {
+      return data.value as Record<string, WhatsAppSession>;
+    }
+  } catch (err) {
+    console.warn('[WhatsApp Webhook] Failed to load sessions:', err);
+  }
+  return {};
+}
+
+async function saveSession(phoneKey: string, session: WhatsAppSession): Promise<void> {
+  const sessions = await loadSessions();
+  sessions[phoneKey] = session;
+  await supabaseAdmin.from('system_settings').upsert(
+    {
+      key: SESSIONS_KEY,
+      value: sessions,
+      description: 'WhatsApp 3-step result submission session states',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
+}
+
+// ─── Message Text Parser ───────────────────────────────────────────────────────
+
+interface ParsedSubmission {
+  puCode: string | null;
+  bvas: number;
+  declaredValid: number | null;
+  declaredTotal: number | null;
+  votes: Array<{ party: string; votes: number }>;
+  rejectedVotes: number;
+}
+
+function parseSubmissionText(text: string): ParsedSubmission {
+  const lines = text
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  let puCode: string | null = null;
+  let bvas = 0;
+  let rejectedVotes = 0;
+  let declaredValid: number | null = null;
+  let declaredTotal: number | null = null;
+  const votes: Array<{ party: string; votes: number }> = [];
+
+  const RESERVED = new Set(['RESULTS', 'PU', 'BVAS', 'REJECTED', 'INVALID', 'TOTAL', 'VALID']);
+
+  for (const line of lines) {
+    const colonIdx = line.indexOf(':');
+    if (colonIdx === -1) continue;
+
+    const key = line.slice(0, colonIdx).trim().toUpperCase();
+    const val = line.slice(colonIdx + 1).trim();
+
+    if (key === 'PU') {
+      puCode = val;
+    } else if (key === 'BVAS') {
+      bvas = parseInt(val, 10) || 0;
+    } else if (key === 'REJECTED' || key === 'INVALID') {
+      rejectedVotes = parseInt(val, 10) || 0;
+    } else if (key === 'VALID') {
+      const n = parseInt(val, 10);
+      if (!isNaN(n)) declaredValid = n;
+    } else if (key === 'TOTAL') {
+      const n = parseInt(val, 10);
+      if (!isNaN(n)) declaredTotal = n;
+    } else if (!RESERVED.has(key) && key.length >= 1 && key.length <= 10) {
+      const v = parseInt(val, 10);
+      if (!isNaN(v) && v >= 0) {
+        votes.push({ party: key, votes: v });
       }
     }
+  }
 
-    // ─── Message Text Parser ───────────────────────────────────────────────────────
+  return { puCode, bvas, declaredValid, declaredTotal, votes, rejectedVotes };
+}
 
-    interface ParsedSubmission {
-      puCode: string | null;
-      bvas: number;
-      votes: Array<{ party: string; votes: number }>;
-      rejectedVotes: number;
+// ─── Main Webhook Handler ──────────────────────────────────────────────────────
+
+export async function POST(req: NextRequest) {
+  let rawBodyText: string;
+  try {
+    rawBodyText = await req.text();
+  } catch {
+    return NextResponse.json({ error: 'Failed to read request body' }, { status: 400 });
+  }
+
+  if (!verifyRimbraSignature(req, rawBodyText)) {
+    console.warn('[WhatsApp Webhook] Invalid signature — request rejected.');
+    return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
+  }
+
+  let event: Record<string, unknown>;
+  try {
+    event = JSON.parse(rawBodyText);
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
+  }
+
+  if (event.event !== 'message.received') {
+    return NextResponse.json({ received: true, skipped: true });
+  }
+
+  const data = (event.data ?? {}) as Record<string, unknown>;
+  const contentObj = (data.content ?? {}) as Record<string, unknown>;
+  const senderPhone = ((data.from ?? data.sender ?? '') as string).trim();
+  const messageText = ((data.body ?? data.text ?? contentObj.text ?? '') as string).trim();
+  const mediaUrl = ((data.media_url ?? contentObj.media_url ?? null) as string | null);
+  const messageId = ((data.message_id ?? data.id ?? uuidv4()) as string);
+  const receivedAt = ((data.timestamp ?? event.created_at ?? new Date().toISOString()) as string);
+
+  if (!senderPhone) {
+    return NextResponse.json({ error: 'Missing sender phone in webhook payload' }, { status: 400 });
+  }
+
+  const phoneKey = senderPhone.replace(/\D/g, '') || senderPhone;
+  const sessions = await loadSessions();
+  const existingSession = sessions[phoneKey];
+
+  // ── LOCKED: Agent already completed submission — communication line is cut ──
+  if (existingSession?.step === 'LOCKED') {
+    await sendWhatsApp(
+      senderPhone,
+      `🔒 *OYO DECIDES — Communication Line Closed*\n\n` +
+      `Your submission for *${existingSession.puName}* (${existingSession.puCode}) has already been finalized and locked (Ref: \`${existingSession.resultId}\`).\n\n` +
+      `You can no longer message this number to change results. Contact your LGA Supervisor if an official audit is required.`,
+    );
+    return NextResponse.json({ received: true, action: 'locked_rejected' });
+  }
+
+  // ── STEP 2: AWAITING FORM EC8A PHOTO ─────────────────────────────────────────
+  if (existingSession?.step === 'AWAITING_EC8A') {
+    if (!mediaUrl) {
+      await sendWhatsApp(
+        senderPhone,
+        `📸 *Step 2 of 3 — Form EC8A Photo Required*\n\n` +
+        `Your vote tallies for *${existingSession.puName}* (${existingSession.puCode}) are saved.\n` +
+        `Please attach and send a clear *photo of your stamped Form EC8A* now.`,
+      );
+      return NextResponse.json({ received: true, action: 'awaiting_ec8a_reminder' });
     }
 
-    function parseSubmissionText(text: string): ParsedSubmission {
-      const lines = text
-        .split('\n')
-        .map((l) => l.trim())
-        .filter(Boolean);
+    await saveSession(phoneKey, {
+      ...existingSession,
+      step: 'AWAITING_SELFIE',
+      ec8aUrl: mediaUrl,
+      updatedAt: new Date().toISOString(),
+    });
 
-      let puCode: string | null = null;
-      let bvas = 0;
-      let rejectedVotes = 0;
-      const votes: Array<{ party: string; votes: number }> = [];
+    await sendWhatsApp(
+      senderPhone,
+      `✅ *Form EC8A Photo Received* for *${existingSession.puName}* (${existingSession.puCode}).\n\n` +
+      `🤳 *Step 3 of 3 — Dual Selfie Verification:*\n` +
+      `Please take and send a clear *live selfie* of yourself at the Polling Unit now to complete and lock your submission.`,
+    );
 
-      // Reserved keys that should not be treated as party names
-      const RESERVED = new Set(['RESULTS', 'PU', 'BVAS', 'REJECTED', 'INVALID', 'TOTAL']);
+    return NextResponse.json({ received: true, action: 'ec8a_received_awaiting_selfie' });
+  }
 
-      for (const line of lines) {
-        const colonIdx = line.indexOf(':');
-        if (colonIdx === -1) continue;
-
-        const key = line.slice(0, colonIdx).trim().toUpperCase();
-        const val = line.slice(colonIdx + 1).trim();
-
-        if (key === 'PU') {
-          puCode = val;
-        } else if (key === 'BVAS') {
-          bvas = parseInt(val, 10) || 0;
-        } else if (key === 'REJECTED' || key === 'INVALID') {
-          rejectedVotes = parseInt(val, 10) || 0;
-        } else if (!RESERVED.has(key) && key.length >= 1 && key.length <= 10) {
-          // Treat as party abbreviation → votes
-          const v = parseInt(val, 10);
-          if (!isNaN(v) && v >= 0) {
-            votes.push({ party: key, votes: v });
-          }
-        }
-      }
-
-      return { puCode, bvas, votes, rejectedVotes };
+  // ── STEP 3: AWAITING VERIFICATION SELFIE ─────────────────────────────────────
+  if (existingSession?.step === 'AWAITING_SELFIE') {
+    if (!mediaUrl) {
+      await sendWhatsApp(
+        senderPhone,
+        `🤳 *Step 3 of 3 — Verification Selfie Required*\n\n` +
+        `Your Form EC8A photo for *${existingSession.puName}* is saved.\n` +
+        `Please take and send a *live selfie* of yourself now to finalize and lock your submission.`,
+      );
+      return NextResponse.json({ received: true, action: 'awaiting_selfie_reminder' });
     }
 
-    // ─── Main Webhook Handler ──────────────────────────────────────────────────────
+    const matchedPu = OYO_POLLING_UNITS.find((p) => p.id === existingSession.puId);
+    const matchedWard = matchedPu ? OYO_WARDS.find((w) => w.id === matchedPu.ward_id) : undefined;
+    const matchedLga = matchedPu
+      ? OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id))
+      : undefined;
 
-    export async function POST(req: NextRequest) {
-      let rawBodyText: string;
-      try {
-        rawBodyText = await req.text();
-      } catch {
-        return NextResponse.json({ error: 'Failed to read request body' }, { status: 400 });
+    let agentId = `whatsapp-agent-${phoneKey}`;
+    let agentProfile: { id: string; full_name: string } | null = null;
+    try {
+      const { data: profile } = await supabaseAdmin
+        .from('profiles')
+        .select('id, full_name, phone')
+        .eq('phone', senderPhone)
+        .maybeSingle();
+      if (profile) {
+        agentId = profile.id;
+        agentProfile = profile;
       }
+    } catch (lookupErr) {
+      console.warn('[WhatsApp Webhook] Could not look up agent by phone:', lookupErr);
+    }
 
-        // 1. Verify signature (Rimbra HMAC-SHA256 over "${timestamp}.${rawBody}")
-        if (!verifyRimbraSignature(req, rawBodyText)) {
-          console.warn('[WhatsApp Webhook] Invalid signature — request rejected.');
-          return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
-        }
+    const authoritativeCandidates = getCandidatesForElectionType('GOVERNORSHIP');
+    const resultId = uuidv4();
 
-        // 2. Parse JSON body
-        let event: Record<string, unknown>;
-        try {
-          event = JSON.parse(rawBodyText);
-        } catch {
-          return NextResponse.json({ error: 'Invalid JSON payload' }, { status: 400 });
-        }
+    const entries: ResultEntry[] = existingSession.votes.map((v) => {
+      const partyAbbr = v.party.toUpperCase();
+      const partyMatch = MOCK_PARTIES.find(
+        (p) => p.abbreviation?.toUpperCase() === partyAbbr || p.name?.toUpperCase() === partyAbbr,
+      );
+      const candidateMatch = authoritativeCandidates.find(
+        (c) => c.partyAcronym?.toUpperCase() === partyAbbr,
+      );
 
-        // 3. We only handle message.received events
-        if (event.event !== 'message.received') {
-          // Acknowledge unknown events gracefully (Rimbra may send status updates, etc.)
-          return NextResponse.json({ received: true, skipped: true });
-        }
-
-        const data = (event.data ?? {}) as Record<string, unknown>;
-        const contentObj = (data.content ?? {}) as Record<string, unknown>;
-        const senderPhone = ((data.from ?? data.sender ?? '') as string).trim();
-        const messageText = (
-          (data.body ?? data.text ?? contentObj.text ?? '') as string
-        ).trim();
-        const mediaUrl =
-          ((data.media_url ?? contentObj.media_url ?? null) as string | null);
-        const messageId = ((data.message_id ?? data.id ?? uuidv4()) as string);
-        const receivedAt =
-          ((data.timestamp ?? event.created_at ?? new Date().toISOString()) as string);
-
-        if (!senderPhone) {
-          return NextResponse.json({ error: 'Missing sender phone in webhook payload' }, { status: 400 });
-        }
-
-        // 4. Check if the message looks like a result submission
-        const isResultSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
-
-        if (!isResultSubmission) {
-          // 1. Send instructions first
-          await sendWhatsApp(
-            senderPhone,
-            `👋 *Welcome to OYO DECIDES Result Submission*\n\n` +
-            `To submit your Polling Unit result:\n` +
-            `1. *Copy* the template message right below this one.\n` +
-            `2. *Paste* it into your reply and replace the PU code and vote counts with your actual figures (add or remove party lines as needed).\n` +
-            `3. *Attach a clear photo of Form EC8A* to the same message and send.\n\n` +
-            `_Oyo State Governorship Election 2026_`
-          );
-
-          // 2. Send standalone copy-pasteable template as its own message
-          await sendWhatsApp(
-            senderPhone,
-            `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`
-          );
-
-          return NextResponse.json({ received: true, action: 'template_sent' });
-        }
-
-        // 5. Parse structured text
-        const parsed = parseSubmissionText(messageText);
-
-        if (!parsed.puCode) {
-          await sendWhatsApp(
-            senderPhone,
-            `❌ *OYO DECIDES* — Your submission is missing the *PU code*.\n\n` +
-            `Please include: \`PU: <your-polling-unit-code>\`\n` +
-            `and re-send with your Form EC8A attached.`
-          );
-          return NextResponse.json({ received: true, action: 'missing_pu_code' });
-        }
-
-        if (parsed.votes.length === 0) {
-          await sendWhatsApp(
-            senderPhone,
-            `❌ *OYO DECIDES* — No party vote tallies found in your message.\n\n` +
-            `Please include lines like:\n\`APM: 120\nAPC: 95\nPDP: 60\`\n` +
-            `and re-send with your Form EC8A attached.`
-          );
-          return NextResponse.json({ received: true, action: 'missing_votes' });
-        }
-
-        // 6. Look up Polling Unit
-        const normalizedPuCode = parsed.puCode.replace(/[\s_]/g, '-').toLowerCase();
-
-        const matchedPu: PollingUnit | undefined = OYO_POLLING_UNITS.find(
-          (p) =>
-            p.delimitation_code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode ||
-            p.code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode
-        );
-
-        if (!matchedPu) {
-          await sendWhatsApp(
-            senderPhone,
-            `❌ *OYO DECIDES* — Polling unit code *${parsed.puCode}* was not found in our registry.\n\n` +
-            `Please verify your delimitation code (e.g. \`30-01-01-001\`) and re-send.`
-          );
-          return NextResponse.json({ received: true, action: 'unknown_pu' });
-        }
-
-        const matchedWard = OYO_WARDS.find((w) => w.id === matchedPu.ward_id);
-        const matchedLga = OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id));
-        void matchedLga;
-
-        // 7. Authenticate agent by phone number (look up in Supabase profiles)
-        let agentId = `whatsapp-agent-${senderPhone.replace(/\D/g, '')}`;
-        let agentProfile: { id: string; full_name: string } | null = null;
-
-        try {
-          const supabase = await createClient();
-          if (supabase) {
-            const { data: profile } = await supabase
-              .from('profiles')
-              .select('id, full_name, phone')
-              .eq('phone', senderPhone)
-              .maybeSingle();
-
-            if (profile) {
-              agentId = profile.id;
-              agentProfile = profile;
-            }
-          }
-        } catch (lookupErr) {
-          console.warn('[WhatsApp Webhook] Could not look up agent by phone:', lookupErr);
-        }
-
-        // 8. Compute vote math
-        const totalPartyVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);
-        const validVotes = totalPartyVotes;
-        const invalidVotes = parsed.rejectedVotes;
-        const totalVotesCast = validVotes + invalidVotes;
-        const accreditedVoters = parsed.bvas || totalVotesCast;
-
-        const mathMismatch = false; // No declared total to mismatch against
-        const overAccreditation = accreditedVoters > 0 && totalVotesCast > accreditedVoters;
-        const hasDiscrepancy = overAccreditation;
-
-        let discrepancyNotes: string | null = null;
-        if (overAccreditation) {
-          discrepancyNotes = `Over-accreditation: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`;
-        }
-
-        // 9. Build entries
-        const authoritativeCandidates = getCandidatesForElectionType('GOVERNORSHIP');
-        const resultId = uuidv4();
-
-        const entries: ResultEntry[] = parsed.votes.map((v) => {
-          const partyAbbr = v.party.toUpperCase();
-          const partyMatch = MOCK_PARTIES.find(
-            (p) => p.abbreviation?.toUpperCase() === partyAbbr || p.name?.toUpperCase() === partyAbbr
-          );
-          const candidateMatch = authoritativeCandidates.find(
-            (c) => c.partyAcronym?.toUpperCase() === partyAbbr
-          );
-
-          return {
-            id: uuidv4(),
-            result_id: resultId,
-            candidate_id: candidateMatch?.id ?? `candidate-${partyAbbr.toLowerCase()}`,
-            party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
-            votes: v.votes,
-            created_at: receivedAt,
-            party: partyMatch ?? {
-              id: `party-${partyAbbr.toLowerCase()}`,
-              name: partyAbbr,
-              abbreviation: partyAbbr,
-              color: '#888888',
-              created_at: receivedAt,
-            },
-            candidate: candidateMatch
-              ? {
-                id: candidateMatch.id,
-                full_name: candidateMatch.candidateName,
-                party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
-                election_id: 'elec-oyo-gov-2027',
-                is_running: true,
-                created_at: receivedAt,
-              }
-              : undefined,
-          } as ResultEntry;
-        });
-
-        // 10. Build Result record
-        const idempotencyKey = `whatsapp-${senderPhone}-${matchedPu.id}-${messageId}`;
-
-        const resultRecord: Result = {
-          id: resultId,
-          idempotency_key: idempotencyKey,
-          agent_id: agentId,
-          election_id: 'elec-oyo-gov-2027',
-          polling_unit_id: matchedPu.id,
-          assignment_id: `whatsapp-assignment-${matchedPu.id}`,
-          source: 'WHATSAPP' as ResultSource,
-          agent_phone: senderPhone,
-          accredited_voters: accreditedVoters,
-          total_votes_cast: totalVotesCast,
-          valid_votes: validVotes,
-          invalid_votes: invalidVotes,
-          selfie_url: null,
-          selfie_cloudinary_id: null,
-          result_sheet_url: mediaUrl,          // Form EC8A image from WhatsApp
-          result_sheet_cloudinary_id: null,
-          latitude: null,
-          longitude: null,
-          location_available: false,
-          device_timestamp: receivedAt,
-          server_received_at: new Date().toISOString(),
-          status: (hasDiscrepancy ? 'UNDER_REVIEW' : 'SUBMITTED') as ReportStatus,
-          verification_level: 'AGENT_REPORTED' as VerificationLevel,
-          has_mathematical_discrepancy: hasDiscrepancy,
-          discrepancy_explanation: discrepancyNotes,
-          is_consistent_with_other_agents: null,
-          ai_analysis: {
-            source_platform: 'WhatsApp (via Rimbra)',
-            message_id: messageId,
-            bvas_accredited_check: overAccreditation
-              ? `FAIL: ${totalVotesCast} votes cast > ${accreditedVoters} accredited`
-              : `PASS: ${accreditedVoters} accredited voters`,
-            math_audit: `${validVotes} valid + ${invalidVotes} invalid = ${totalVotesCast} total`,
-            agent_name: agentProfile?.full_name ?? null,
-            raw_text: messageText,
-          },
-          reviewer_notes: hasDiscrepancy ? 'WhatsApp submission — arithmetic discrepancy detected. Flagged for Reviewer audit.' : null,
-          reviewed_by: null,
-          reviewed_at: null,
-          published_at: null,
-          published_by: null,
-          revision_number: 1,
-          is_latest_revision: true,
-          previous_revision_id: null,
-          sync_status: 'SYNCED',
+      return {
+        id: uuidv4(),
+        result_id: resultId,
+        candidate_id: candidateMatch?.id ?? `candidate-${partyAbbr.toLowerCase()}`,
+        party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
+        votes: v.votes,
+        created_at: receivedAt,
+        party: partyMatch ?? {
+          id: `party-${partyAbbr.toLowerCase()}`,
+          name: partyAbbr,
+          abbreviation: partyAbbr,
+          color: '#888888',
           created_at: receivedAt,
-          updated_at: new Date().toISOString(),
-          polling_unit: matchedPu,
-          entries,
-        };
-
-        // 11. Persist to Supabase (system_settings -> live_submitted_results, matching data-service.ts)
-        try {
-          const supabase = await createClient();
-          if (supabase) {
-            const { data: currentData } = await supabase
-              .from('system_settings')
-              .select('value')
-              .eq('key', 'live_submitted_results')
-              .maybeSingle();
-
-            const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : [];
-
-            if (existing.some((r) => r.idempotency_key === idempotencyKey)) {
-              console.info('[WhatsApp Webhook] Duplicate idempotency key — skipping insert:', idempotencyKey);
-              return NextResponse.json({ received: true, action: 'duplicate_skipped' });
+        },
+        candidate: candidateMatch
+          ? {
+              id: candidateMatch.id,
+              full_name: candidateMatch.candidateName,
+              party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
+              election_id: 'elec-oyo-gov-2027',
+              is_running: true,
+              created_at: receivedAt,
             }
+          : undefined,
+      } as ResultEntry;
+    });
 
-            const updatedList = [
-              resultRecord,
-              ...existing.filter((r) => r.polling_unit_id !== matchedPu.id),
-            ];
-
-            await supabase.from('system_settings').upsert(
-              {
-                key: 'live_submitted_results',
-                value: updatedList,
-                description: 'Live Form EC8A results submitted by Polling Unit Agents',
-                updated_at: new Date().toISOString(),
-              },
-              { onConflict: 'key' }
-            );
-          }
-        } catch (dbErr) {
-          console.warn('[WhatsApp Webhook] Supabase persistence error (non-fatal):', dbErr);
+    const puWithLga: PollingUnit | undefined = matchedPu
+      ? {
+          ...matchedPu,
+          lga_id: matchedLga?.id ?? matchedPu.lga_id,
+          ward_id: matchedWard?.id ?? matchedPu.ward_id,
         }
+      : undefined;
 
-        // 12. Broadcast to live SSE clients (Reviewer dashboard)
-        addIncomingResults([resultRecord]);
+    const idempotencyKey = `whatsapp-${senderPhone}-${existingSession.puId}-${messageId}`;
 
-        // 13. Send acknowledgement back to agent
-        await sendSubmissionAck(senderPhone, matchedPu.name, resultId, hasDiscrepancy);
+    const resultRecord: Result = {
+      id: resultId,
+      idempotency_key: idempotencyKey,
+      agent_id: agentId,
+      election_id: 'elec-oyo-gov-2027',
+      polling_unit_id: existingSession.puId,
+      assignment_id: `whatsapp-assignment-${existingSession.puId}`,
+      source: 'WHATSAPP' as ResultSource,
+      agent_phone: senderPhone,
+      accredited_voters: existingSession.bvas,
+      total_votes_cast: existingSession.totalVotesCast,
+      valid_votes: existingSession.validVotes,
+      invalid_votes: existingSession.invalidVotes,
+      selfie_url: mediaUrl,
+      selfie_cloudinary_id: null,
+      result_sheet_url: existingSession.ec8aUrl ?? null,
+      result_sheet_cloudinary_id: null,
+      latitude: null,
+      longitude: null,
+      location_available: false,
+      device_timestamp: receivedAt,
+      server_received_at: new Date().toISOString(),
+      status: 'SUBMITTED' as ReportStatus,
+      verification_level: 'AGENT_REPORTED' as VerificationLevel,
+      has_mathematical_discrepancy: false,
+      discrepancy_explanation: null,
+      is_consistent_with_other_agents: null,
+      ai_analysis: {
+        source_platform: 'WhatsApp (via Rimbra 3-Step)',
+        message_id: messageId,
+        bvas_accredited_check: `PASS: ${existingSession.bvas} accredited voters`,
+        math_audit: `${existingSession.validVotes} valid + ${existingSession.invalidVotes} invalid = ${existingSession.totalVotesCast} total`,
+        agent_name: agentProfile?.full_name ?? null,
+        routed_lga: existingSession.lgaName,
+      },
+      reviewer_notes: null,
+      reviewed_by: null,
+      reviewed_at: null,
+      published_at: null,
+      published_by: null,
+      revision_number: 1,
+      is_latest_revision: true,
+      previous_revision_id: null,
+      sync_status: 'SYNCED',
+      created_at: receivedAt,
+      updated_at: new Date().toISOString(),
+      polling_unit: puWithLga,
+      entries,
+    };
 
-        console.info(
-          `[WhatsApp Webhook] Processed result from ${senderPhone} for PU "${matchedPu.name}" (${matchedPu.delimitation_code ?? matchedPu.code}). Discrepancy: ${hasDiscrepancy}`
-        );
+    try {
+      const { data: currentData } = await supabaseAdmin
+        .from('system_settings')
+        .select('value')
+        .eq('key', RESULTS_KEY)
+        .maybeSingle();
 
-        return NextResponse.json({
-          received: true,
-          result_id: resultId,
-          polling_unit: matchedPu.name,
-          has_discrepancy: hasDiscrepancy,
-        });
-      }
+      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : [];
+      const updatedList = [
+        resultRecord,
+        ...existing.filter(
+          (r) =>
+            r.polling_unit_id !== existingSession.puId ||
+            (r.election_id || 'elec-oyo-gov-2027') !== 'elec-oyo-gov-2027',
+        ),
+      ];
 
-      // ─── GET — Verification / Health ──────────────────────────────────────────────
+      await supabaseAdmin.from('system_settings').upsert(
+        {
+          key: RESULTS_KEY,
+          value: updatedList,
+          description: 'Live Form EC8A results submitted by Polling Unit Agents',
+          updated_at: new Date().toISOString(),
+        },
+        { onConflict: 'key' },
+      );
+    } catch (dbErr) {
+      console.warn('[WhatsApp Webhook] Supabase persistence error:', dbErr);
+    }
 
-      export async function GET() {
-        return NextResponse.json({
-          endpoint: '/api/whatsapp/webhook',
-          description: 'Rimbra WhatsApp inbound webhook — receives PU result submissions from WhatsApp agents.',
-          status: 'active',
-          expected_event: 'message.received',
-          submission_format: [
-            'RESULTS',
-            'PU: <delimitation_code>',
-            'BVAS: <accredited_voters>',
-            '<PARTY_ABBR>: <votes>  (repeat for each party)',
-            'REJECTED: <rejected_votes>',
-            '+ Attach Form EC8A photograph as image',
-          ].join('\n'),
-        });
-      }
+    addIncomingResults([resultRecord]);
+
+    await saveSession(phoneKey, {
+      ...existingSession,
+      step: 'LOCKED',
+      selfieUrl: mediaUrl,
+      resultId,
+      updatedAt: new Date().toISOString(),
+    });
+
+    await sendWhatsApp(
+      senderPhone,
+      `✅ *SUBMISSION COMPLETE & LOCKED — OYO DECIDES*\n\n` +
+      `*Polling Unit:* ${existingSession.puName} (${existingSession.puCode})\n` +
+      `*Routed LGA Desk:* ${existingSession.lgaName}\n` +
+      `*Reference ID:* \`${resultId}\`\n` +
+      `*Total Votes:* ${existingSession.totalVotesCast} (BVAS: ${existingSession.bvas})\n\n` +
+      `Your Results, Form EC8A photo, and Verification Selfie have been received and routed to your LGA Reviewer.\n\n` +
+      `🔒 *This communication line is now cut.* You can no longer message this number to change results.`,
+    );
+
+    return NextResponse.json({
+      received: true,
+      action: 'submission_locked',
+      result_id: resultId,
+      polling_unit: existingSession.puName,
+      lga: existingSession.lgaName,
+    });
+  }
+
+  // ── STEP 1: NO ACTIVE SESSION — RESULTS FIRST ────────────────────────────────
+  const isResultSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
+
+  if (!isResultSubmission) {
+    await sendWhatsApp(
+      senderPhone,
+      `👋 *Welcome to OYO DECIDES Result Submission*\n\n` +
+      `Submissions happen in *3 quick steps*:\n` +
+      `*Step 1:* Copy the template below, fill in your PU code, BVAS count, party votes & rejected votes, and send *numbers only* first.\n` +
+      `*Step 2:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
+      `*Step 3:* Finally, send a *live selfie* to lock and submit your return.\n\n` +
+      `_Oyo State Governorship Election_`,
+    );
+
+    await sendWhatsApp(
+      senderPhone,
+      `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
+    );
+
+    return NextResponse.json({ received: true, action: 'template_sent' });
+  }
+
+  const parsed = parseSubmissionText(messageText);
+
+  if (!parsed.puCode) {
+    await sendWhatsApp(
+      senderPhone,
+      `❌ *OYO DECIDES* — Missing *PU code*.\n\nPlease include \`PU: <your-polling-unit-code>\` and re-send your results.`,
+    );
+    return NextResponse.json({ received: true, action: 'missing_pu_code' });
+  }
+
+  if (parsed.votes.length === 0) {
+    await sendWhatsApp(
+      senderPhone,
+      `❌ *OYO DECIDES* — No party vote tallies found.\n\nPlease include lines like \`APM: 120\`, \`APC: 95\`, \`PDP: 60\` and re-send.`,
+    );
+    return NextResponse.json({ received: true, action: 'missing_votes' });
+  }
+
+  const normalizedPuCode = parsed.puCode.replace(/[\s_]/g, '-').toLowerCase();
+  const matchedPu: PollingUnit | undefined = OYO_POLLING_UNITS.find(
+    (p) =>
+      p.delimitation_code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode ||
+      p.code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode,
+  );
+
+  if (!matchedPu) {
+    await sendWhatsApp(
+      senderPhone,
+      `❌ *OYO DECIDES* — Polling unit code *${parsed.puCode}* was not found.\n\n` +
+      `Please verify your delimitation code (e.g. \`30-06-01-001\`) and re-send your results.`,
+    );
+    return NextResponse.json({ received: true, action: 'unknown_pu' });
+  }
+
+  const matchedWard = OYO_WARDS.find((w) => w.id === matchedPu.ward_id);
+  const matchedLga = OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id));
+
+  // Math accuracy validation
+  const validVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);
+  const invalidVotes = parsed.rejectedVotes;
+  const totalVotesCast = validVotes + invalidVotes;
+  const bvas = parsed.bvas;
+
+  const mathErrors: string[] = [];
+  if (bvas <= 0) {
+    mathErrors.push('BVAS accredited voters must be greater than 0.');
+  }
+  if (totalVotesCast <= 0) {
+    mathErrors.push('Total votes cast must be greater than 0.');
+  }
+  if (bvas > 0 && totalVotesCast > bvas) {
+    mathErrors.push(
+      `Over-voting detected: Valid (${validVotes}) + Rejected (${invalidVotes}) = ${totalVotesCast}, which exceeds BVAS accredited voters (${bvas}).`,
+    );
+  }
+  if (parsed.declaredValid !== null && parsed.declaredValid !== validVotes) {
+    mathErrors.push(
+      `Party votes sum to ${validVotes}, which does not match your declared VALID (${parsed.declaredValid}).`,
+    );
+  }
+  if (parsed.declaredTotal !== null && parsed.declaredTotal !== totalVotesCast) {
+    mathErrors.push(
+      `Valid (${validVotes}) + Rejected (${invalidVotes}) = ${totalVotesCast}, which does not match your declared TOTAL (${parsed.declaredTotal}).`,
+    );
+  }
+
+  if (mathErrors.length > 0) {
+    await sendWhatsApp(
+      senderPhone,
+      `❌ *MATH CHECK FAILED — Please Resubmit Results*\n\n` +
+      `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
+      `${mathErrors.map((e) => `• ${e}`).join('\n')}\n\n` +
+      `Please double-check your Form EC8A figures and *re-send the corrected RESULTS message* before uploading any photos.`,
+    );
+    return NextResponse.json({ received: true, action: 'math_check_failed', errors: mathErrors });
+  }
+
+  // Math passed! Save Step 1 session and request Form EC8A photo
+  await saveSession(phoneKey, {
+    phone: senderPhone,
+    step: 'AWAITING_EC8A',
+    puId: matchedPu.id,
+    puName: matchedPu.name,
+    puCode: matchedPu.delimitation_code || matchedPu.code || matchedPu.id,
+    lgaId: matchedLga?.id ?? matchedPu.lga_id,
+    lgaName: matchedLga?.name ?? 'Oyo State',
+    bvas,
+    validVotes,
+    invalidVotes,
+    totalVotesCast,
+    votes: parsed.votes,
+    updatedAt: new Date().toISOString(),
+  });
+
+  await sendWhatsApp(
+    senderPhone,
+    `✅ *Step 1 Verified (Math Accurate)*\n\n` +
+    `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
+    `*Routed LGA:* ${matchedLga?.name || 'Oyo State'}\n` +
+    `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
+    `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
+    `📸 *Step 2 of 3 — Send Form EC8A Photo:*\n` +
+    `Please reply now with a clear *photo of your stamped Form EC8A* sheet.`,
+  );
+
+  return NextResponse.json({
+    received: true,
+    action: 'step1_verified_awaiting_ec8a',
+    polling_unit: matchedPu.name,
+    lga: matchedLga?.name,
+  });
+}
+
+// ─── GET — Verification / Health ──────────────────────────────────────────────
+
+export async function GET() {
+  return NextResponse.json({
+    endpoint: '/api/whatsapp/webhook',
+    description: 'Rimbra WhatsApp inbound webhook — 3-step sequential PU result submission.',
+    status: 'active',
+    expected_event: 'message.received',
+    steps: [
+      '1. Send RESULTS text (PU code, BVAS, party votes, REJECTED) — verified for math accuracy',
+      '2. Send Form EC8A photograph',
+      '3. Send live verification selfie — locks submission and closes WhatsApp line',
+    ],
+  });
+}

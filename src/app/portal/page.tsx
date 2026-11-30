@@ -254,7 +254,12 @@ export default function SituationRoomPortal() {
       switch (activeTab) {
         case 'reviewer-desk':
         case 'evidence':
-          return <ReviewDeskView />;
+          return (
+            <ReviewDeskView
+              currentRole={currentRole}
+              assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
+            />
+          );
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
         case 'discrepancies':
