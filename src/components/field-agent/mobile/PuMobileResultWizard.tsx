@@ -474,12 +474,12 @@ export function PuMobileResultWizard({
                   elec.type === 'SENATORIAL'
                     ? 'Senatorial'
                     : elec.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-                    ? 'House of Reps'
-                    : elec.type === 'GOVERNORSHIP'
-                    ? 'Governorship'
-                    : elec.type === 'STATE_HOUSE_OF_ASSEMBLY'
-                    ? 'House of Assembly'
-                    : elec.type;
+                      ? 'House of Reps'
+                      : elec.type === 'GOVERNORSHIP'
+                        ? 'Governorship'
+                        : elec.type === 'STATE_HOUSE_OF_ASSEMBLY'
+                          ? 'House of Assembly'
+                          : elec.type;
                 return (
                   <button
                     key={elec.id}
@@ -980,7 +980,7 @@ export function PuMobileResultWizard({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {BIG_FOUR_PARTIES.map((party) => {
                   const currentVote = partyVotes[party.acronym] || 0;
-  return (
+                  return (
                     <div
                       key={party.acronym}
                       style={{
@@ -1144,7 +1144,7 @@ export function PuMobileResultWizard({
                   {minorParties.map((p) => {
                     const acr = p.abbreviation.toUpperCase();
                     const v = partyVotes[acr] || 0;
-  return (
+                    return (
                       <div
                         key={p.id}
                         style={{
@@ -1290,13 +1290,13 @@ export function PuMobileResultWizard({
                     }}
                   >
                     {isBalanced
-                      ? '✓ PERFECT BALANCE: All Numbers Reconcile!'
+                      ? 'âœ“ PERFECT BALANCE: All Numbers Reconcile!'
                       : isOverAccredited
-                      ? `⚠️  ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
-                      : '⚠️  Attention: BVAS Count Not Reached'}
+                        ? `âš ï¸ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
+                        : 'âš ï¸ Attention: BVAS Count Not Reached'}
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', marginTop: 4 }}>
-                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) • BVAS Machine: <strong>{accreditedVoters}</strong>
+                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) â€¢ BVAS Machine: <strong>{accreditedVoters}</strong>
                   </div>
                 </div>
               </div>
@@ -1379,7 +1379,7 @@ export function PuMobileResultWizard({
 
             {!ec8aPhotoUrl && (
               <div style={{ textAlign: 'center', fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>
-                ⚠️  Official Form EC8A photograph is required before transmission
+                âš ï¸ Official Form EC8A photograph is required before transmission
               </div>
             )}
           </form>
