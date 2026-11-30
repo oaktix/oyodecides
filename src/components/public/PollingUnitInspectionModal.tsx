@@ -426,10 +426,14 @@ export function PollingUnitInspectionModal({
               >
                 <div>
                   <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary, #24211F)', margin: 0 }}>
-                    Certified Form EC8A Photographic Return
+                    {result.status === 'PUBLISHED' || result.status === 'APPROVED' || result.verification_level === 'PUBLISHED'
+                      ? 'Approved & Certified Form EC8A Photographic Return'
+                      : 'Submitted Form EC8A (Pending Reviewer Approval)'}
                   </h4>
                   <p style={{ fontSize: '12px', color: 'var(--text-secondary, #5A534D)', margin: '2px 0 0 0' }}>
-                    Uploaded directly by accredited field observer Abayomi Balogun with device signature.
+                    {result.status === 'PUBLISHED' || result.status === 'APPROVED' || result.verification_level === 'PUBLISHED'
+                      ? `Approved for public view${result.reviewed_by ? ` by ${result.reviewed_by}` : ''}.`
+                      : `Uploaded by ${result.agent?.full_name || 'accredited field observer'}; awaiting Situation Room Reviewer certification.`}
                   </p>
                 </div>
 
@@ -466,16 +470,22 @@ export function PollingUnitInspectionModal({
                   transition: 'all 200ms ease',
                 }}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={result.result_sheet_url || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
-                  alt={`Official Form EC8A for ${pu?.name}`}
-                  style={{
-                    maxWidth: '100%',
-                    maxHeight: zoomEvidence ? '90vh' : 380,
-                    objectFit: 'contain',
-                  }}
-                />
+                {result.result_sheet_url ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={result.result_sheet_url}
+                    alt={`Official Form EC8A for ${pu?.name}`}
+                    style={{
+                      maxWidth: '100%',
+                      maxHeight: zoomEvidence ? '90vh' : 380,
+                      objectFit: 'contain',
+                    }}
+                  />
+                ) : (
+                  <div style={{ padding: 32, textAlign: 'center', color: '#D6D0C4', fontSize: 13 }}>
+                    No Form EC8A photograph attached for this polling unit yet.
+                  </div>
+                )}
               </div>
 
               {/* Redaction Notice */}

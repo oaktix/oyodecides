@@ -1,12 +1,12 @@
 /**
- * Rimbra WhatsApp API Client
- * Base URL: https://api.rimbra.app/ntf/v1
- * Auth: Authorization: Bearer $RIMBRA_NOTIFY_KEY
- *
- * Used to:
- * 1. Send acknowledgement messages back to PU agents after WhatsApp submission.
- * 2. Send rejection/clarification notices when a Reviewer rejects a submission.
- */
+* Rimbra WhatsApp API Client
+* Base URL: https://api.rimbra.app/ntf/v1
+* Auth: Authorization: Bearer $RIMBRA_NOTIFY_KEY
+*
+* Used to:
+* 1. Send acknowledgement messages back to PU agents after WhatsApp submission.
+* 2. Send rejection/clarification notices when a Reviewer rejects a submission.
+*/
 
 const RIMBRA_BASE_URL = 'https://api.rimbra.app/ntf/v1';
 

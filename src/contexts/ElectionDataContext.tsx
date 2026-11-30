@@ -603,8 +603,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       }).catch(() => {});
     }
 
-    // Persist to Supabase database
+    // Persist to Supabase database using the exact same result.id
     SupabaseDataService.submitResult({
+      id: result.id,
       polling_unit_id: result.polling_unit_id,
       accredited_voters: result.accredited_voters || 0,
       valid_votes: result.valid_votes || 0,
@@ -613,7 +614,12 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       party_votes: result.entries?.reduce((acc: any, e: any) => ({ ...acc, [e.party_id]: e.votes }), {}) || {},
       result_sheet_url: result.result_sheet_url || undefined,
       selfie_url: result.selfie_url || undefined,
+      morning_selfie_url: result.morning_selfie_url || undefined,
       agent_id: result.agent_id || 'usr-ag-001',
+      polling_unit: result.polling_unit,
+      agent: result.agent,
+      source: result.source,
+      agent_phone: result.agent_phone,
     });
   }, []);
 

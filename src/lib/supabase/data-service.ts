@@ -463,7 +463,7 @@ export const SupabaseDataService = {
         try {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch {}
+        } catch { }
       }
     }
 
@@ -477,7 +477,7 @@ export const SupabaseDataService = {
         const list: Conversation[] = stored ? JSON.parse(stored) : [...MOCK_CONVERSATIONS];
         const updated = list.map(c => c.id === id ? { ...c, ...updates, updated_at: new Date().toISOString() } : c);
         localStorage.setItem('oyo_conversations_v3', JSON.stringify(updated));
-      } catch {}
+      } catch { }
     }
 
     try {
@@ -545,7 +545,7 @@ export const SupabaseDataService = {
         try {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        } catch {}
+        } catch { }
       }
     }
 
@@ -588,7 +588,7 @@ export const SupabaseDataService = {
           list.push(newMsg);
           localStorage.setItem(convKey, JSON.stringify(list));
         }
-      } catch {}
+      } catch { }
 
       // Also update last_message_at on the conversation
       try {
@@ -601,7 +601,7 @@ export const SupabaseDataService = {
           updated_at: newMsg.created_at,
         } : c);
         localStorage.setItem('oyo_conversations_v3', JSON.stringify(updated));
-      } catch {}
+      } catch { }
     }
 
     try {
@@ -679,7 +679,7 @@ export const SupabaseDataService = {
         try {
           const parsed = JSON.parse(stored);
           if (Array.isArray(parsed)) return parsed;
-        } catch {}
+        } catch { }
       }
     }
 
@@ -697,7 +697,7 @@ export const SupabaseDataService = {
           updatedResults = list.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
           localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updatedResults));
         }
-      } catch {}
+      } catch { }
     }
 
     try {
@@ -725,6 +725,7 @@ export const SupabaseDataService = {
   },
 
   async submitResult(resultData: {
+    id?: string;
     polling_unit_id: string;
     accredited_voters: number;
     valid_votes: number;
@@ -735,14 +736,23 @@ export const SupabaseDataService = {
     selfie_url?: string;
     morning_selfie_url?: string;
     agent_id: string;
+    polling_unit?: any;
+    agent?: any;
+    source?: 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
+    agent_phone?: string | null;
   }): Promise<any> {
+    const resultId = resultData.id || `res-${Date.now()}-${resultData.polling_unit_id}`;
     const newResult: Result = {
-      id: `res-${Date.now()}-${resultData.polling_unit_id}`,
-      idempotency_key: `idem-res-${Date.now()}`,
+      id: resultId,
+      idempotency_key: `idem-${resultId}`,
       agent_id: resultData.agent_id,
       election_id: 'elec-oyo-gov-2027',
       polling_unit_id: resultData.polling_unit_id,
       assignment_id: `assign-${resultData.polling_unit_id}`,
+      source: resultData.source || 'WEBAPP',
+      agent_phone: resultData.agent_phone ?? null,
+      polling_unit: resultData.polling_unit,
+      agent: resultData.agent,
       accredited_voters: resultData.accredited_voters,
       total_votes_cast: resultData.total_votes_cast,
       valid_votes: resultData.valid_votes,
@@ -767,8 +777,8 @@ export const SupabaseDataService = {
         bvas_accredited_check: `PASS (${resultData.accredited_voters} accredited)`,
       },
       entries: Object.entries(resultData.party_votes).map(([partyId, votes], idx) => ({
-        id: `entry-${Date.now()}-${idx}`,
-        result_id: `res-${Date.now()}-${resultData.polling_unit_id}`,
+        id: `entry-${resultId}-${idx}`,
+        result_id: resultId,
         candidate_id: `cand-${partyId.toLowerCase().replace('party-', '')}`,
         party_id: partyId.startsWith('party-') ? partyId : `party-${partyId.toLowerCase()}`,
         votes: Number(votes),
@@ -795,7 +805,7 @@ export const SupabaseDataService = {
         const filtered = list.filter(r => r.polling_unit_id !== resultData.polling_unit_id);
         filtered.unshift(newResult);
         localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(filtered));
-      } catch {}
+      } catch { }
     }
 
     try {

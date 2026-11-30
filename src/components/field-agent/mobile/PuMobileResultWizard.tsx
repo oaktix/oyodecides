@@ -16,6 +16,15 @@ import {
   IconArrowLeft,
 } from '@/components/common/Icons';
 
+export interface PuSubmissionReceipt {
+  id: string;
+  puName: string;
+  puCode: string;
+  totalVotesCast: number;
+  accreditedVoters: number;
+  timestamp: string;
+}
+
 export interface PuMobileResultWizardProps {
   activePu: PollingUnit;
   activeWard?: Ward;
@@ -30,7 +39,13 @@ export interface PuMobileResultWizardProps {
   setEc8aPhotoUrl: (url: string | null) => void;
   ec8aPhotoUploaded: boolean;
   setEc8aPhotoUploaded: (val: boolean) => void;
+  submissionSelfieUrl: string | null;
+  setSubmissionSelfieUrl: (url: string | null) => void;
+  submissionSelfieTaken: boolean;
+  setSubmissionSelfieTaken: (val: boolean) => void;
   isSubmitting: boolean;
+  submittedReceipt?: PuSubmissionReceipt | null;
+  onResetSubmission?: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onCancel?: () => void;
   rejectionNotice?: { reason: string; notes?: string } | null;
@@ -58,14 +73,23 @@ export function PuMobileResultWizard({
   setEc8aPhotoUrl,
   ec8aPhotoUploaded,
   setEc8aPhotoUploaded,
+  submissionSelfieUrl,
+  setSubmissionSelfieUrl,
+  submissionSelfieTaken,
+  setSubmissionSelfieTaken,
   isSubmitting,
+  submittedReceipt,
+  onResetSubmission,
   onSubmit,
   onCancel,
   rejectionNotice,
 }: PuMobileResultWizardProps) {
-  const [currentStep, setCurrentStep] = useState<1 | 2 | 3>(ec8aPhotoUploaded ? 2 : 1);
+  const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(
+    ec8aPhotoUploaded ? (submissionSelfieTaken ? 3 : 2) : 1
+  );
   const [isOtherPartiesOpen, setIsOtherPartiesOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const selfieInputRef = useRef<HTMLInputElement | null>(null);
 
   // Compute live vote totals
   const totalValidVotes = useMemo(() => {
@@ -86,7 +110,7 @@ export function PuMobileResultWizard({
     });
   }, [bigFourAcronyms]);
 
-  // Handle direct phone camera photo capture
+  // Handle direct phone camera photo capture (Form EC8A)
   const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
@@ -95,6 +119,23 @@ export function PuMobileResultWizard({
         if (typeof reader.result === 'string') {
           setEc8aPhotoUrl(reader.result);
           setEc8aPhotoUploaded(true);
+          // Immediately prompt agent selfie verification after Form EC8A photo
+          setCurrentStep(2);
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  // Handle front-camera verification selfie capture
+  const handleSelfieCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          setSubmissionSelfieUrl(reader.result);
+          setSubmissionSelfieTaken(true);
         }
       };
       reader.readAsDataURL(file);
@@ -108,6 +149,145 @@ export function PuMobileResultWizard({
       [acronym]: num,
     }));
   };
+
+  if (submittedReceipt) {
+    return (
+      <div
+        style={{
+          backgroundColor: '#FFFFFF',
+          borderRadius: 20,
+          border: '2px solid #16A34A',
+          boxShadow: '0 8px 28px rgba(22, 163, 74, 0.14)',
+          overflow: 'hidden',
+          maxWidth: 680,
+          margin: '0 auto',
+        }}
+      >
+        <div
+          style={{
+            backgroundColor: '#15803D',
+            color: '#FFFFFF',
+            padding: '28px 24px',
+            textAlign: 'center',
+          }}
+        >
+          <div
+            style={{
+              width: 56,
+              height: 56,
+              borderRadius: '50%',
+              backgroundColor: 'rgba(255,255,255,0.2)',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginBottom: 12,
+            }}
+          >
+            <IconCheckCircle size={32} />
+          </div>
+          <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>
+            Official Result Submitted!
+          </h3>
+          <p style={{ margin: '6px 0 0 0', fontSize: '13px', opacity: 0.9 }}>
+            Your Form EC8A return, verification selfie, and vote tallies have been transmitted.
+          </p>
+        </div>
+
+        <div style={{ padding: '22px 24px', display: 'flex', flexDirection: 'column', gap: 14 }}>
+          <div
+            style={{
+              padding: '14px 16px',
+              borderRadius: 12,
+              backgroundColor: '#F0FDF4',
+              border: '1px solid #BBF7D0',
+              fontSize: '13px',
+              color: '#166534',
+              fontWeight: 600,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+            }}
+          >
+            <IconLock size={16} />
+            <span>Status: Queued for Situation Room Reviewer Certification</span>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, fontSize: '13px' }}>
+            <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Polling Unit</span>
+              <strong style={{ color: 'var(--text-primary)' }}>{submittedReceipt.puName}</strong>
+              <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                {submittedReceipt.puCode}
+              </div>
+            </div>
+
+            <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Reference ID</span>
+              <strong className="font-mono" style={{ color: 'var(--text-primary)', fontSize: '12px' }}>
+                {submittedReceipt.id}
+              </strong>
+              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{submittedReceipt.timestamp}</div>
+            </div>
+
+            <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>BVAS Accredited</span>
+              <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>
+                {submittedReceipt.accreditedVoters}
+              </strong>
+            </div>
+
+            <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
+              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Total Votes Cast</span>
+              <strong className="font-mono" style={{ color: '#15803D' }}>
+                {submittedReceipt.totalVotesCast}
+              </strong>
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 6 }}>
+            {onCancel && (
+              <button
+                type="button"
+                onClick={onCancel}
+                style={{
+                  height: 48,
+                  width: '100%',
+                  borderRadius: 12,
+                  backgroundColor: '#2A1C16',
+                  color: '#FAF8F2',
+                  border: 'none',
+                  fontSize: '14px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                Return to Agent Workspace
+              </button>
+            )}
+            {onResetSubmission && (
+              <button
+                type="button"
+                onClick={onResetSubmission}
+                style={{
+                  height: 42,
+                  width: '100%',
+                  borderRadius: 12,
+                  backgroundColor: 'transparent',
+                  color: 'var(--text-secondary)',
+                  border: '1px solid #ECE6DC',
+                  fontSize: '13px',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                Submit Amendment / New Return
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div
@@ -152,15 +332,15 @@ export function PuMobileResultWizard({
           {activePu.name}
         </h2>
         <div style={{ fontSize: '12px', color: '#B8AFA6' }}>
-          {activeWard?.name} • {activeLga?.name}
+          {activeWard?.name} â€¢ {activeLga?.name}
         </div>
 
-        {/* 3-Step Progress Indicators */}
+        {/* 4-Step Progress Indicators */}
         <div
           style={{
             display: 'grid',
-            gridTemplateColumns: '1fr 1fr 1fr',
-            gap: 8,
+            gridTemplateColumns: 'repeat(4, 1fr)',
+            gap: 6,
             marginTop: 14,
             paddingTop: 12,
             borderTop: '1px solid rgba(255, 255, 255, 0.12)',
@@ -176,60 +356,82 @@ export function PuMobileResultWizard({
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11.5px',
+              fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 4,
+              gap: 3,
             }}
           >
-            {ec8aPhotoUploaded ? '✓ 1. Photo' : '1. Photo'}
+            {ec8aPhotoUploaded ? 'âœ“ 1. EC8A' : '1. EC8A'}
           </button>
 
-          {/* Step 2 Pill */}
+          {/* Step 2 Pill: Agent Selfie */}
           <button
             type="button"
             onClick={() => setCurrentStep(2)}
             style={{
-              background: currentStep === 2 ? '#C99A27' : totalVotesCast > 0 ? '#16A34A' : 'rgba(255,255,255,0.12)',
+              background: currentStep === 2 ? '#C99A27' : submissionSelfieTaken ? '#16A34A' : 'rgba(255,255,255,0.12)',
               color: currentStep === 2 ? '#2A1C16' : '#FFFFFF',
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11.5px',
+              fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 4,
+              gap: 3,
             }}
           >
-            {totalVotesCast > 0 ? '✓ 2. Votes' : '2. Votes'}
+            {submissionSelfieTaken ? 'âœ“ 2. Selfie' : '2. Selfie'}
           </button>
 
-          {/* Step 3 Pill */}
+          {/* Step 3 Pill: Votes */}
           <button
             type="button"
             onClick={() => setCurrentStep(3)}
             style={{
-              background: currentStep === 3 ? '#C99A27' : 'rgba(255,255,255,0.12)',
+              background: currentStep === 3 ? '#C99A27' : totalVotesCast > 0 ? '#16A34A' : 'rgba(255,255,255,0.12)',
               color: currentStep === 3 ? '#2A1C16' : '#FFFFFF',
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11.5px',
+              fontSize: '11px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              gap: 4,
+              gap: 3,
             }}
           >
-            3. Send
+            {totalVotesCast > 0 ? 'âœ“ 3. Votes' : '3. Votes'}
+          </button>
+
+          {/* Step 4 Pill: Send */}
+          <button
+            type="button"
+            onClick={() => setCurrentStep(4)}
+            style={{
+              background: currentStep === 4 ? '#C99A27' : 'rgba(255,255,255,0.12)',
+              color: currentStep === 4 ? '#2A1C16' : '#FFFFFF',
+              border: 'none',
+              borderRadius: 8,
+              padding: '6px 4px',
+              fontSize: '11px',
+              fontWeight: 700,
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 3,
+            }}
+          >
+            4. Send
           </button>
         </div>
       </div>
@@ -268,7 +470,7 @@ export function PuMobileResultWizard({
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
               <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
-                STEP 1 OF 3
+                STEP 1 OF 4
               </span>
               <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 4px 0' }}>
                 Snap Stamped Form EC8A Sheet
@@ -347,7 +549,7 @@ export function PuMobileResultWizard({
                       boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
                     }}
                   >
-                    <span>Photo Is Clear — Proceed to Enter Votes</span>
+                    <span>Photo Is Clear &mdash; Proceed to Agent Selfie</span>
                     <IconChevronRight size={18} />
                   </button>
 
@@ -444,14 +646,215 @@ export function PuMobileResultWizard({
         )}
 
         {/* ------------------------------------------------------------ */}
-        {/* STEP 2: ENTER BVAS COUNT & PARTY VOTE TALLIES               */}
+        {/* STEP 2: LIVE AGENT VERIFICATION SELFIE (DUAL-SELFIE CHECK)   */}
         {/* ------------------------------------------------------------ */}
         {currentStep === 2 && (
+          <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
+                  STEP 2 OF 4
+                </span>
+                <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 4px 0' }}>
+                  Live Agent Verification Selfie
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCurrentStep(1)}
+                style={{
+                  background: 'none',
+                  border: 'none',
+                  color: 'var(--text-secondary)',
+                  fontSize: '12px',
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                }}
+              >
+                <IconArrowLeft size={13} />
+                <span>EC8A Photo</span>
+              </button>
+            </div>
+
+            <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
+              Dual-selfie verification confirms you are physically at <strong>{activePu.name}</strong> submitting this Form EC8A return.
+            </p>
+
+            {/* Hidden front-camera selfie capture input */}
+            <input
+              ref={selfieInputRef}
+              type="file"
+              accept="image/*"
+              capture="user"
+              onChange={handleSelfieCapture}
+              style={{ display: 'none' }}
+            />
+
+            {submissionSelfieUrl ? (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div
+                  style={{
+                    position: 'relative',
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    border: '2px solid #16A34A',
+                    boxShadow: '0 4px 14px rgba(22, 163, 74, 0.15)',
+                    background: '#000000',
+                  }}
+                >
+                  <img
+                    src={submissionSelfieUrl}
+                    alt="Agent Verification Selfie"
+                    style={{ width: '100%', maxHeight: 340, objectFit: 'contain', display: 'block' }}
+                  />
+                  <div
+                    style={{
+                      position: 'absolute',
+                      top: 10,
+                      right: 10,
+                      background: 'rgba(22, 163, 74, 0.9)',
+                      color: '#FFFFFF',
+                      fontSize: '11.5px',
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      borderRadius: 9999,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 4,
+                    }}
+                  >
+                    <IconCheck size={14} /> Selfie Verified
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(3)}
+                    style={{
+                      height: 52,
+                      width: '100%',
+                      borderRadius: 14,
+                      backgroundColor: '#16A34A',
+                      color: '#FFFFFF',
+                      border: 'none',
+                      fontSize: '15px',
+                      fontWeight: 800,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                      boxShadow: '0 4px 12px rgba(22, 163, 74, 0.3)',
+                    }}
+                  >
+                    <span>Selfie Verified — Proceed to Enter Votes</span>
+                    <IconChevronRight size={18} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => selfieInputRef.current?.click()}
+                    style={{
+                      height: 44,
+                      width: '100%',
+                      borderRadius: 12,
+                      backgroundColor: '#FAF8F2',
+                      color: 'var(--text-primary)',
+                      border: '1px solid #ECE6DC',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <IconRefresh size={15} />
+                    <span>Retake Verification Selfie</span>
+                  </button>
+                </div>
+              </div>
+            ) : (
+              <div
+                style={{
+                  padding: '32px 20px',
+                  borderRadius: 16,
+                  border: '2px dashed #C99A27',
+                  backgroundColor: '#FFFDF9',
+                  textAlign: 'center',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'center',
+                  gap: 16,
+                }}
+              >
+                <div
+                  style={{
+                    width: 72,
+                    height: 72,
+                    borderRadius: '50%',
+                    backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                    color: '#C99A27',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <IconCamera size={36} />
+                </div>
+
+                <div>
+                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    Take Verification Selfie
+                  </div>
+                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 4 }}>
+                    Required before entering vote tallies for dual-selfie authentication
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => selfieInputRef.current?.click()}
+                  style={{
+                    height: 54,
+                    width: '100%',
+                    maxWidth: 360,
+                    borderRadius: 14,
+                    backgroundColor: '#2A1C16',
+                    color: '#FAF8F2',
+                    border: 'none',
+                    fontSize: '15px',
+                    fontWeight: 800,
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 10,
+                    boxShadow: '0 4px 12px rgba(42, 28, 22, 0.25)',
+                  }}
+                >
+                  <IconCamera size={20} style={{ color: '#C99A27' }} />
+                  <span>TAP TO TAKE SELFIE</span>
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ------------------------------------------------------------ */}
+        {/* STEP 3: ENTER BVAS COUNT & PARTY VOTE TALLIES               */}
+        {/* ------------------------------------------------------------ */}
+        {currentStep === 3 && (
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
-                  STEP 2 OF 3
+                  STEP 3 OF 4
                 </span>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 0 0' }}>
                   Enter Vote Tallies
@@ -459,7 +862,7 @@ export function PuMobileResultWizard({
               </div>
               <button
                 type="button"
-                onClick={() => setCurrentStep(1)}
+                onClick={() => setCurrentStep(2)}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -532,7 +935,7 @@ export function PuMobileResultWizard({
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {BIG_FOUR_PARTIES.map((party) => {
                   const currentVote = partyVotes[party.acronym] || 0;
-                  return (
+  return (
                     <div
                       key={party.acronym}
                       style={{
@@ -696,7 +1099,7 @@ export function PuMobileResultWizard({
                   {minorParties.map((p) => {
                     const acr = p.abbreviation.toUpperCase();
                     const v = partyVotes[acr] || 0;
-                    return (
+  return (
                       <div
                         key={p.id}
                         style={{
@@ -760,7 +1163,7 @@ export function PuMobileResultWizard({
 
               <button
                 type="button"
-                onClick={() => setCurrentStep(3)}
+                onClick={() => setCurrentStep(4)}
                 style={{
                   height: 52,
                   flex: 1,
@@ -785,14 +1188,14 @@ export function PuMobileResultWizard({
         )}
 
         {/* ------------------------------------------------------------ */}
-        {/* STEP 3: ARITHMETIC AUDIT & 1-TAP SEND                       */}
+        {/* STEP 4: ARITHMETIC AUDIT & 1-TAP SEND                       */}
         {/* ------------------------------------------------------------ */}
-        {currentStep === 3 && (
+        {currentStep === 4 && (
           <form onSubmit={onSubmit} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
                 <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
-                  STEP 3 OF 3
+                  STEP 4 OF 4
                 </span>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 0 0' }}>
                   Audit Math &amp; Submit
@@ -800,7 +1203,7 @@ export function PuMobileResultWizard({
               </div>
               <button
                 type="button"
-                onClick={() => setCurrentStep(2)}
+                onClick={() => setCurrentStep(3)}
                 style={{
                   background: 'none',
                   border: 'none',
@@ -842,13 +1245,13 @@ export function PuMobileResultWizard({
                     }}
                   >
                     {isBalanced
-                      ? '✓ PERFECT BALANCE: All Numbers Reconcile!'
+                      ? 'âœ“ PERFECT BALANCE: All Numbers Reconcile!'
                       : isOverAccredited
-                      ? `⚠️ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
-                      : '⚠️ Attention: BVAS Count Not Reached'}
+                      ? `âš ï¸ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
+                      : 'âš ï¸ Attention: BVAS Count Not Reached'}
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', marginTop: 4 }}>
-                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) • BVAS Machine: <strong>{accreditedVoters}</strong>
+                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) â€¢ BVAS Machine: <strong>{accreditedVoters}</strong>
                   </div>
                 </div>
               </div>
@@ -876,6 +1279,13 @@ export function PuMobileResultWizard({
                 </div>
 
                 <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC' }}>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Agent Selfie</span>
+                  <strong style={{ color: submissionSelfieUrl ? '#16A34A' : '#EF4444' }}>
+                    {submissionSelfieUrl ? '✓ Selfie Verified' : '✕ Missing Selfie'}
+                  </strong>
+                </div>
+
+                <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC', gridColumn: '1 / -1' }}>
                   <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>BVAS Accredited</span>
                   <strong style={{ color: 'var(--text-primary)' }}>{accreditedVoters} Voters</strong>
                 </div>
@@ -900,7 +1310,7 @@ export function PuMobileResultWizard({
             {/* STICKY BOTTOM SUBMIT ACTION BUTTON */}
             <button
               type="submit"
-              disabled={isSubmitting || !ec8aPhotoUrl}
+              disabled={isSubmitting || !ec8aPhotoUrl || !submissionSelfieUrl}
               style={{
                 height: 56,
                 width: '100%',
@@ -910,7 +1320,7 @@ export function PuMobileResultWizard({
                 border: 'none',
                 fontSize: '16px',
                 fontWeight: 800,
-                cursor: isSubmitting || !ec8aPhotoUrl ? 'not-allowed' : 'pointer',
+                cursor: isSubmitting || !ec8aPhotoUrl || !submissionSelfieUrl ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -919,12 +1329,12 @@ export function PuMobileResultWizard({
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>{isSubmitting ? 'TRANSMITTING OFFICIAL RETURN...' : '🚀 TRANSMIT OFFICIAL RESULT'}</span>
+              <span>{isSubmitting ? 'TRANSMITTING OFFICIAL RETURN...' : 'TRANSMIT OFFICIAL RESULT'}</span>
             </button>
 
             {!ec8aPhotoUrl && (
               <div style={{ textAlign: 'center', fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>
-                ⚠️ Official Form EC8A photograph is required before transmission
+                âš ï¸ Official Form EC8A photograph is required before transmission
               </div>
             )}
           </form>

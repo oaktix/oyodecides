@@ -52,7 +52,7 @@ import {
 
 import { CameraUpload } from '@/components/common/CameraUpload';
 import { CommsView } from '@/components/comms/CommsView';
-import { PuMobileResultWizard } from './mobile/PuMobileResultWizard';
+import { PuMobileResultWizard, PuSubmissionReceipt } from './mobile/PuMobileResultWizard';
 import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
@@ -256,6 +256,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
   const [showIncidentCamera, setShowIncidentCamera] = useState<boolean>(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState<string | null>(null);
+  const [submittedReceipt, setSubmittedReceipt] = useState<PuSubmissionReceipt | null>(null);
 
   // Result sheet entry state - Clean zeroed-out state for training & live submission
   const [accreditedVoters, setAccreditedVoters] = useState<number>(0);
@@ -424,32 +425,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       device_timestamp: new Date().toISOString(),
     };
 
-    if (isOnline) {
-      try {
-        await SupabaseDataService.submitResult({
-          polling_unit_id: activePu.id,
-          accredited_voters: accreditedVoters,
-          valid_votes: totalValidVotes,
-          invalid_votes: invalidVotes,
-          total_votes_cast: totalVotesCast,
-          party_votes: partyVotes,
-          result_sheet_url: ec8aPhotoUrl || undefined,
-          selfie_url: submissionSelfieUrl || undefined,
-          morning_selfie_url: morningSelfieUrl || undefined,
-          agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-        });
-      } catch (e) {
-        await enqueueSubmission({
-          id: key,
-          idempotency_key: key,
-          type: 'RESULT',
-          endpoint: '/api/results',
-          payload,
-          created_at: new Date().toISOString(),
-        });
-        await refreshQueueStats();
-      }
-    } else {
+    if (!isOnline) {
       await enqueueSubmission({
         id: key,
         idempotency_key: key,
@@ -514,6 +490,14 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
     addResult(submittedResult);
 
     setIsSubmitting(false);
+    setSubmittedReceipt({
+      id: key,
+      puName: activePu.name,
+      puCode: activePu.delimitation_code || activePu.code || activePu.id,
+      totalVotesCast,
+      accreditedVoters,
+      timestamp: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
+    });
     broadcastLiveEvent('RESULTS_UPDATED', {
       polling_unit_id: activePu.id,
       party_votes: partyVotes,
@@ -1312,7 +1296,13 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   setEc8aPhotoUrl={setEc8aPhotoUrl}
                   ec8aPhotoUploaded={ec8aPhotoUploaded}
                   setEc8aPhotoUploaded={setEc8aPhotoUploaded}
+                  submissionSelfieUrl={submissionSelfieUrl}
+                  setSubmissionSelfieUrl={setSubmissionSelfieUrl}
+                  submissionSelfieTaken={submissionSelfieTaken}
+                  setSubmissionSelfieTaken={setSubmissionSelfieTaken}
                   isSubmitting={isSubmitting}
+                  submittedReceipt={submittedReceipt}
+                  onResetSubmission={() => setSubmittedReceipt(null)}
                   onSubmit={handleResultSubmit}
                   onCancel={() => setActiveTab('workspace')}
                   rejectionNotice={rejectionNotice}
