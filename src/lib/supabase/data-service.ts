@@ -1,5 +1,4 @@
 import { createClient } from './client';
-import { TRAINING_RESULTS } from '@/data/training-results';
 import {
   PublicElectionEvent,
   CandidateStanding,
@@ -660,7 +659,28 @@ export const SupabaseDataService = {
   // FORM EC8A RESULTS SUBMISSION & PERSISTENCE
   // ============================================================
   async fetchResults(): Promise<Result[]> {
-    const isTrainingMode = process.env.NEXT_PUBLIC_TRAINING_MODE === 'true';
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/results/store', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json?.results)) {
+            return json.results as Result[];
+          }
+        }
+      } catch (err) {
+        console.warn('API fetchResults error:', err);
+      }
+
+      const stored = localStorage.getItem('oyo_election_monitor_results_v4');
+      if (stored) {
+        try {
+          const parsed = JSON.parse(stored);
+          if (Array.isArray(parsed)) return parsed;
+        } catch { }
+      }
+      return [];
+    }
 
     try {
       const { data, error } = await supabase
@@ -670,42 +690,13 @@ export const SupabaseDataService = {
         .maybeSingle();
 
       if (!error && data && Array.isArray(data.value)) {
-        const remote = data.value as Result[];
-
-        if (isTrainingMode) {
-          // Merge: keep remote non-training entries + always include fresh training data
-          const nonTraining = remote.filter(
-            (r) => !r.id.startsWith('training-res-'),
-          );
-          return [...nonTraining, ...TRAINING_RESULTS];
-        }
-
-        return remote;
+        return data.value as Result[];
       }
     } catch (err) {
       console.warn('Supabase fetchResults error:', err);
     }
 
-    if (typeof window !== 'undefined') {
-      const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            if (isTrainingMode) {
-              const nonTraining = (parsed as Result[]).filter(
-                (r) => !r.id.startsWith('training-res-'),
-              );
-              return [...nonTraining, ...TRAINING_RESULTS];
-            }
-            return parsed;
-          }
-        } catch { }
-      }
-    }
-
-    // Last resort: return training data alone when in training mode
-    return isTrainingMode ? TRAINING_RESULTS : [];
+    return [];
   },
 
   async updateResult(id: string, updates: Partial<Result>): Promise<any> {
@@ -720,29 +711,23 @@ export const SupabaseDataService = {
           localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updatedResults));
         }
       } catch { }
+
+      try {
+        const res = await fetch('/api/results/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'update', id, updates }),
+        });
+        if (res.ok) {
+          const json = await res.json();
+          return json.result || null;
+        }
+      } catch (err) {
+        console.warn('API updateResult error:', err);
+      }
+      return updatedResults.find(r => r.id === id) || null;
     }
 
-    try {
-      const { data: currentData } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'live_submitted_results')
-        .maybeSingle();
-
-      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : updatedResults;
-      const merged = existing.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
-
-      await supabase.from('system_settings').upsert({
-        key: 'live_submitted_results',
-        value: merged,
-        description: 'Live Form EC8A results submitted by Polling Unit Agents',
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'key' });
-
-      return merged.find(r => r.id === id) || null;
-    } catch (err) {
-      console.warn('Supabase updateResult error:', err);
-    }
     return null;
   },
 
@@ -830,26 +815,19 @@ export const SupabaseDataService = {
       } catch { }
     }
 
-    try {
-      const { data: currentData } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'live_submitted_results')
-        .maybeSingle();
-
-      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : [];
-      const updatedList = [newResult, ...existing.filter((r) => r.polling_unit_id !== resultData.polling_unit_id)];
-
-      await supabase.from('system_settings').upsert({
-        key: 'live_submitted_results',
-        value: updatedList,
-        description: 'Live Form EC8A results submitted by Polling Unit Agents',
-        updated_at: new Date().toISOString(),
-      }, { onConflict: 'key' });
-
-      return newResult;
-    } catch (err) {
-      console.warn('Supabase submitResult error:', err);
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/results/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'submit', result: newResult }),
+        });
+        if (res.ok) {
+          return newResult;
+        }
+      } catch (err) {
+        console.warn('API submitResult error:', err);
+      }
     }
     return newResult;
   },

@@ -1,0 +1,84 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import type { Result } from '@/types';
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+);
+
+const SETTINGS_KEY = 'live_submitted_results';
+
+async function readStoredResults(): Promise<Result[]> {
+  const { data, error } = await supabaseAdmin
+    .from('system_settings')
+    .select('value')
+    .eq('key', SETTINGS_KEY)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return Array.isArray(data?.value) ? (data.value as Result[]) : [];
+}
+
+async function writeStoredResults(results: Result[]): Promise<void> {
+  const { error } = await supabaseAdmin.from('system_settings').upsert(
+    {
+      key: SETTINGS_KEY,
+      value: results,
+      description: 'Live Form EC8A results submitted by Polling Unit Agents',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
+
+  if (error) {
+    throw error;
+  }
+}
+
+export async function GET() {
+  try {
+    const results = await readStoredResults();
+    return NextResponse.json({ results });
+  } catch (err) {
+    console.error('[api/results/store] GET error:', err);
+    return NextResponse.json({ error: String(err) }, { status: 500 });
+  }
+}
+
+export async function POST(request: NextRequest) {
+  try {
+    const body = await request.json();
+
+    if (body?.action === 'update' && body?.id) {
+      const existing = await readStoredResults();
+      const updated = existing.map((r) =>
+        r.id === body.id
+          ? { ...r, ...(body.updates || {}), updated_at: new Date().toISOString() }
+          : r,
+      );
+      await writeStoredResults(updated);
+      const target = updated.find((r) => r.id === body.id) || null;
+      return NextResponse.json({ result: target, total: updated.length });
+    }
+
+    if (body?.action === 'submit' && body?.result) {
+      const newResult = body.result as Result;
+      const existing = await readStoredResults();
+      const filtered = existing.filter(
+        (r) => r.polling_unit_id !== newResult.polling_unit_id,
+      );
+      filtered.unshift(newResult);
+      await writeStoredResults(filtered);
+      return NextResponse.json({ result: newResult, total: filtered.length });
+    }
+
+    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+  } catch (err) {
+    console.error('[api/results/store] POST error:', err);
+    return NextResponse.json({ error: String(err) }, { status: 500 });
+  }
+}
