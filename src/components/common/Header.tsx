@@ -115,7 +115,9 @@ export function Header({
     <header className="topbar">
       {/* ============================================================
           1. MOBILE HEADER BAR (< 769px)
-          - Navigation is on the Bottom Navbar; no side menu toggle needed
+          - Left: Menu button (opens side menu drawer only when tapped)
+          - Center: Product title + active role
+          - Right: Sign Out button
          ============================================================ */}
       <div
         className="hide-desktop"
@@ -127,13 +129,41 @@ export function Header({
           width: '100%',
         }}
       >
-        {/* Left: Centered/Left Product Title */}
+        {/* Left: Open Side Menu Drawer (hidden until clicked) */}
+        {onToggleSidebar ? (
+          <button
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label="Open Menu"
+            title="Open Menu"
+            style={{
+              width: 36,
+              height: 36,
+              padding: 0,
+              borderRadius: 12,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'var(--bg-surface, #FFFFFF)',
+              border: '1px solid var(--border-default, #ECE6DC)',
+              cursor: 'pointer',
+              flexShrink: 0,
+              boxShadow: '0 1px 3px rgba(42, 28, 22, 0.06)',
+            }}
+          >
+            <span style={{ fontSize: '17px', lineHeight: 1, color: 'var(--text-primary)' }}>☰</span>
+          </button>
+        ) : (
+          <div style={{ width: 36, flexShrink: 0 }} />
+        )}
+
+        {/* Center: Product Title & Role */}
         <div
           style={{
-            textAlign: 'left',
+            textAlign: 'center',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'flex-start',
+            alignItems: 'center',
             justifyContent: 'center',
             minWidth: 0,
             flex: 1,
@@ -141,7 +171,7 @@ export function Header({
         >
           <span
             style={{
-              fontSize: '15px',
+              fontSize: '14.5px',
               fontWeight: 800,
               color: 'var(--text-primary)',
               letterSpacing: '-0.02em',
@@ -156,7 +186,7 @@ export function Header({
           </span>
           <span
             style={{
-              fontSize: '10.5px',
+              fontSize: '10px',
               fontWeight: 600,
               color: 'var(--color-status-verified)',
               display: 'inline-flex',
@@ -170,36 +200,45 @@ export function Header({
           </span>
         </div>
 
-        {/* Right: Active Role Indicator Badge (non-drawer) */}
-        <div
-          title={`Active role: ${currentRoleObj.label}`}
-          style={{
-            width: 36,
-            height: 36,
-            borderRadius: 9999,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--bg-surface, #FFFFFF)',
-            border: '1px solid var(--border-default, #ECE6DC)',
-            position: 'relative',
-            flexShrink: 0,
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.06)',
-          }}
-        >
-          <CurrentIcon size={16} style={{ color: 'var(--color-mustard)' }} />
-          <span
+        {/* Right: Mobile Sign Out Button */}
+        {onSignOut ? (
+          <button
+            type="button"
+            onClick={onSignOut}
             style={{
-              position: 'absolute',
-              top: 4,
-              right: 4,
-                width: 6,
-                height: 6,
-                borderRadius: '50%',
-                backgroundColor: 'var(--color-status-verified)',
-              }}
-            />
-        </div>
+              height: 34,
+              padding: '0 10px',
+              fontSize: '11px',
+              fontWeight: 700,
+              color: '#B91C1C',
+              borderRadius: 10,
+              border: '1px solid #FECACA',
+              backgroundColor: '#FEF2F2',
+              cursor: 'pointer',
+              flexShrink: 0,
+              whiteSpace: 'nowrap',
+            }}
+          >
+            Sign Out
+          </button>
+        ) : (
+          <div
+            title={`Active role: ${currentRoleObj.label}`}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 9999,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              background: 'var(--bg-surface, #FFFFFF)',
+              border: '1px solid var(--border-default, #ECE6DC)',
+              flexShrink: 0,
+            }}
+          >
+            <CurrentIcon size={16} style={{ color: 'var(--color-mustard)' }} />
+          </div>
+        )}
       </div>
 
       {/* ============================================================

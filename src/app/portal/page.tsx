@@ -35,7 +35,7 @@ import {
 
 export default function SituationRoomPortal() {
   const [mounted, setMounted] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(true);
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [currentRole, setCurrentRole] = useState<UserRole>('OWNER');
   const [activeTab, setActiveTab] = useState<MainTab>('situation-room');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
@@ -614,7 +614,11 @@ export default function SituationRoomPortal() {
             activeViewTitle={getTabLabel(activeTab)}
             onOpenSearch={() => setIsSearchOpen(true)}
             onToggleSidebar={handleToggleSidebar}
-            onSignOut={() => setIsAuthenticated(false)}
+            onSignOut={() => {
+              try { localStorage.removeItem('oyo_session_role'); } catch {}
+              setIsSidebarOpen(false);
+              setIsAuthenticated(false);
+            }}
           />
 
           <ErrorBoundary>

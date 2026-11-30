@@ -263,7 +263,18 @@ h1, h2, h3, h4, h5, h6 {
   }
 
   .sidebar {
-    display: none !important;
+    transform: translateX(-120%) !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    transition: transform var(--transition-base), visibility var(--transition-base) !important;
+    box-shadow: var(--shadow-drawer);
+    z-index: 250 !important;
+  }
+
+  .sidebar.sidebar-open {
+    transform: translateX(0) !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
   }
 }
 
