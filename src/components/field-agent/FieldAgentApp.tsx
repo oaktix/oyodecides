@@ -8,7 +8,7 @@ import {
   Message,
   Result
 } from '@/types';
-import { DEMO_AGENT_ASSIGNMENT, MOCK_USERS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { DEMO_AGENT_ASSIGNMENT, DemoAccount, MOCK_USERS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
@@ -57,7 +57,15 @@ import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync'
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
-export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTab?: AgentViewTab; assignedElectionIds?: string[] } = {}) {
+export function FieldAgentApp({
+  externalTab,
+  assignedElectionIds,
+  currentAgent,
+}: {
+  externalTab?: AgentViewTab;
+  assignedElectionIds?: string[];
+  currentAgent?: DemoAccount | null;
+} = {}) {
   const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
   const { addResult, lgas, wards, pollingUnits, elections, users } = useElectionData();
   const [mounted, setMounted] = useState(false);
@@ -67,9 +75,9 @@ export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTa
 
   // Assigned elections for this PU agent (selector only shown if 2+ election types are assigned)
   const assignedElections = React.useMemo(() => {
-    const agentAccount = users?.find(
-      (u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT'
-    );
+    const agentAccount =
+      currentAgent ||
+      users?.find((u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT');
     const rawIds = assignedElectionIds && assignedElectionIds.length > 0
       ? assignedElectionIds
       : agentAccount?.assigned_election_ids || [];
@@ -83,7 +91,7 @@ export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTa
       if (matched.length === 1) return matched;
     }
     return elections.length > 0 ? [elections[0]] : [];
-  }, [assignedElectionIds, users, elections]);
+  }, [currentAgent, assignedElectionIds, users, elections]);
 
   const [selectedElectionId, setSelectedElectionId] = useState<string>('elec-oyo-gov-2027');
   const activeElection = React.useMemo(() => {
@@ -91,10 +99,22 @@ export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTa
   }, [assignedElections, selectedElectionId]);
   const activeElectionId = activeElection?.id || 'elec-oyo-gov-2027';
 
-  // Training & Simulation: Dynamic Polling Unit Assignment State
-  const [selectedLgaId, setSelectedLgaId] = useState<string>(DEMO_AGENT_ASSIGNMENT.lga_id);
-  const [selectedWardId, setSelectedWardId] = useState<string>(DEMO_AGENT_ASSIGNMENT.ward_id);
-  const [selectedPuId, setSelectedPuId] = useState<string>(DEMO_AGENT_ASSIGNMENT.polling_unit_id);
+  // Live Polling Unit Assignment State (initialized from logged-in agent account)
+  const [selectedLgaId, setSelectedLgaId] = useState<string>(
+    currentAgent?.assigned_lga_id || DEMO_AGENT_ASSIGNMENT.lga_id
+  );
+  const [selectedWardId, setSelectedWardId] = useState<string>(
+    currentAgent?.assigned_ward_id || DEMO_AGENT_ASSIGNMENT.ward_id
+  );
+  const [selectedPuId, setSelectedPuId] = useState<string>(
+    currentAgent?.assigned_polling_unit_id || DEMO_AGENT_ASSIGNMENT.polling_unit_id
+  );
+
+  useEffect(() => {
+    if (currentAgent?.assigned_lga_id) setSelectedLgaId(currentAgent.assigned_lga_id);
+    if (currentAgent?.assigned_ward_id) setSelectedWardId(currentAgent.assigned_ward_id);
+    if (currentAgent?.assigned_polling_unit_id) setSelectedPuId(currentAgent.assigned_polling_unit_id);
+  }, [currentAgent?.id, currentAgent?.assigned_lga_id, currentAgent?.assigned_ward_id, currentAgent?.assigned_polling_unit_id]);
 
   const availableLgas = lgas && lgas.length > 0 ? lgas : OYO_LGAS;
   const availableWards = React.useMemo(() => {
@@ -477,7 +497,7 @@ export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTa
     const submittedResult: Result = {
       id: key,
       idempotency_key: `idem-${key}`,
-      agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+      agent_id: currentAgent?.id || DEMO_AGENT_ASSIGNMENT.agent_id,
       election_id: activeElectionId,
       polling_unit_id: activePu.id,
       assignment_id: `assign-${activePu.id}`,
@@ -494,9 +514,9 @@ export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTa
       discrepancy_explanation: null,
       is_consistent_with_other_agents: true,
       agent: {
-        id: DEMO_AGENT_ASSIGNMENT.agent_id,
-        full_name: 'Abayomi Balogun',
-        phone: '+234 803 111 2233',
+        id: currentAgent?.id || DEMO_AGENT_ASSIGNMENT.agent_id,
+        full_name: currentAgent?.full_name || currentAgent?.name || 'Polling Unit Agent',
+        phone: currentAgent?.phone || '',
         role: 'FIELD_AGENT',
       } as any,
       polling_unit: activePu,

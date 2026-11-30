@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { UserRole } from '@/types';
-import { DEMO_ACCOUNTS, MOCK_USERS } from '@/data/oyo-data';
+import { DEMO_ACCOUNTS, DemoAccount, MOCK_USERS } from '@/data/oyo-data';
 import { Header } from '@/components/common/Header';
 import { Sidebar, MainTab } from '@/components/common/Sidebar';
 import { MobileBottomNav } from '@/components/common/MobileBottomNav';
@@ -36,14 +36,28 @@ import {
 export default function SituationRoomPortal() {
   const [mounted, setMounted] = useState<boolean>(false);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
+  const [authenticatedAccount, setAuthenticatedAccount] = useState<DemoAccount | null>(null);
   const [currentRole, setCurrentRole] = useState<UserRole>('OWNER');
   const [activeTab, setActiveTab] = useState<MainTab>('situation-room');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isCollapsedDesktop, setIsCollapsedDesktop] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
+  const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
   useEffect(() => {
     setMounted(true);
+    try {
+      const saved = localStorage.getItem('oyo_auth_user');
+      if (saved) {
+        const parsed = JSON.parse(saved) as DemoAccount;
+        if (parsed && parsed.role) {
+          setAuthenticatedAccount(parsed);
+          setCurrentRole(parsed.role);
+          setActiveTab(getDefaultTab(parsed.role));
+          setIsAuthenticated(true);
+        }
+      }
+    } catch { }
   }, []);
 
   // Login form state
@@ -51,8 +65,11 @@ export default function SituationRoomPortal() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState<string | null>(null);
 
-  // Current active demo persona details
-  const currentDemoAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[0];
+  // Current active user details (from live login, fallback to role default)
+  const currentDemoAccount =
+    authenticatedAccount ||
+    DEMO_ACCOUNTS.find((a) => a.role === currentRole) ||
+    DEMO_ACCOUNTS[0];
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -174,34 +191,39 @@ export default function SituationRoomPortal() {
     }
   };
 
-  const handleManualLogin = (e: React.FormEvent) => {
+  const handleManualLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
+    setIsLoggingIn(true);
 
-    const matchedAccount = DEMO_ACCOUNTS.find(
-      (a) => a.email.toLowerCase() === loginEmail.trim().toLowerCase()
-    );
+    try {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: loginEmail.trim(),
+          password: loginPassword.trim(),
+        }),
+      });
+      const json = await res.json();
 
-    if (matchedAccount && matchedAccount.password === loginPassword.trim()) {
-      handleRoleChange(matchedAccount.role);
+      if (!res.ok || !json?.user) {
+        setLoginError(json?.error || 'Invalid credentials. Please check your username/email and password.');
+        return;
+      }
+
+      const loggedInUser = json.user as DemoAccount;
+      setAuthenticatedAccount(loggedInUser);
+      handleRoleChange(loggedInUser.role);
       setIsAuthenticated(true);
-      // Persist role to localStorage so /results can detect admin status
-      try { localStorage.setItem('oyo_session_role', matchedAccount.role); } catch { }
-    } else {
-      setLoginError('Invalid credentials. Please select one of the accredited demo accounts below.');
-    }
-  };
-
-  const handleQuickLogin = (role: UserRole) => {
-    const acc = DEMO_ACCOUNTS.find((a) => a.role === role);
-    if (acc) {
-      setLoginEmail(acc.email);
-      setLoginPassword(acc.password || '');
-      handleRoleChange(role);
-      setIsAuthenticated(true);
-      setLoginError(null);
-      // Persist role to localStorage so /results can detect admin status
-      try { localStorage.setItem('oyo_session_role', role); } catch { }
+      try {
+        localStorage.setItem('oyo_auth_user', JSON.stringify(loggedInUser));
+        localStorage.setItem('oyo_session_role', loggedInUser.role);
+      } catch { }
+    } catch {
+      setLoginError('Network error while signing in. Please try again.');
+    } finally {
+      setIsLoggingIn(false);
     }
   };
 
@@ -225,7 +247,12 @@ export default function SituationRoomPortal() {
 
     // 1. Field Agent: Polling Unit Console
     if (currentRole === 'FIELD_AGENT') {
-      return <FieldAgentApp assignedElectionIds={currentDemoAccount?.assigned_election_ids} />;
+      return (
+        <FieldAgentApp
+          currentAgent={currentDemoAccount}
+          assignedElectionIds={currentDemoAccount?.assigned_election_ids}
+        />
+      );
     }
 
     // 2. Supervisor: Field supervision capabilities
@@ -415,16 +442,16 @@ export default function SituationRoomPortal() {
               </div>
             )}
 
-            {/* Email / Password Form */}
-            <form onSubmit={handleManualLogin} className="flex flex-col gap-3.5 mb-6">
+            {/* Email / Username + Password Form */}
+            <form onSubmit={handleManualLogin} className="flex flex-col gap-3.5">
               <div className="form-group">
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  Accredited Staff Email
+                  Accredited Staff Email or Username
                 </label>
                 <input
-                  type="email"
+                  type="text"
                   required
-                  placeholder="e.g. operations.hub@oyomonitor.org"
+                  placeholder="e.g. reviewer.ibadan-north@oyodecides.ng"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
                   className="form-input font-mono"
@@ -434,7 +461,7 @@ export default function SituationRoomPortal() {
 
               <div className="form-group">
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  Password (Supabase RLS Gated)
+                  Password
                 </label>
                 <input
                   type="password"
@@ -449,90 +476,14 @@ export default function SituationRoomPortal() {
 
               <button
                 type="submit"
+                disabled={isLoggingIn}
                 className="coinbase-pill-primary"
-                style={{ height: 46, fontWeight: 500, fontSize: '14px', marginTop: 4, width: '100%', justifyContent: 'center' }}
+                style={{ height: 46, fontWeight: 500, fontSize: '14px', marginTop: 4, width: '100%', justifyContent: 'center', opacity: isLoggingIn ? 0.7 : 1 }}
               >
                 <IconLock size={15} />
-                <span>Sign In to Verification Portal</span>
+                <span>{isLoggingIn ? 'Signing In...' : 'Sign In to Verification Portal'}</span>
               </button>
             </form>
-
-            <div style={{ position: 'relative', textAlign: 'center', margin: '20px 0' }}>
-              <div style={{ height: 1, background: '#ECE6DC', position: 'absolute', top: '50%', left: 0, right: 0 }} />
-              <span
-                style={{
-                  position: 'relative',
-                  background: '#FFFFFF',
-                  padding: '0 14px',
-                  fontSize: '11px',
-                  fontWeight: 600,
-                  color: 'var(--text-secondary)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.06em',
-                }}
-              >
-                1-Click Quick Demo Access
-              </span>
-            </div>
-
-            {/* 1-Click Persona Cards */}
-            <div className="flex flex-col gap-2.5">
-              {DEMO_ACCOUNTS.map((acc) => (
-                <button
-                  key={acc.id}
-                  type="button"
-                  onClick={() => handleQuickLogin(acc.role)}
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    padding: '12px 16px',
-                    borderRadius: 16,
-                    textAlign: 'left',
-                    background: '#FAF8F2',
-                    border: '1px solid #ECE6DC',
-                    cursor: 'pointer',
-                    transition: 'all 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.borderColor = 'var(--color-primary)';
-                    e.currentTarget.style.backgroundColor = '#FFFFFF';
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.borderColor = '#ECE6DC';
-                    e.currentTarget.style.backgroundColor = '#FAF8F2';
-                  }}
-                >
-                  <div style={{ flex: 1 }}>
-                    <div className="flex items-center gap-2">
-                      <span style={{ fontWeight: 600, fontSize: '13.5px', color: 'var(--text-primary)' }}>
-                        {acc.name}
-                      </span>
-                      <span
-                        className="font-mono"
-                        style={{
-                          fontSize: '10.5px',
-                          fontWeight: 600,
-                          padding: '2px 8px',
-                          borderRadius: 9999,
-                          backgroundColor: '#ECE6DC',
-                          color: 'var(--text-primary)',
-                        }}
-                      >
-                        {acc.role}
-                      </span>
-                    </div>
-                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 3 }}>
-                      {acc.jurisdiction}
-                    </div>
-                    <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 3 }}>
-                      Password: <strong style={{ color: 'var(--text-primary)' }}>{acc.password}</strong>
-                    </div>
-                  </div>
-                  <IconChevronRight size={16} style={{ color: 'var(--text-secondary)', marginLeft: 8 }} />
-                </button>
-              ))}
-            </div>
           </div>
         </div>
       </div>
@@ -615,7 +566,11 @@ export default function SituationRoomPortal() {
             onOpenSearch={() => setIsSearchOpen(true)}
             onToggleSidebar={handleToggleSidebar}
             onSignOut={() => {
-              try { localStorage.removeItem('oyo_session_role'); } catch {}
+              try {
+                localStorage.removeItem('oyo_auth_user');
+                localStorage.removeItem('oyo_session_role');
+              } catch {}
+              setAuthenticatedAccount(null);
               setIsSidebarOpen(false);
               setIsAuthenticated(false);
             }}

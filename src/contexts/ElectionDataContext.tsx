@@ -253,7 +253,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       });
 
       SupabaseDataService.fetchResults().then((remoteResults) => {
-        if (remoteResults && remoteResults.length > 0) {
+        if (Array.isArray(remoteResults)) {
           setResults(remoteResults);
           saveToStorage(STORAGE_KEYS.RESULTS, remoteResults);
         }

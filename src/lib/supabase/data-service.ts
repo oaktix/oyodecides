@@ -225,77 +225,54 @@ export const SupabaseDataService = {
   // USERS & PROFILES
   // ============================================================
   async fetchUsers(): Promise<DemoAccount[] | null> {
-    try {
-      const { data, error } = await supabase
-        .from('profiles')
-        .select('*')
-        .order('created_at', { ascending: true });
-
-      if (error || !data || data.length === 0) {
-        return null;
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/users/store', { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (Array.isArray(json?.users) && json.users.length > 0) {
+            return json.users as DemoAccount[];
+          }
+        }
+      } catch (err) {
+        console.warn('API fetchUsers error:', err);
       }
-
-      return data.map((p: any) => ({
-        id: p.id,
-        organisation_id: p.organisation_id || 'org-oyo-lead',
-        email: p.email,
-        phone: p.phone || '',
-        name: p.full_name || p.name || 'User',
-        full_name: p.full_name || p.name || 'User',
-        title: p.title || `${p.role || 'Field'} Officer`,
-        role: p.role,
-        password: p.password || 'password123',
-        jurisdiction: p.jurisdiction || 'Oyo State',
-        avatarInitials: p.avatar_initials || (p.full_name ? p.full_name.substring(0, 2).toUpperCase() : 'OY'),
-        deviceInfo: p.device_info || 'Mobile Android / PWA',
-        allowedCapabilities: p.allowed_capabilities || [],
-        restrictedCapabilities: p.restricted_capabilities || [],
-        primaryTab: p.primary_tab || 'situation-room',
-        accessibleTabs: p.accessible_tabs || ['situation-room'],
-        account_status: p.account_status || 'ACTIVE',
-        avatar_url: p.avatar_url,
-        is_online: p.is_online ?? true,
-        assigned_lga_id: p.assigned_lga_id || 'lga-ibadan-north',
-        assigned_ward_id: p.assigned_ward_id,
-        assigned_polling_unit_id: p.assigned_polling_unit_id,
-        created_at: p.created_at || '2026-01-10',
-        updated_at: p.updated_at || '2026-10-07',
-      }));
-    } catch (err) {
-      console.warn('Supabase fetchUsers fallback:', err);
-      return null;
     }
+    return null;
   },
 
   async saveUser(user: DemoAccount): Promise<boolean> {
-    try {
-      const { error } = await supabase.from('profiles').upsert({
-        id: user.id,
-        email: user.email,
-        phone: user.phone,
-        full_name: user.full_name || user.name,
-        role: user.role,
-        account_status: user.account_status || 'ACTIVE',
-        assigned_lga_id: user.assigned_lga_id || null,
-        assigned_ward_id: user.assigned_ward_id || null,
-        assigned_polling_unit_id: user.assigned_polling_unit_id || null,
-        updated_at: new Date().toISOString(),
-      });
-      return !error;
-    } catch (err) {
-      console.warn('Supabase saveUser error:', err);
-      return false;
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/users/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'upsert', user }),
+        });
+        return res.ok;
+      } catch (err) {
+        console.warn('API saveUser error:', err);
+        return false;
+      }
     }
+    return false;
   },
 
   async deleteUser(userId: string): Promise<boolean> {
-    try {
-      const { error } = await supabase.from('profiles').delete().eq('id', userId);
-      return !error;
-    } catch (err) {
-      console.warn('Supabase deleteUser error:', err);
-      return false;
+    if (typeof window !== 'undefined') {
+      try {
+        const res = await fetch('/api/users/store', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'delete', id: userId }),
+        });
+        return res.ok;
+      } catch (err) {
+        console.warn('API deleteUser error:', err);
+        return false;
+      }
     }
+    return false;
   },
 
   // ============================================================
