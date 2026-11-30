@@ -733,6 +733,7 @@ export const SupabaseDataService = {
 
   async submitResult(resultData: {
     id?: string;
+    election_id?: string;
     polling_unit_id: string;
     accredited_voters: number;
     valid_votes: number;
@@ -753,7 +754,7 @@ export const SupabaseDataService = {
       id: resultId,
       idempotency_key: `idem-${resultId}`,
       agent_id: resultData.agent_id,
-      election_id: 'elec-oyo-gov-2027',
+      election_id: resultData.election_id || 'elec-oyo-gov-2027',
       polling_unit_id: resultData.polling_unit_id,
       assignment_id: `assign-${resultData.polling_unit_id}`,
       source: resultData.source || 'WEBAPP',
@@ -809,7 +810,10 @@ export const SupabaseDataService = {
       try {
         const stored = localStorage.getItem('oyo_election_monitor_results_v4');
         const list: Result[] = stored ? JSON.parse(stored) : [];
-        const filtered = list.filter(r => r.polling_unit_id !== resultData.polling_unit_id);
+        const targetElection = newResult.election_id || 'elec-oyo-gov-2027';
+        const filtered = list.filter(
+          r => r.polling_unit_id !== resultData.polling_unit_id || (r.election_id || 'elec-oyo-gov-2027') !== targetElection
+        );
         filtered.unshift(newResult);
         localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(filtered));
       } catch { }

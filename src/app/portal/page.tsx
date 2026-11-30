@@ -186,7 +186,7 @@ export default function SituationRoomPortal() {
       handleRoleChange(matchedAccount.role);
       setIsAuthenticated(true);
       // Persist role to localStorage so /results can detect admin status
-      try { localStorage.setItem('oyo_session_role', matchedAccount.role); } catch {}
+      try { localStorage.setItem('oyo_session_role', matchedAccount.role); } catch { }
     } else {
       setLoginError('Invalid credentials. Please select one of the accredited demo accounts below.');
     }
@@ -201,7 +201,7 @@ export default function SituationRoomPortal() {
       setIsAuthenticated(true);
       setLoginError(null);
       // Persist role to localStorage so /results can detect admin status
-      try { localStorage.setItem('oyo_session_role', role); } catch {}
+      try { localStorage.setItem('oyo_session_role', role); } catch { }
     }
   };
 
@@ -211,9 +211,9 @@ export default function SituationRoomPortal() {
     if (activeTab === 'messages') {
       const homeTab: MainTab =
         currentRole === 'FIELD_AGENT' ? 'field-agent' :
-        currentRole === 'SUPERVISOR' ? 'supervisor' :
-        currentRole === 'REVIEWER' ? 'reviewer-desk' :
-        currentRole === 'SUPER_ADMIN' ? 'admin' : 'situation-room';
+          currentRole === 'SUPERVISOR' ? 'supervisor' :
+            currentRole === 'REVIEWER' ? 'reviewer-desk' :
+              currentRole === 'SUPER_ADMIN' ? 'admin' : 'situation-room';
       return (
         <CommsView
           currentRole={currentRole}
@@ -225,7 +225,7 @@ export default function SituationRoomPortal() {
 
     // 1. Field Agent: Polling Unit Console
     if (currentRole === 'FIELD_AGENT') {
-      return <FieldAgentApp />;
+      return <FieldAgentApp assignedElectionIds={currentDemoAccount?.assigned_election_ids} />;
     }
 
     // 2. Supervisor: Field supervision capabilities

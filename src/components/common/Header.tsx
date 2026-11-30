@@ -115,58 +115,33 @@ export function Header({
     <header className="topbar">
       {/* ============================================================
           1. MOBILE HEADER BAR (< 769px)
-          - Left: Hamburger toggle opening Side Menu drawer
-          - Center: Centered product title, prominent & clear
-          - Right: Symmetrically balanced role pill (opens side menu)
-          - ZERO horizontal overflow: all sprawling controls moved to Side Menu
+          - Navigation is on the Bottom Navbar; no side menu toggle needed
          ============================================================ */}
       <div
         className="hide-desktop"
         style={{
-          display: 'grid',
-          gridTemplateColumns: '38px 1fr 38px',
+          display: 'flex',
           alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
           width: '100%',
         }}
       >
-        {/* Left: Open Side Menu Drawer */}
-        <button
-          type="button"
-          onClick={onToggleSidebar}
-          aria-label="Open Side Menu Navigation Drawer"
-          title="Open Side Menu Drawer"
-          style={{
-            width: 38,
-            height: 38,
-            padding: 0,
-            borderRadius: 9999,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            background: 'var(--bg-surface, #FFFFFF)',
-            border: '1px solid var(--border-default, #ECE6DC)',
-            cursor: 'pointer',
-            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.06)',
-          }}
-        >
-          <span style={{ fontSize: '18px', lineHeight: 1, color: 'var(--text-primary)' }}>☰</span>
-        </button>
-
-        {/* Center: Prominent Centered Product Title */}
+        {/* Left: Centered/Left Product Title */}
         <div
           style={{
-            textAlign: 'center',
+            textAlign: 'left',
             display: 'flex',
             flexDirection: 'column',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'center',
             minWidth: 0,
-            padding: '0 6px',
+            flex: 1,
           }}
         >
           <span
             style={{
-              fontSize: '15.5px',
+              fontSize: '15px',
               fontWeight: 800,
               color: 'var(--text-primary)',
               letterSpacing: '-0.02em',
@@ -195,41 +170,35 @@ export function Header({
           </span>
         </div>
 
-        {/* Right: Symmetrically Balanced Role Pill (opens side menu drawer) */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
-          <button
-            type="button"
-            onClick={onToggleSidebar}
-            aria-label={`Open Side Menu (${currentRoleObj.label})`}
-            title={`Active role: ${currentRoleObj.label} (Tap to open side menu)`}
+        {/* Right: Active Role Indicator Badge (non-drawer) */}
+        <div
+          title={`Active role: ${currentRoleObj.label}`}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 9999,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'var(--bg-surface, #FFFFFF)',
+            border: '1px solid var(--border-default, #ECE6DC)',
+            position: 'relative',
+            flexShrink: 0,
+            boxShadow: '0 1px 3px rgba(42, 28, 22, 0.06)',
+          }}
+        >
+          <CurrentIcon size={16} style={{ color: 'var(--color-mustard)' }} />
+          <span
             style={{
-              width: 38,
-              height: 38,
-              padding: 0,
-              borderRadius: 9999,
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'var(--bg-surface, #FFFFFF)',
-              border: '1px solid var(--border-default, #ECE6DC)',
-              cursor: 'pointer',
-              position: 'relative',
-              boxShadow: '0 1px 3px rgba(42, 28, 22, 0.06)',
-            }}
-          >
-            <CurrentIcon size={16} style={{ color: 'var(--color-mustard)' }} />
-            <span
-              style={{
-                position: 'absolute',
-                top: 4,
-                right: 4,
+              position: 'absolute',
+              top: 4,
+              right: 4,
                 width: 6,
                 height: 6,
                 borderRadius: '50%',
                 backgroundColor: 'var(--color-status-verified)',
               }}
             />
-          </button>
         </div>
       </div>
 

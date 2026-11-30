@@ -221,13 +221,27 @@ h1, h2, h3, h4, h5, h6 {
   display: flex;
   flex: 1;
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: hidden;
 }
 
 .content-area {
   flex: 1;
   min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: hidden;
+  box-sizing: border-box;
   margin-left: var(--sidebar-width);
   transition: margin-left var(--transition-base, 0.2s ease);
+}
+
+.content-area > * {
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .app-main.sidebar-collapsed .content-area {
@@ -241,18 +255,15 @@ h1, h2, h3, h4, h5, h6 {
 
   .content-area {
     margin-left: 0 !important;
-    padding-bottom: calc(76px + env(safe-area-inset-bottom, 20px));
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+    padding: 10px 12px calc(84px + env(safe-area-inset-bottom, 20px)) 12px !important;
+    box-sizing: border-box !important;
   }
 
   .sidebar {
-    transform: translateX(-100%) !important;
-    transition: transform var(--transition-base) !important;
-    box-shadow: var(--shadow-drawer);
-    z-index: 250 !important;
-  }
-
-  .sidebar.sidebar-open {
-    transform: translateX(0) !important;
+    display: none !important;
   }
 }
 
@@ -1968,19 +1979,22 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
 /* ------------------------------------------------------------
  * MOBILE APP-LIKE BOTTOM NAVIGATION RAIL (TASK 14)
  * ------------------------------------------------------------ */
-@media (min-width: 769px) {
+@media (min-width: 1025px) {
   .mobile-bottom-nav {
     display: none !important;
   }
 }
 
-@media (max-width: 768px) {
+@media (max-width: 1024px) {
   body {
     padding-bottom: 72px !important;
   }
   .mobile-bottom-nav {
     display: block !important;
   }
+}
+
+@media (max-width: 768px) {
 
   /* ------------------------------------------------------------
    * MOBILE VIEWPORT OPTIMIZATIONS (MAP & DASHBOARD FLUIDITY)
@@ -2130,12 +2144,15 @@ html, body {
 }
 
 .app-shell,
+.app-main,
+.content-area,
 .portal-main,
 .field-agent-root,
 #field-agent-container {
   overflow-x: hidden !important;
   max-width: 100vw !important;
   width: 100% !important;
+  box-sizing: border-box !important;
 }
 
 /* High-Contrast Readability Enforcement across All Themes */

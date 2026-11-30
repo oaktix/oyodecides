@@ -587,7 +587,10 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   const addResult = useCallback((result: Result) => {
     setResults((prev) => {
-      const filtered = prev.filter(r => r.polling_unit_id !== result.polling_unit_id);
+      const targetElection = result.election_id || 'elec-oyo-gov-2027';
+      const filtered = prev.filter(
+        r => r.polling_unit_id !== result.polling_unit_id || (r.election_id || 'elec-oyo-gov-2027') !== targetElection
+      );
       const next = [result, ...filtered];
       saveToStorage(STORAGE_KEYS.RESULTS, next);
       broadcastLiveEvent('RESULTS_UPDATED', next);
@@ -606,6 +609,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     // Persist to Supabase database using the exact same result.id
     SupabaseDataService.submitResult({
       id: result.id,
+      election_id: result.election_id,
       polling_unit_id: result.polling_unit_id,
       accredited_voters: result.accredited_voters || 0,
       valid_votes: result.valid_votes || 0,

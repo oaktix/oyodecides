@@ -57,13 +57,39 @@ import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync'
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
-export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = {}) {
+export function FieldAgentApp({ externalTab, assignedElectionIds }: { externalTab?: AgentViewTab; assignedElectionIds?: string[] } = {}) {
   const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
-  const { addResult, lgas, wards, pollingUnits } = useElectionData();
+  const { addResult, lgas, wards, pollingUnits, elections, users } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
   const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+
+  // Assigned elections for this PU agent (selector only shown if 2+ election types are assigned)
+  const assignedElections = React.useMemo(() => {
+    const agentAccount = users?.find(
+      (u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT'
+    );
+    const rawIds = assignedElectionIds && assignedElectionIds.length > 0
+      ? assignedElectionIds
+      : agentAccount?.assigned_election_ids || [];
+    const specificIds = rawIds.filter((id) => id && id !== 'all');
+    if (specificIds.length >= 2) {
+      const matched = elections.filter((e) => specificIds.includes(e.id));
+      if (matched.length >= 2) return matched;
+    }
+    if (specificIds.length === 1) {
+      const matched = elections.filter((e) => e.id === specificIds[0]);
+      if (matched.length === 1) return matched;
+    }
+    return elections.length > 0 ? [elections[0]] : [];
+  }, [assignedElectionIds, users, elections]);
+
+  const [selectedElectionId, setSelectedElectionId] = useState<string>('elec-oyo-gov-2027');
+  const activeElection = React.useMemo(() => {
+    return assignedElections.find((e) => e.id === selectedElectionId) || assignedElections[0];
+  }, [assignedElections, selectedElectionId]);
+  const activeElectionId = activeElection?.id || 'elec-oyo-gov-2027';
 
   // Training & Simulation: Dynamic Polling Unit Assignment State
   const [selectedLgaId, setSelectedLgaId] = useState<string>(DEMO_AGENT_ASSIGNMENT.lga_id);
@@ -452,7 +478,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       id: key,
       idempotency_key: `idem-${key}`,
       agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-      election_id: 'elec-oyo-gov-2027',
+      election_id: activeElectionId,
       polling_unit_id: activePu.id,
       assignment_id: `assign-${activePu.id}`,
       accredited_voters: accreditedVoters,
@@ -494,6 +520,7 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
       id: key,
       puName: activePu.name,
       puCode: activePu.delimitation_code || activePu.code || activePu.id,
+      electionName: assignedElections.length > 1 ? activeElection?.name : undefined,
       totalVotesCast,
       accreditedVoters,
       timestamp: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
@@ -1286,6 +1313,9 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   activePu={activePu}
                   activeWard={activeWard}
                   activeLga={activeLga}
+                  assignedElections={assignedElections}
+                  selectedElectionId={activeElectionId}
+                  onSelectElectionId={setSelectedElectionId}
                   accreditedVoters={accreditedVoters}
                   setAccreditedVoters={setAccreditedVoters}
                   invalidVotes={invalidVotes}
@@ -1302,7 +1332,6 @@ export function FieldAgentApp({ externalTab }: { externalTab?: AgentViewTab } = 
                   setSubmissionSelfieTaken={setSubmissionSelfieTaken}
                   isSubmitting={isSubmitting}
                   submittedReceipt={submittedReceipt}
-                  onResetSubmission={() => setSubmittedReceipt(null)}
                   onSubmit={handleResultSubmit}
                   onCancel={() => setActiveTab('workspace')}
                   rejectionNotice={rejectionNotice}

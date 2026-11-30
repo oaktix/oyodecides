@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { PollingUnit, Ward, LGA } from '@/types';
-import { MOCK_PARTIES } from '@/data/oyo-data';
+import { MOCK_PARTIES, PublicElectionEvent } from '@/data/oyo-data';
 import {
   IconCamera,
   IconCheck,
@@ -20,6 +20,7 @@ export interface PuSubmissionReceipt {
   id: string;
   puName: string;
   puCode: string;
+  electionName?: string;
   totalVotesCast: number;
   accreditedVoters: number;
   timestamp: string;
@@ -29,6 +30,9 @@ export interface PuMobileResultWizardProps {
   activePu: PollingUnit;
   activeWard?: Ward;
   activeLga?: LGA;
+  assignedElections?: PublicElectionEvent[];
+  selectedElectionId?: string;
+  onSelectElectionId?: (id: string) => void;
   accreditedVoters: number;
   setAccreditedVoters: (val: number) => void;
   invalidVotes: number;
@@ -45,7 +49,6 @@ export interface PuMobileResultWizardProps {
   setSubmissionSelfieTaken: (val: boolean) => void;
   isSubmitting: boolean;
   submittedReceipt?: PuSubmissionReceipt | null;
-  onResetSubmission?: () => void;
   onSubmit: (e: React.FormEvent) => void;
   onCancel?: () => void;
   rejectionNotice?: { reason: string; notes?: string } | null;
@@ -63,6 +66,9 @@ export function PuMobileResultWizard({
   activePu,
   activeWard,
   activeLga,
+  assignedElections,
+  selectedElectionId,
+  onSelectElectionId,
   accreditedVoters,
   setAccreditedVoters,
   invalidVotes,
@@ -79,7 +85,6 @@ export function PuMobileResultWizard({
   setSubmissionSelfieTaken,
   isSubmitting,
   submittedReceipt,
-  onResetSubmission,
   onSubmit,
   onCancel,
   rejectionNotice,
@@ -219,6 +224,11 @@ export function PuMobileResultWizard({
               <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
                 {submittedReceipt.puCode}
               </div>
+              {submittedReceipt.electionName && (
+                <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803D', marginTop: 2 }}>
+                  {submittedReceipt.electionName}
+                </div>
+              )}
             </div>
 
             <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
@@ -262,25 +272,6 @@ export function PuMobileResultWizard({
                 }}
               >
                 Return to Agent Workspace
-              </button>
-            )}
-            {onResetSubmission && (
-              <button
-                type="button"
-                onClick={onResetSubmission}
-                style={{
-                  height: 42,
-                  width: '100%',
-                  borderRadius: 12,
-                  backgroundColor: 'transparent',
-                  color: 'var(--text-secondary)',
-                  border: '1px solid #ECE6DC',
-                  fontSize: '13px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-              >
-                Submit Amendment / New Return
               </button>
             )}
           </div>
@@ -332,7 +323,7 @@ export function PuMobileResultWizard({
           {activePu.name}
         </h2>
         <div style={{ fontSize: '12px', color: '#B8AFA6' }}>
-          {activeWard?.name} â€¢ {activeLga?.name}
+          {activeWard?.name} • {activeLga?.name}
         </div>
 
         {/* 4-Step Progress Indicators */}
@@ -365,7 +356,7 @@ export function PuMobileResultWizard({
               gap: 3,
             }}
           >
-            {ec8aPhotoUploaded ? 'âœ“ 1. EC8A' : '1. EC8A'}
+            {ec8aPhotoUploaded ? '✓ 1. EC8A' : '1. EC8A'}
           </button>
 
           {/* Step 2 Pill: Agent Selfie */}
@@ -387,7 +378,7 @@ export function PuMobileResultWizard({
               gap: 3,
             }}
           >
-            {submissionSelfieTaken ? 'âœ“ 2. Selfie' : '2. Selfie'}
+            {submissionSelfieTaken ? '✓ 2. Selfie' : '2. Selfie'}
           </button>
 
           {/* Step 3 Pill: Votes */}
@@ -409,7 +400,7 @@ export function PuMobileResultWizard({
               gap: 3,
             }}
           >
-            {totalVotesCast > 0 ? 'âœ“ 3. Votes' : '3. Votes'}
+            {totalVotesCast > 0 ? '✓ 3. Votes' : '3. Votes'}
           </button>
 
           {/* Step 4 Pill: Send */}
@@ -462,6 +453,60 @@ export function PuMobileResultWizard({
 
       {/* 2. Wizard Content Body */}
       <div style={{ padding: '20px clamp(16px, 4vw, 28px)' }}>
+        {/* Election Type Selector — only shown when agent is assigned 2+ election types */}
+        {assignedElections && assignedElections.length > 1 && (
+          <div
+            style={{
+              marginBottom: 18,
+              padding: '12px 14px',
+              borderRadius: 12,
+              backgroundColor: '#FFFBEB',
+              border: '1px solid #FDE68A',
+            }}
+          >
+            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#92400E', marginBottom: 8 }}>
+              Select Election Type for This Upload
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
+              {assignedElections.map((elec) => {
+                const isSelected = elec.id === selectedElectionId;
+                const typeLabel =
+                  elec.type === 'SENATORIAL'
+                    ? 'Senatorial'
+                    : elec.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
+                    ? 'House of Reps'
+                    : elec.type === 'GOVERNORSHIP'
+                    ? 'Governorship'
+                    : elec.type === 'STATE_HOUSE_OF_ASSEMBLY'
+                    ? 'House of Assembly'
+                    : elec.type;
+                return (
+                  <button
+                    key={elec.id}
+                    type="button"
+                    onClick={() => onSelectElectionId?.(elec.id)}
+                    style={{
+                      textAlign: 'left',
+                      padding: '10px 12px',
+                      borderRadius: 10,
+                      border: isSelected ? '2px solid #C99A27' : '1px solid #E5E0D5',
+                      backgroundColor: isSelected ? '#FFFFFF' : '#FAF8F2',
+                      cursor: 'pointer',
+                      boxShadow: isSelected ? '0 2px 8px rgba(201, 154, 39, 0.18)' : 'none',
+                    }}
+                  >
+                    <div style={{ fontSize: '11px', fontWeight: 800, color: isSelected ? '#B45309' : 'var(--text-muted)', textTransform: 'uppercase' }}>
+                      {typeLabel}
+                    </div>
+                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
+                      {elec.name}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
 
         {/* ------------------------------------------------------------ */}
         {/* STEP 1: FORM EC8A PHOTO CAPTURE                             */}
@@ -1245,13 +1290,13 @@ export function PuMobileResultWizard({
                     }}
                   >
                     {isBalanced
-                      ? 'âœ“ PERFECT BALANCE: All Numbers Reconcile!'
+                      ? '✓ PERFECT BALANCE: All Numbers Reconcile!'
                       : isOverAccredited
-                      ? `âš ï¸ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
-                      : 'âš ï¸ Attention: BVAS Count Not Reached'}
+                      ? `⚠️  ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
+                      : '⚠️  Attention: BVAS Count Not Reached'}
                   </div>
                   <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', marginTop: 4 }}>
-                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) â€¢ BVAS Machine: <strong>{accreditedVoters}</strong>
+                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) • BVAS Machine: <strong>{accreditedVoters}</strong>
                   </div>
                 </div>
               </div>
@@ -1334,7 +1379,7 @@ export function PuMobileResultWizard({
 
             {!ec8aPhotoUrl && (
               <div style={{ textAlign: 'center', fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>
-                âš ï¸ Official Form EC8A photograph is required before transmission
+                ⚠️  Official Form EC8A photograph is required before transmission
               </div>
             )}
           </form>
