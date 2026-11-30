@@ -1,4 +1,5 @@
 import { createClient } from './client';
+import { TRAINING_RESULTS } from '@/data/training-results';
 import {
   PublicElectionEvent,
   CandidateStanding,
@@ -659,6 +660,8 @@ export const SupabaseDataService = {
   // FORM EC8A RESULTS SUBMISSION & PERSISTENCE
   // ============================================================
   async fetchResults(): Promise<Result[]> {
+    const isTrainingMode = process.env.NEXT_PUBLIC_TRAINING_MODE === 'true';
+
     try {
       const { data, error } = await supabase
         .from('system_settings')
@@ -667,7 +670,17 @@ export const SupabaseDataService = {
         .maybeSingle();
 
       if (!error && data && Array.isArray(data.value)) {
-        return data.value as Result[];
+        const remote = data.value as Result[];
+
+        if (isTrainingMode) {
+          // Merge: keep remote non-training entries + always include fresh training data
+          const nonTraining = remote.filter(
+            (r) => !r.id.startsWith('training-res-'),
+          );
+          return [...nonTraining, ...TRAINING_RESULTS];
+        }
+
+        return remote;
       }
     } catch (err) {
       console.warn('Supabase fetchResults error:', err);
@@ -678,12 +691,21 @@ export const SupabaseDataService = {
       if (stored) {
         try {
           const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) return parsed;
+          if (Array.isArray(parsed)) {
+            if (isTrainingMode) {
+              const nonTraining = (parsed as Result[]).filter(
+                (r) => !r.id.startsWith('training-res-'),
+              );
+              return [...nonTraining, ...TRAINING_RESULTS];
+            }
+            return parsed;
+          }
         } catch { }
       }
     }
 
-    return [];
+    // Last resort: return training data alone when in training mode
+    return isTrainingMode ? TRAINING_RESULTS : [];
   },
 
   async updateResult(id: string, updates: Partial<Result>): Promise<any> {
