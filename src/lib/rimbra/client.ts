@@ -32,7 +32,10 @@ function getRimbraKey(): string | null {
 }
 
 function getFromNumber(): string {
-  return process.env.RIMBRA_FROM_NUMBER ?? '';
+  const num = (process.env.RIMBRA_FROM_NUMBER ?? '').trim();
+  // Ignore unconfigured placeholder values so Rimbra uses the connected default number
+  if (!num || num.includes('XXXX')) return '';
+  return num;
 }
 
 /**
