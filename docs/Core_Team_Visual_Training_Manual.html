@@ -1,0 +1,890 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Core Team 2-Day Master Visual Training Manual (9:00 AM – 2:00 PM) | Oyo Election Monitor</title>
+<style>
+  @page {
+    size: A4;
+    margin: 12mm 14mm 14mm 14mm;
+  }
+  :root {
+    --deep-chocolate: #2A1C16;
+    --chocolate: #432D22;
+    --warm-brown: #6D5142;
+    --mustard: #C99A27;
+    --muted-mustard: #E2C675;
+    --ivory: #FAF8F2;
+    --warm-surface: #F4F0E8;
+    --border-color: #D2C8BA;
+    --border-subtle: #ECE6DC;
+    --text-primary: #1F1916;
+    --text-secondary: #4A3E37;
+    --text-muted: #6B5E55;
+    --verified: #15803D;
+    --verified-bg: #F0FDF4;
+    --verified-border: #BBF7D0;
+    --critical: #B91C1C;
+    --critical-bg: #FEF2F2;
+    --critical-border: #FECACA;
+    --review: #B45309;
+    --review-bg: #FFFBEB;
+    --review-border: #FDE68A;
+    --info: #0369A1;
+    --info-bg: #F0F9FF;
+    --info-border: #BAE6FD;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-primary);
+    background: #EAE5DC;
+    margin: 0;
+    padding: 20px 0 48px 0;
+    line-height: 1.44;
+    font-size: 9pt;
+  }
+  .sheet {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto 20px auto;
+    background: #FFFFFF;
+    padding: 13mm 14mm;
+    box-shadow: 0 12px 32px rgba(42, 28, 22, 0.14);
+    border-radius: 6px;
+    position: relative;
+  }
+  @media print {
+    body { background: #FFFFFF; padding: 0; }
+    .sheet {
+      width: auto;
+      min-height: auto;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      border-radius: 0;
+      page-break-after: always;
+    }
+    .sheet:last-child { page-break-after: auto; }
+    .no-print { display: none !important; }
+  }
+
+  .print-bar {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 999;
+    display: flex;
+    gap: 8px;
+    background: var(--deep-chocolate);
+    padding: 8px 14px;
+    border-radius: 9999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+  }
+  .print-btn {
+    background: var(--mustard);
+    color: var(--deep-chocolate);
+    border: none;
+    border-radius: 9999px;
+    padding: 7px 16px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  .doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--deep-chocolate);
+    padding-bottom: 5px;
+    margin-bottom: 12px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: var(--warm-brown);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .doc-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--border-color);
+    padding-top: 6px;
+    margin-top: 14px;
+    font-size: 7.5pt;
+    color: var(--text-muted);
+  }
+
+  .cover-hero {
+    background: linear-gradient(135deg, #2A1C16 0%, #432D22 100%);
+    color: #FAF8F2;
+    padding: 24px 26px 20px 26px;
+    border-radius: 14px;
+    border-bottom: 5px solid var(--mustard);
+    margin-bottom: 14px;
+  }
+  .cover-kicker {
+    display: inline-block;
+    background: rgba(201, 154, 39, 0.2);
+    color: var(--muted-mustard);
+    border: 1px solid rgba(201, 154, 39, 0.45);
+    padding: 3px 11px;
+    border-radius: 9999px;
+    font-size: 7.8pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .cover-title {
+    font-size: 20.5pt;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 0 0 6px 0;
+    letter-spacing: -0.02em;
+  }
+  .cover-sub {
+    font-size: 9.8pt;
+    color: #E2D9CE;
+    margin: 0;
+  }
+
+  h2.mod-title {
+    font-size: 12.5pt;
+    font-weight: 800;
+    color: var(--deep-chocolate);
+    border-left: 5px solid var(--mustard);
+    padding-left: 10px;
+    margin: 0 0 8px 0;
+    letter-spacing: -0.01em;
+  }
+  h3.sec-title {
+    font-size: 9.8pt;
+    font-weight: 700;
+    color: var(--chocolate);
+    margin: 10px 0 5px 0;
+  }
+  p { margin: 0 0 6px 0; }
+  ul, ol { margin: 3px 0 8px 0; padding-left: 17px; }
+  li { margin-bottom: 3px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--warm-surface);
+    padding: 1px 4px;
+    border-radius: 4px;
+    font-size: 8pt;
+    color: var(--deep-chocolate);
+    border: 1px solid var(--border-subtle);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 6px 0 10px 0;
+    font-size: 8.1pt;
+  }
+  th {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    text-align: left;
+    padding: 6px 8px;
+    font-weight: 700;
+    font-size: 7.5pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td {
+    padding: 5.5px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #FCFBF8; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 9px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .card {
+    background: var(--ivory);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 9px 11px;
+  }
+  .callout {
+    border-radius: 9px;
+    padding: 8px 11px;
+    margin: 7px 0 9px 0;
+    border: 1px solid;
+    font-size: 8.3pt;
+  }
+  .callout-warn { background: var(--review-bg); border-color: var(--review-border); color: #78350F; }
+  .callout-crit { background: var(--critical-bg); border-color: var(--critical-border); color: #7F1D1D; }
+  .callout-ok   { background: var(--verified-bg); border-color: var(--verified-border); color: #14532D; }
+  .callout-info { background: var(--info-bg); border-color: var(--info-border); color: #0C4A6E; }
+
+  .ui-frame {
+    border: 1.5px solid var(--border-color);
+    border-radius: 11px;
+    overflow: hidden;
+    background: #FFFFFF;
+    margin: 8px 0 10px 0;
+    box-shadow: 0 3px 12px rgba(42, 28, 22, 0.06);
+  }
+  .ui-bar {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    padding: 6px 11px;
+    font-size: 7.8pt;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ui-body { padding: 10px; background: var(--ivory); }
+
+  /* Mobile Phone Mockup Frame */
+  .phone-frame {
+    border: 3px solid #2A1C16;
+    border-radius: 18px;
+    overflow: hidden;
+    background: #FFFFFF;
+    box-shadow: 0 6px 16px rgba(42, 28, 22, 0.12);
+    display: flex;
+    flex-direction: column;
+  }
+  .phone-head {
+    background: #2A1C16;
+    color: #FAF8F2;
+    padding: 8px 10px;
+    font-size: 7.5pt;
+  }
+  .phone-steps {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .p-step {
+    text-align: center;
+    padding: 3px 2px;
+    border-radius: 5px;
+    font-size: 6.8pt;
+    font-weight: 700;
+    background: rgba(255,255,255,0.14);
+    color: #FAF8F2;
+  }
+  .p-step.active { background: #C99A27; color: #2A1C16; }
+  .p-step.done { background: #16A34A; color: #FFFFFF; }
+  .phone-body { padding: 9px; font-size: 7.6pt; flex: 1; }
+
+  .party-card {
+    border-radius: 7px;
+    padding: 5px 7px;
+    margin-bottom: 5px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid;
+    font-size: 7.5pt;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 9999px;
+    font-size: 7.2pt;
+    font-weight: 700;
+    border: 1px solid;
+  }
+  .pill-dark { background: var(--deep-chocolate); color: #FAF8F2; border-color: var(--deep-chocolate); }
+  .pill-light { background: #FFFFFF; color: var(--text-secondary); border-color: var(--border-color); }
+  .pill-ok { background: var(--verified-bg); color: var(--verified); border-color: var(--verified-border); }
+  .pill-warn { background: var(--review-bg); color: var(--review); border-color: var(--review-border); }
+  .pill-crit { background: var(--critical-bg); color: var(--critical); border-color: var(--critical-border); }
+
+  .day-banner {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 9.5pt;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 10px;
+    border-left: 6px solid var(--mustard);
+  }
+  .check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 5px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 8.3pt;
+  }
+  .check-box {
+    width: 13px;
+    height: 13px;
+    border: 1.5px solid var(--deep-chocolate);
+    border-radius: 3px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="print-bar no-print">
+  <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 1: COVER, DEMO ACCOUNTS & 2-DAY TIMETABLE                        -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Oyo State Election Monitoring &amp; Verification Platform</span>
+    <span>Core Team 2-Day Master Visual Manual</span>
+  </div>
+
+  <div class="cover-hero">
+    <div class="cover-kicker">Core Operations &amp; Master Trainers Manual • 2027 Cycle</div>
+    <h1 class="cover-title">Core Team 2-Day Visual Training Manual<br>&amp; PU Agent Training Playbook</h1>
+    <p class="cover-sub">End-to-End Platform Mastery (Field Agent, Supervisor, Reviewer, Situation Room, Collation EC8A–EC8D &amp; Public Portal) + Step-by-Step Guide to Training Polling Unit Agents (9:00 AM – 2:00 PM Daily)</p>
+  </div>
+
+  <div class="grid-4" style="margin-bottom: 10px;">
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Duration</div>
+      <div style="font-size:11.5pt;font-weight:800;color:var(--deep-chocolate);">2 Days (10 Hrs)</div>
+      <div style="font-size:7.3pt;color:var(--text-secondary);">9:00 AM – 2:00 PM Daily</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Oyo Coverage</div>
+      <div style="font-size:11.5pt;font-weight:800;color:var(--deep-chocolate);">6,289 PUs</div>
+      <div style="font-size:7.3pt;color:var(--text-secondary);">33 LGAs • 351 Wards</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Elections</div>
+      <div style="font-size:11.5pt;font-weight:800;color:var(--deep-chocolate);">18 Races</div>
+      <div style="font-size:7.3pt;color:var(--text-secondary);">Gov • 3 Sen • 14 Reps</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Baseline State</div>
+      <div style="font-size:11.5pt;font-weight:800;color:var(--verified);">Standby (0)</div>
+      <div style="font-size:7.3pt;color:var(--text-secondary);">Live Supabase + SSE</div>
+    </div>
+  </div>
+
+  <h3 class="sec-title">Demo Account Switcher Reference (Available in <code>/portal</code> Header)</h3>
+  <table>
+    <thead>
+      <tr>
+        <th>Role</th>
+        <th>Persona</th>
+        <th>Email</th>
+        <th>Password</th>
+        <th>Primary Surface</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><code>FIELD_AGENT</code></td>
+        <td>Abayomi Balogun</td>
+        <td><code>agent.ibadan@oyomonitor.org</code></td>
+        <td><code>FieldAgent2027!</code></td>
+        <td><code>/field-agent</code> (Mobile 3-Step Wizard)</td>
+      </tr>
+      <tr>
+        <td><code>SUPERVISOR</code></td>
+        <td>Mrs. Folake Adesina</td>
+        <td><code>sup.ibadan.north@oyomonitor.org</code></td>
+        <td><code>OyoSupervisor2027!</code></td>
+        <td><code>/portal</code> &rarr; Field Team Roster &amp; Incidents</td>
+      </tr>
+      <tr>
+        <td><code>REVIEWER</code></td>
+        <td>Dr. Kehinde Ojo</td>
+        <td><code>reviewer.desk@oyomonitor.org</code></td>
+        <td><code>OyoReviewer2027!</code></td>
+        <td><code>/portal</code> &rarr; Audit Queue &amp; Discrepancies</td>
+      </tr>
+      <tr>
+        <td><code>OWNER</code></td>
+        <td>Engr. Taiwo Adeleke</td>
+        <td><code>situation.room@oyomonitor.org</code></td>
+        <td><code>OyoSituation2027!</code></td>
+        <td><code>/portal</code> &rarr; Situation Room &amp; EC8A–EC8D</td>
+      </tr>
+      <tr>
+        <td><code>SUPER_ADMIN</code></td>
+        <td>Olufunke Williams</td>
+        <td><code>admin@oyomonitor.org</code></td>
+        <td><code>OyoAdmin2027!</code></td>
+        <td><code>/portal</code> &rarr; System Master Data &amp; CMS</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="grid-2">
+    <div>
+      <h3 class="sec-title">Day 1 Schedule (9:00 AM – 2:00 PM)</h3>
+      <table>
+        <thead><tr><th>Time</th><th>Session</th></tr></thead>
+        <tbody>
+          <tr><td><strong>09:00–09:45</strong></td><td><strong>1.1</strong> Architecture, 18 Elections &amp; Real-Time Sync</td></tr>
+          <tr><td><strong>09:45–10:30</strong></td><td><strong>1.2</strong> Public Portal (<code>/</code>, <code>/results</code>, <code>/coverage</code>)</td></tr>
+          <tr><td><strong>10:30–10:45</strong></td><td><em>Short Break (15 mins)</em></td></tr>
+          <tr><td><strong>10:45–12:30</strong></td><td><strong>1.3</strong> PU Agent Mobile Wizard (<code>/field-agent</code>)</td></tr>
+          <tr><td><strong>12:30–02:00</strong></td><td><strong>1.4</strong> Teaching Semi-Digital PU Agents + Roleplay</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div>
+      <h3 class="sec-title">Day 2 Schedule (9:00 AM – 2:00 PM)</h3>
+      <table>
+        <thead><tr><th>Time</th><th>Session</th></tr></thead>
+        <tbody>
+          <tr><td><strong>09:00–10:15</strong></td><td><strong>2.1</strong> Ward &amp; LGA Supervision + 60s SOS Triage</td></tr>
+          <tr><td><strong>10:15–11:15</strong></td><td><strong>2.2</strong> Review Desk &amp; Discrepancy Workspace</td></tr>
+          <tr><td><strong>11:15–11:30</strong></td><td><em>Short Break (15 mins)</em></td></tr>
+          <tr><td><strong>11:30–12:45</strong></td><td><strong>2.3</strong> Situation Room, Channels, EC8A–D &amp; Admin</td></tr>
+          <tr><td><strong>12:45–02:00</strong></td><td><strong>2.4</strong> Full 5-Tab Stress Test &amp; Core Sign-Off</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 1 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 2: DAY 1 — ARCHITECTURE & PUBLIC PORTAL                          -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Day 1 • Sessions 1.1 &amp; 1.2: Architecture &amp; Public Portal</span>
+    <span>9:00 AM – 10:30 AM</span>
+  </div>
+
+  <div class="day-banner">Day 1: Platform Architecture, Public Portal &amp; Training Polling Unit Agents</div>
+
+  <h2 class="mod-title">Session 1.1: Real-Time Ecosystem &amp; Zero-Demo Standby (09:00 – 09:45)</h2>
+  <p>Before election day uploads begin, the entire platform operates in <strong>Zero-Demo Standby Mode</strong>: all 18 elections and 6,289 Polling Units start at <code>0</code> votes with clean empty states. Every submission made in <code>/field-agent</code> persists in <strong>Supabase</strong> and broadcasts via <strong>SSE (<code>/api/results/live-feed</code>)</strong> to all open dashboards with <strong>zero page refresh</strong>.</p>
+
+  <div class="ui-frame">
+    <div class="ui-body" style="padding:10px;">
+      <svg viewBox="0 0 720 88" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+        <rect x="4" y="10" width="132" height="68" rx="8" fill="#FAF8F2" stroke="#C99A27" stroke-width="2"/>
+        <text x="70" y="30" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2A1C16">1. PU AGENT</text>
+        <text x="70" y="45" text-anchor="middle" font-size="8" fill="#4A3E37">6,289 Polling Units</text>
+        <text x="70" y="58" text-anchor="middle" font-size="8" fill="#4A3E37">3-Step Mobile Wizard</text>
+
+        <path d="M138 44 L158 44" stroke="#2A1C16" stroke-width="2"/>
+        <rect x="160" y="10" width="130" height="68" rx="8" fill="#FAF8F2" stroke="#D2C8BA" stroke-width="1.5"/>
+        <text x="225" y="30" text-anchor="middle" font-size="9.5" font-weight="800" fill="#2A1C16">2. SUPERVISOR</text>
+        <text x="225" y="45" text-anchor="middle" font-size="8" fill="#4A3E37">351 Wards / 33 LGAs</text>
+        <text x="225" y="58" text-anchor="middle" font-size="8" fill="#4A3E37">Roster, Comms &amp; SOS</text>
+
+        <path d="M292 44 L312 44" stroke="#2A1C16" stroke-width="2"/>
+        <rect x="314" y="10" width="132" height="68" rx="8" fill="#2A1C16" stroke="#C99A27" stroke-width="2"/>
+        <text x="380" y="30" text-anchor="middle" font-size="9.5" font-weight="800" fill="#C99A27">3. REVIEWER</text>
+        <text x="380" y="45" text-anchor="middle" font-size="8" fill="#FAF8F2">4-Point EC8A Audit</text>
+        <text x="380" y="58" text-anchor="middle" font-size="8" fill="#FAF8F2">Certify or Reject</text>
+
+        <path d="M448 44 L468 44" stroke="#15803D" stroke-width="2"/>
+        <rect x="470" y="10" width="122" height="68" rx="8" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.5"/>
+        <text x="531" y="30" text-anchor="middle" font-size="9" font-weight="800" fill="#15803D">4. SITUATION RM</text>
+        <text x="531" y="45" text-anchor="middle" font-size="8" fill="#14532D">EC8A–EC8D Forms</text>
+        <text x="531" y="58" text-anchor="middle" font-size="8" fill="#14532D">18 Election Channels</text>
+
+        <path d="M594 44 L612 44" stroke="#0369A1" stroke-width="2"/>
+        <rect x="614" y="10" width="102" height="68" rx="8" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.5"/>
+        <text x="665" y="30" text-anchor="middle" font-size="9" font-weight="800" fill="#0369A1">5. PUBLIC</text>
+        <text x="665" y="45" text-anchor="middle" font-size="8" fill="#0C4A6E">/results &amp; Map</text>
+        <text x="665" y="58" text-anchor="middle" font-size="8" fill="#0C4A6E">3-Tier Drill-Down</text>
+      </svg>
+    </div>
+  </div>
+
+  <h2 class="mod-title" style="margin-top:10px;">Session 1.2: Public-Facing Platform (<code>/</code>, <code>/results</code>, <code>/coverage</code>) (09:45 – 10:30)</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">Landing Page (<code>/</code>)</h3>
+      <ul style="margin-bottom:0;">
+        <li><strong>Hero Live Collation Simulation:</strong> Uses neutral placeholder labels (<strong>Party A, Party B, Party C, Party D</strong>) so it never implies premeditated real-party results.</li>
+        <li><strong>Scale Strip:</strong> <code>6,289 PUs • 351 Wards • 33 LGAs • 3.27M+ Voters</code>.</li>
+        <li><strong>Interactive 33-LGA Map:</strong> Shows neutral standby state until real returns arrive.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">Live Results (<code>/results</code>) &amp; Coverage (<code>/coverage</code>)</h3>
+      <ul style="margin-bottom:0;">
+        <li><strong>Election Selector:</strong> Switch across all 18 elections (1 Gov, 3 Sen, 14 Reps).</li>
+        <li><strong>3-Tier Drill-Down:</strong> Click any <strong>LGA</strong> &rarr; <strong>Ward</strong> &rarr; <strong>Polling Unit</strong> to inspect Form EC8A status.</li>
+        <li><strong>Coverage Page:</strong> Real-time PU reporting % across all 33 LGAs.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Standby Banner Visual Mockup -->
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>PUBLIC DECLARATION BANNER (/results) — STANDBY EMPTY STATE WHEN 0 PUs REPORTED</span>
+      <span>0% Reported (0 / 6,289 PUs)</span>
+    </div>
+    <div class="ui-body">
+      <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:10px;padding:10px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+          <div>
+            <span class="pill pill-warn">AWAITING RETURNS</span>
+            <span style="font-size:7.5pt;font-weight:700;color:var(--text-muted);margin-left:6px;">COLLATION STANDBY</span>
+          </div>
+          <span style="font-size:7.8pt;font-weight:700;">0% Reported (0 / 6,289 PUs)</span>
+        </div>
+        <div style="font-size:11pt;font-weight:800;color:var(--deep-chocolate);">Awaiting Polling Unit Returns</div>
+        <div style="font-size:8pt;color:var(--text-secondary);margin-bottom:8px;">0 of 6,289 Polling Units reported</div>
+        <div class="grid-4" style="border-top:1px solid var(--border-subtle);padding-top:8px;font-size:7.8pt;">
+          <div><div style="color:var(--text-muted);font-size:7pt;">COLLATION STATUS</div><strong>Standby Mode</strong></div>
+          <div><div style="color:var(--text-muted);font-size:7pt;">VERIFIED VOTES</div><strong>0 (0.0%)</strong></div>
+          <div><div style="color:var(--text-muted);font-size:7pt;">MARGIN OF LEAD</div><strong>&mdash;</strong></div>
+          <div><div style="color:var(--text-muted);font-size:7pt;">COVERAGE</div><strong>0.0% (6,289 left)</strong></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 2 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 3: DAY 1 SESSION 1.3 — 3-STEP MOBILE PU AGENT WIZARD             -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Day 1 • Session 1.3: Polling Unit Field Agent Mobile Wizard (/field-agent)</span>
+    <span>10:45 AM – 12:30 PM</span>
+  </div>
+
+  <h2 class="mod-title">Session 1.3: The 3-Step Mobile Result Wizard (<code>PuMobileResultWizard</code>)</h2>
+  <p>Designed for <strong>impatient, semi-digital-literate PU Agents</strong> on smartphones. Before results, agents complete <strong>Morning Check-In (GPS + Selfie)</strong> and the <strong>6-Point Readiness Checklist</strong> (and know the <strong>2-Second SOS Button</strong>). At close of polls, they follow these <strong>3 taps/steps</strong>:</p>
+
+  <div class="grid-3" style="margin-top:8px;">
+    <!-- PHONE 1: STEP 1 -->
+    <div class="phone-frame">
+      <div class="phone-head">
+        <div><strong>PU 001 — Agodi Post Office</strong></div>
+        <div class="phone-steps">
+          <div class="p-step active">1. Photo</div>
+          <div class="p-step">2. Votes</div>
+          <div class="p-step">3. Send</div>
+        </div>
+      </div>
+      <div class="phone-body">
+        <div style="font-size:7pt;font-weight:800;color:var(--mustard);">STEP 1 OF 3</div>
+        <div style="font-size:9pt;font-weight:800;margin-bottom:6px;">Snap Stamped Form EC8A</div>
+        <div style="border:2px dashed var(--mustard);background:var(--ivory);border-radius:10px;padding:16px 8px;text-align:center;margin-bottom:8px;">
+          <div style="font-size:15pt;">&#128247;</div>
+          <div style="font-weight:700;color:var(--deep-chocolate);">Tap to Open Camera</div>
+          <div style="font-size:6.8pt;color:var(--text-muted);margin-top:2px;">Fit all 4 corners • Bright light • Check INEC stamp</div>
+        </div>
+        <div style="background:var(--review-bg);border:1px solid var(--review-border);border-radius:6px;padding:5px 7px;font-size:7pt;margin-bottom:8px;">
+          <strong>5 Photo Rules:</strong> Flat surface, 4 corners inside frame, hold steady 2s, no glare, PO stamp visible.
+        </div>
+        <div style="background:var(--deep-chocolate);color:#FAF8F2;text-align:center;padding:6px;border-radius:9999px;font-weight:700;">Next: Enter Vote Tallies &rarr;</div>
+      </div>
+    </div>
+
+    <!-- PHONE 2: STEP 2 -->
+    <div class="phone-frame">
+      <div class="phone-head">
+        <div><strong>PU 001 — Agodi Post Office</strong></div>
+        <div class="phone-steps">
+          <div class="p-step done">&#10003; Photo</div>
+          <div class="p-step active">2. Votes</div>
+          <div class="p-step">3. Send</div>
+        </div>
+      </div>
+      <div class="phone-body">
+        <div style="font-size:7pt;font-weight:800;color:var(--mustard);">STEP 2 OF 3</div>
+        <div style="font-size:9pt;font-weight:800;margin-bottom:5px;">Enter Vote Tallies</div>
+        <div style="background:var(--ivory);border:1px solid var(--border-color);border-radius:6px;padding:4px 7px;margin-bottom:6px;display:flex;justify-content:space-between;">
+          <strong>BVAS Accredited:</strong> <strong>300</strong>
+        </div>
+        <div style="font-size:6.8pt;font-weight:800;color:var(--text-muted);margin-bottom:3px;">BIG 4 PRIORITY PARTIES:</div>
+        <div class="party-card" style="background:#EFF6FF;border-color:#93C5FD;color:#1E40AF;"><strong>APM</strong><strong>120</strong></div>
+        <div class="party-card" style="background:#F0F9FF;border-color:#BAE6FD;color:#0284C7;"><strong>APC</strong><strong>95</strong></div>
+        <div class="party-card" style="background:#F0FDF4;border-color:#BBF7D0;color:#16A34A;"><strong>PDP</strong><strong>60</strong></div>
+        <div class="party-card" style="background:#FFFBEB;border-color:#FDE68A;color:#D97706;"><strong>Accord (A)</strong><strong>15</strong></div>
+        <div style="background:var(--warm-surface);border:1px solid var(--border-color);border-radius:6px;padding:4px 7px;font-size:7pt;margin-bottom:5px;">
+          &#9656; <strong>Other 14 Parties (Pre-filled: 0)</strong>
+        </div>
+        <div style="background:var(--ivory);border:1px solid var(--border-color);border-radius:6px;padding:4px 7px;margin-bottom:6px;display:flex;justify-content:space-between;">
+          <span>Rejected Votes:</span> <strong>10</strong>
+        </div>
+        <div style="background:var(--deep-chocolate);color:#FAF8F2;text-align:center;padding:6px;border-radius:9999px;font-weight:700;">Next: Audit Math &rarr;</div>
+      </div>
+    </div>
+
+    <!-- PHONE 3: STEP 3 -->
+    <div class="phone-frame">
+      <div class="phone-head">
+        <div><strong>PU 001 — Agodi Post Office</strong></div>
+        <div class="phone-steps">
+          <div class="p-step done">&#10003; Photo</div>
+          <div class="p-step done">&#10003; Votes</div>
+          <div class="p-step active">3. Send</div>
+        </div>
+      </div>
+      <div class="phone-body">
+        <div style="font-size:7pt;font-weight:800;color:var(--mustard);">STEP 3 OF 3</div>
+        <div style="font-size:9pt;font-weight:800;margin-bottom:5px;">Audit Math &amp; Submit</div>
+        <div style="background:var(--verified-bg);border:1.5px solid var(--verified-border);border-radius:8px;padding:7px;margin-bottom:7px;">
+          <div style="font-weight:800;color:var(--verified);font-size:7.8pt;">&#10003; MATH BALANCED</div>
+          <div style="font-size:7pt;color:#14532D;margin-top:2px;">
+            Valid Votes: <strong>290</strong><br>
+            Rejected: <strong>10</strong><br>
+            Total Cast: <strong>300</strong> &le; BVAS <strong>300</strong>
+          </div>
+        </div>
+        <div style="background:var(--critical-bg);border:1px solid var(--critical-border);border-radius:6px;padding:5px 7px;font-size:6.8pt;color:#7F1D1D;margin-bottom:8px;">
+          <strong>If Red Over-Vote Warning:</strong> Re-check paper before sending! If Reviewer rejects later, a red notice appears here to fix &amp; resend.
+        </div>
+        <div style="background:#16A34A;color:#FFFFFF;text-align:center;padding:7px;border-radius:9999px;font-weight:800;">&#10003; 1-TAP SUBMIT FORM EC8A</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout callout-ok" style="margin-top:10px;">
+    <strong>Why the Collapsed 14 Parties Accordion Matters:</strong> Grouping the 14 minor parties into a single collapsed accordion pre-filled with <code>0</code> eliminates 14 unnecessary input fields on small phones. Teach PU agents: <em>"Only tap to open it if a minor party actually scored 1 or more votes on your Form EC8A."</em>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 3 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 4: DAY 1 SESSION 1.4 — TRAINING PU AGENTS PLAYBOOK               -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Day 1 • Session 1.4: Playbook for Training Semi-Digital-Literate PU Agents</span>
+    <span>12:30 PM – 2:00 PM</span>
+  </div>
+
+  <h2 class="mod-title">Session 1.4: How Core Team Must Train PU Agents (12:30 – 02:00)</h2>
+  <p>Polling Unit Agents are often impatient, using budget Android phones, and unfamiliar with technical terms. Follow these <strong>5 Golden Training Rules</strong> in every LGA/Ward training workshop:</p>
+
+  <div class="grid-2" style="margin-bottom:8px;">
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">1. Phones in Hand Within 5 Minutes</h3>
+      <p style="margin-bottom:0;">Never lecture from slides for more than 10 minutes. Have every agent open <code>/field-agent</code> on their own phone immediately and walk through together step-by-step.</p>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">2. Use Plain Everyday Language</h3>
+      <p style="margin-bottom:0;">Say <em>"Snap the paper clearly"</em> instead of <em>"Cryptographic image capture"</em>. Say <em>"People who voted cannot be more than BVAS"</em> instead of <em>"Section 51(2) equilibrium"</em>.</p>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">3. Synchronized Group Pace</h3>
+      <p style="margin-bottom:0;">Keep the room together: everyone finishes <strong>Step 1 (Photo)</strong> before anyone taps <strong>Step 2 (Votes)</strong>, and everyone checks the green balance box before tapping <strong>Submit</strong>.</p>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">4. Drill the "Big 4 + Collapsed 14" Flow</h3>
+      <p style="margin-bottom:0;">Show agents they only fill <strong>BVAS + APM + APC + PDP + Accord + Rejected</strong> in 95% of PUs. This builds speed and cuts typing errors by over 70%.</p>
+    </div>
+  </div>
+
+  <h3 class="sec-title">Common PU Agent Mistakes &amp; Exact Trainer Fixes</h3>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:28%;">Common Agent Mistake</th>
+        <th style="width:36%;">What Happens in the System</th>
+        <th style="width:36%;">How Trainer Coaches Them to Fix It</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Blurry / dark / cropped EC8A photo</strong></td>
+        <td>Reviewer rejects with <em>"Blurry or illegible"</em>.</td>
+        <td>Put paper on a flat surface in daylight; fit all 4 corners; hold phone still for 2 seconds.</td>
+      </tr>
+      <tr>
+        <td><strong>Leaving BVAS Accredited at <code>0</code></strong></td>
+        <td>Step 3 flags over-voting / invalid ceiling.</td>
+        <td>Always type the BVAS figure from the top of Form EC8A <strong>first</strong> before party scores.</td>
+      </tr>
+      <tr>
+        <td><strong>Swapping APM / APC / PDP rows</strong></td>
+        <td>Reviewer spots transposition mismatch &amp; rejects.</td>
+        <td>Read each party name and number aloud from the paper while checking the coloured card.</td>
+      </tr>
+      <tr>
+        <td><strong>Panic when network drops</strong></td>
+        <td>Agent tries to re-submit 3 times or closes tab.</td>
+        <td>Show them the offline queue banner: data is saved safely on the phone until signal returns.</td>
+      </tr>
+      <tr>
+        <td><strong>Accidental SOS press</strong></td>
+        <td>Triggers emergency siren in Supervisor desk.</td>
+        <td>Explain the 2-second hold rule: SOS is strictly for real danger (violence, snatching, arrest).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <div class="callout callout-warn">
+    <strong>Day 1 Practical Roleplay (1:15 – 2:00 PM):</strong> Pair up across the Core Team. Person A plays an impatient first-time PU Agent holding a phone + printed sample Form EC8A; Person B acts as Trainer and guides them from Login &rarr; Check-In &rarr; Step 1 &rarr; Step 2 &rarr; Step 3 Submit in <strong>under 3 minutes</strong>.
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 4 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 5: DAY 2 — SUPERVISION, REVIEW DESK & DISCREPANCY WORKSPACE      -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Day 2 • Sessions 2.1 &amp; 2.2: Supervision, Review Desk &amp; Discrepancies</span>
+    <span>9:00 AM – 11:15 AM</span>
+  </div>
+
+  <div class="day-banner">Day 2: Supervision, Verification, Situation Room, Collation &amp; Admin</div>
+
+  <h2 class="mod-title">Session 2.1: Ward &amp; LGA Supervision (09:00 – 10:15)</h2>
+  <p>In <code>/portal</code>, switch to <strong><code>SUPERVISOR</code></strong> (<em>Mrs. Folake Adesina</em>, <code>sup.ibadan.north@oyomonitor.org</code>) to manage field teams:</p>
+
+  <div class="grid-2" style="margin-bottom:10px;">
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">Field Team Roster (<code>/supervisor</code>) &amp; Comms (<code>/messages</code>)</h3>
+      <ul style="margin-bottom:0;">
+        <li>Monitor morning check-in %, GPS geofence verification, and phone battery telemetry.</li>
+        <li>Spot silent PUs before 9:00 AM and message or call the agent directly via <strong>Agent Direct Comms</strong>.</li>
+        <li>Receive automatic <code>[URGENT CLARIFICATION]</code> alerts from Reviewers.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">LGA Desks (<code>/lga-desks</code>) &amp; Incidents (<code>/incidents</code>)</h3>
+      <ul style="margin-bottom:0;">
+        <li><strong>LGA Desks:</strong> Live coverage %, active agents, verified returns, and turnout across all 33 LGAs (table + mobile accordion).</li>
+        <li><strong>60-Second SOS Protocol:</strong> When an agent triggers SOS, an audible siren sounds. Acknowledge within 60 seconds, call agent, and escalate to Situation Room.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="mod-title">Session 2.2: Review Desk &amp; Discrepancy Workspace (10:15 – 11:15)</h2>
+  <p>Switch to <strong><code>REVIEWER</code></strong> (<em>Dr. Kehinde Ojo</em>, <code>reviewer.desk@oyomonitor.org</code>). Every raw PU return must pass through this desk before becoming certified:</p>
+
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>REVIEWER AUDIT FLOW: PENDING &rarr; 4-POINT CHECK &rarr; PUBLISH OR REJECT</span>
+      <span>Real-Time Sync Active</span>
+    </div>
+    <div class="ui-body">
+      <div class="grid-3">
+        <div style="background:#FFFFFF;border:1px solid var(--review-border);border-radius:8px;padding:8px;">
+          <div class="pill pill-warn" style="margin-bottom:4px;">1. PENDING QUEUE</div>
+          <div style="font-size:7.6pt;">Filter tabs: <code>ALL</code> | <code>PENDING</code> | <code>DISCREPANCY</code> | <code>REJECTED</code> | <code>CERTIFIED</code>. Open photo viewer &amp; zoom in.</div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid var(--verified-border);border-radius:8px;padding:8px;">
+          <div class="pill pill-ok" style="margin-bottom:4px;">2. APPROVE &amp; CERTIFY</div>
+          <div style="font-size:7.6pt;">If PU code, stamp, signature &amp; math (<code>Cast &le; BVAS</code>) pass: click <strong>Approve &amp; Certify</strong> &rarr; pushes live to Situation Room &amp; <code>/results</code>.</div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid var(--critical-border);border-radius:8px;padding:8px;">
+          <div class="pill pill-crit" style="margin-bottom:4px;">3. REJECT / DISCREPANCIES</div>
+          <div style="font-size:7.6pt;">Pick 1 of 5 reasons + write agent note. Flagged returns appear in <code>/discrepancies</code> for side-by-side audit or Supervisor clarification.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 5 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 6: DAY 2 — SITUATION ROOM, CHANNELS, COLLATION & STRESS TEST     -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Day 2 • Sessions 2.3 &amp; 2.4: Situation Room, Collation, Admin &amp; Stress Test</span>
+    <span>11:30 AM – 2:00 PM</span>
+  </div>
+
+  <h2 class="mod-title">Session 2.3: Situation Room, Election Channels &amp; Collation (11:30 – 12:45)</h2>
+  <p>Switch to <strong><code>OWNER</code></strong> (<em>Engr. Taiwo Adeleke</em>, <code>situation.room@oyomonitor.org</code>) for Statewide Command, or <strong><code>SUPER_ADMIN</code></strong> (<em>Olufunke Williams</em>, <code>admin@oyomonitor.org</code>) for Master Data &amp; Declarations:</p>
+
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>SITUATION ROOM SIDEBAR CHANNELS &amp; STATUTORY COLLATION ROLL-UP</span>
+      <span>18 Elections • EC8A &rarr; EC8D</span>
+    </div>
+    <div class="ui-body">
+      <div class="grid-2">
+        <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;padding:8px;font-size:7.8pt;">
+          <div style="font-size:7pt;font-weight:800;color:var(--text-muted);margin-bottom:4px;">SIDEBAR: ELECTION RESULTS CHANNELS</div>
+          <div style="background:var(--deep-chocolate);color:#FAF8F2;padding:4px 7px;border-radius:5px;margin-bottom:3px;font-weight:700;">Gubernatorial Results <span style="float:right;color:var(--mustard);">EC8D</span></div>
+          <div style="padding:4px 7px;border-bottom:1px solid var(--border-subtle);">Senatorial Districts <span style="float:right;color:var(--text-muted);">3 Dist</span></div>
+          <div style="padding:4px 7px;border-bottom:1px solid var(--border-subtle);">House of Representatives <span style="float:right;color:var(--text-muted);">14 FCs</span></div>
+          <div style="padding:4px 7px;border-bottom:1px solid var(--border-subtle);">State House of Assembly <span style="float:right;color:var(--text-muted);">32 SCs</span></div>
+          <div style="padding:4px 7px;color:var(--verified);font-weight:600;">Local Government Desks (33 LGAs) &bull; Spatial Map</div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;padding:8px;font-size:7.8pt;">
+          <div style="font-size:7pt;font-weight:800;color:var(--text-muted);margin-bottom:4px;">4-TIER STATUTORY COLLATION VIEWS</div>
+          <div><strong>Form EC8A:</strong> Individual Polling Unit certified returns.</div>
+          <div><strong>Form EC8B:</strong> Ward-level collation (351 Wards).</div>
+          <div><strong>Form EC8C:</strong> LGA-level collation (33 LGAs).</div>
+          <div><strong>Form EC8D:</strong> State Final Summary + Candidate Bar Graph.</div>
+          <div style="margin-top:5px;padding-top:5px;border-top:1px dashed var(--border-color);"><strong>Admin Declaration (<code>/admin</code>):</strong> Controls <em>Leading</em> &rarr; <em>Projected</em> &rarr; <em>Won</em> &rarr; <em>Officially Declared Winner</em>.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="mod-title" style="margin-top:10px;">Session 2.4: End-to-End 5-Tab Stress-Test &amp; Sign-Off (12:45 – 02:00)</h2>
+  <p>Run the full lifecycle across 5 open browser tabs without refreshing:</p>
+  <ol style="font-size:8.3pt;">
+    <li><strong>Clean Flow:</strong> Tab 1 (<code>/field-agent</code>) submits valid EC8A &rarr; Tab 3 (<code>REVIEWER</code>) certifies &rarr; Tab 4 (Situation Room EC8A–EC8D) &amp; Tab 5 (<code>/results</code>) update live.</li>
+    <li><strong>Rejection Loop:</strong> Tab 1 submits over-voting &rarr; Tab 3 rejects with note &rarr; Tab 1 sees red banner, fixes, resends &rarr; Tab 3 certifies.</li>
+    <li><strong>Sidebar Channel Switch:</strong> Tab 4 switches from Gubernatorial &rarr; Senatorial &rarr; House of Reps via Sidebar Channels.</li>
+    <li><strong>SOS Escalation:</strong> Tab 1 triggers Critical Incident / SOS &rarr; Tab 2 (<code>SUPERVISOR</code>) triages in <code>/incidents</code> &amp; messages in <code>/messages</code>.</li>
+  </ol>
+
+  <div class="card" style="background:#FFFFFF;border:1.5px solid var(--deep-chocolate);margin-top:8px;">
+    <div style="font-size:9pt;font-weight:800;color:var(--deep-chocolate);margin-bottom:4px;">CORE TEAM READINESS SIGN-OFF CHECKLIST (MUST PASS 6/6)</div>
+    <div class="check-row"><div class="check-box"></div><div>Can switch seamlessly between all 5 roles using the <code>/portal</code> Demo Account Switcher.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Can coach a semi-digital-literate PU Agent through the 3-Step Mobile Wizard (<code>Photo</code> &rarr; <code>Big 4 + Collapsed 14</code> &rarr; <code>Send</code>) in under 3 minutes.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Can switch Election Channels from the Sidebar and explain EC8A &rarr; EC8B &rarr; EC8C &rarr; EC8D roll-up.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Can demonstrate the Reviewer Approval &amp; Rejection loop live without refreshing the page.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Can triage an SOS alert as Supervisor and inspect live 33-LGA metrics in <code>/lga-desks</code>.</div></div>
+    <div class="check-row" style="border-bottom:none;"><div class="check-box"></div><div>Understands Zero-Demo Standby Mode and can explain why <code>0</code> returns show Standby instead of fake data.</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:10px;padding-top:8px;border-top:1px dashed var(--border-color);font-size:8pt;">
+      <div><strong>Core Team Member &amp; Signature:</strong> ______________________</div>
+      <div><strong>Lead Director Sign-Off &amp; Date:</strong> ______________________</div>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-CORE-VIS-2027</span>
+    <span>Page 6 of 6 • Core Team 2-Day Visual Training Manual</span>
+  </div>
+</div>
+
+</body>
+</html>

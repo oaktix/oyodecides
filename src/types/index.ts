@@ -528,6 +528,8 @@ export interface Emergency {
   updated_at: string;
 }
 
+export type ResultSource = 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
+
 export interface Result {
   id: string;
   idempotency_key: string;
@@ -535,6 +537,10 @@ export interface Result {
   election_id: string;
   polling_unit_id: string;
   assignment_id: string;
+  /** Channel through which this result was submitted */
+  source?: ResultSource;
+  /** Phone number of the agent (populated for WHATSAPP submissions) */
+  agent_phone?: string | null;
   accredited_voters: number | null;
   total_votes_cast: number | null;
   valid_votes: number | null;

@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Reviewer 1-Day Visual Training Manual (9:00 AM – 2:00 PM) | Oyo Election Monitor</title>
+<style>
+  @page {
+    size: A4;
+    margin: 12mm 14mm 14mm 14mm;
+  }
+  :root {
+    --deep-chocolate: #2A1C16;
+    --chocolate: #432D22;
+    --warm-brown: #6D5142;
+    --mustard: #C99A27;
+    --muted-mustard: #E2C675;
+    --ivory: #FAF8F2;
+    --warm-surface: #F4F0E8;
+    --border-color: #D2C8BA;
+    --border-subtle: #ECE6DC;
+    --text-primary: #1F1916;
+    --text-secondary: #4A3E37;
+    --text-muted: #6B5E55;
+    --verified: #15803D;
+    --verified-bg: #F0FDF4;
+    --verified-border: #BBF7D0;
+    --critical: #B91C1C;
+    --critical-bg: #FEF2F2;
+    --critical-border: #FECACA;
+    --review: #B45309;
+    --review-bg: #FFFBEB;
+    --review-border: #FDE68A;
+    --info: #0369A1;
+    --info-bg: #F0F9FF;
+    --info-border: #BAE6FD;
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    color: var(--text-primary);
+    background: #EAE5DC;
+    margin: 0;
+    padding: 20px 0 48px 0;
+    line-height: 1.48;
+    font-size: 9.5pt;
+  }
+  .sheet {
+    width: 210mm;
+    min-height: 297mm;
+    margin: 0 auto 20px auto;
+    background: #FFFFFF;
+    padding: 14mm 15mm;
+    box-shadow: 0 12px 32px rgba(42, 28, 22, 0.14);
+    border-radius: 6px;
+    position: relative;
+  }
+  @media print {
+    body { background: #FFFFFF; padding: 0; }
+    .sheet {
+      width: auto;
+      min-height: auto;
+      margin: 0;
+      padding: 0;
+      box-shadow: none;
+      border-radius: 0;
+      page-break-after: always;
+    }
+    .sheet:last-child { page-break-after: auto; }
+    .no-print { display: none !important; }
+  }
+
+  /* Floating Print Bar */
+  .print-bar {
+    position: fixed;
+    top: 16px;
+    right: 20px;
+    z-index: 999;
+    display: flex;
+    gap: 8px;
+    background: var(--deep-chocolate);
+    padding: 8px 14px;
+    border-radius: 9999px;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.22);
+  }
+  .print-btn {
+    background: var(--mustard);
+    color: var(--deep-chocolate);
+    border: none;
+    border-radius: 9999px;
+    padding: 7px 16px;
+    font-weight: 700;
+    font-size: 12px;
+    cursor: pointer;
+  }
+
+  /* Running Header / Footer */
+  .doc-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid var(--deep-chocolate);
+    padding-bottom: 5px;
+    margin-bottom: 14px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    color: var(--warm-brown);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .doc-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--border-color);
+    padding-top: 6px;
+    margin-top: 18px;
+    font-size: 7.5pt;
+    color: var(--text-muted);
+  }
+
+  /* Cover Page */
+  .cover-hero {
+    background: linear-gradient(135deg, #2A1C16 0%, #432D22 100%);
+    color: #FAF8F2;
+    padding: 28px 28px 24px 28px;
+    border-radius: 14px;
+    border-bottom: 5px solid var(--mustard);
+    margin-bottom: 18px;
+  }
+  .cover-kicker {
+    display: inline-block;
+    background: rgba(201, 154, 39, 0.2);
+    color: var(--muted-mustard);
+    border: 1px solid rgba(201, 154, 39, 0.45);
+    padding: 4px 12px;
+    border-radius: 9999px;
+    font-size: 8pt;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 12px;
+  }
+  .cover-title {
+    font-size: 22pt;
+    font-weight: 800;
+    line-height: 1.15;
+    margin: 0 0 8px 0;
+    letter-spacing: -0.02em;
+  }
+  .cover-sub {
+    font-size: 10.5pt;
+    color: #E2D9CE;
+    margin: 0;
+  }
+
+  /* Typography */
+  h2.mod-title {
+    font-size: 13.5pt;
+    font-weight: 800;
+    color: var(--deep-chocolate);
+    border-left: 5px solid var(--mustard);
+    padding-left: 10px;
+    margin: 0 0 10px 0;
+    letter-spacing: -0.01em;
+  }
+  h3.sec-title {
+    font-size: 10.5pt;
+    font-weight: 700;
+    color: var(--chocolate);
+    margin: 12px 0 6px 0;
+  }
+  p { margin: 0 0 8px 0; }
+  ul, ol { margin: 4px 0 10px 0; padding-left: 18px; }
+  li { margin-bottom: 4px; }
+  code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    background: var(--warm-surface);
+    padding: 1px 5px;
+    border-radius: 4px;
+    font-size: 8.5pt;
+    color: var(--deep-chocolate);
+    border: 1px solid var(--border-subtle);
+  }
+
+  /* Tables */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 12px 0;
+    font-size: 8.5pt;
+  }
+  th {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    text-align: left;
+    padding: 7px 9px;
+    font-weight: 700;
+    font-size: 8pt;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  td {
+    padding: 7px 9px;
+    border-bottom: 1px solid var(--border-subtle);
+    vertical-align: top;
+  }
+  tr:nth-child(even) td { background: #FCFBF8; }
+
+  /* Cards & Callouts */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .card {
+    background: var(--ivory);
+    border: 1px solid var(--border-subtle);
+    border-radius: 10px;
+    padding: 10px 12px;
+  }
+  .callout {
+    border-radius: 10px;
+    padding: 10px 12px;
+    margin: 8px 0 10px 0;
+    border: 1px solid;
+    font-size: 8.8pt;
+  }
+  .callout-warn { background: var(--review-bg); border-color: var(--review-border); color: #78350F; }
+  .callout-crit { background: var(--critical-bg); border-color: var(--critical-border); color: #7F1D1D; }
+  .callout-ok   { background: var(--verified-bg); border-color: var(--verified-border); color: #14532D; }
+  .callout-info { background: var(--info-bg); border-color: var(--info-border); color: #0C4A6E; }
+
+  /* UI Mockup Frames */
+  .ui-frame {
+    border: 1.5px solid var(--border-color);
+    border-radius: 12px;
+    overflow: hidden;
+    background: #FFFFFF;
+    margin: 10px 0 12px 0;
+    box-shadow: 0 4px 14px rgba(42, 28, 22, 0.07);
+  }
+  .ui-bar {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    padding: 7px 12px;
+    font-size: 8pt;
+    font-weight: 700;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .ui-body { padding: 12px; background: var(--ivory); }
+  .pin {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--mustard);
+    color: var(--deep-chocolate);
+    font-weight: 800;
+    font-size: 8pt;
+    margin-right: 4px;
+    flex-shrink: 0;
+  }
+  .pill {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 7.5pt;
+    font-weight: 700;
+    border: 1px solid;
+  }
+  .pill-dark { background: var(--deep-chocolate); color: #FAF8F2; border-color: var(--deep-chocolate); }
+  .pill-light { background: #FFFFFF; color: var(--text-secondary); border-color: var(--border-color); }
+  .pill-ok { background: var(--verified-bg); color: var(--verified); border-color: var(--verified-border); }
+  .pill-warn { background: var(--review-bg); color: var(--review); border-color: var(--review-border); }
+  .pill-crit { background: var(--critical-bg); color: var(--critical); border-color: var(--critical-border); }
+
+  .math-box {
+    background: var(--deep-chocolate);
+    color: #FAF8F2;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 8.8pt;
+    margin: 8px 0;
+  }
+  .step-badge {
+    display: inline-block;
+    background: var(--deep-chocolate);
+    color: var(--mustard);
+    font-weight: 800;
+    font-size: 7.5pt;
+    padding: 2px 8px;
+    border-radius: 6px;
+    margin-right: 6px;
+    text-transform: uppercase;
+  }
+  .check-row {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--border-subtle);
+    font-size: 8.8pt;
+  }
+  .check-box {
+    width: 14px;
+    height: 14px;
+    border: 1.5px solid var(--deep-chocolate);
+    border-radius: 3px;
+    margin-top: 2px;
+    flex-shrink: 0;
+  }
+</style>
+</head>
+<body>
+
+<div class="print-bar no-print">
+  <button class="print-btn" onclick="window.print()">Print / Save as PDF</button>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 1: COVER, METADATA & 1-DAY TIMETABLE (9:00 AM - 2:00 PM)         -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Oyo State Election Monitoring &amp; Verification Platform</span>
+    <span>Reviewers Visual Training Manual • 1-Day Course</span>
+  </div>
+
+  <div class="cover-hero">
+    <div class="cover-kicker">Official Field Operations &amp; Audit Training • 2027 Cycle</div>
+    <h1 class="cover-title">Reviewers &amp; Verification Officers<br>1-Day Visual Training Manual</h1>
+    <p class="cover-sub">A Complete Step-by-Step Illustrated Guide to Form EC8A Forensic Auditing, Arithmetic Validation, Discrepancy Adjudication &amp; Real-Time Certification (9:00 AM – 2:00 PM)</p>
+  </div>
+
+  <div class="grid-4" style="margin-bottom: 14px;">
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Duration</div>
+      <div style="font-size:12pt;font-weight:800;color:var(--deep-chocolate);">1 Day (5 Hrs)</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">9:00 AM – 2:00 PM</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Jurisdiction</div>
+      <div style="font-size:12pt;font-weight:800;color:var(--deep-chocolate);">6,289 PUs</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">33 LGAs • 351 Wards</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Elections Tracked</div>
+      <div style="font-size:12pt;font-weight:800;color:var(--deep-chocolate);">18 Races</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">1 Gov • 3 Sen • 14 Reps</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Target SLA</div>
+      <div style="font-size:12pt;font-weight:800;color:var(--verified);">&le; 4 Mins</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">Per Incoming EC8A</div>
+    </div>
+  </div>
+
+  <div class="callout callout-info">
+    <strong>Training Access Credentials (`/portal`):</strong> Open <code>/portal</code>, click the <strong>Role / Account Switcher</strong> in the top bar, and select <strong>Dr. Kehinde Ojo (Results Verification Lead)</strong> — Role: <code>REVIEWER</code> | Email: <code>reviewer.desk@oyomonitor.org</code> | Password: <code>OyoReviewer2027!</code>
+  </div>
+
+  <h2 class="mod-title">1-Day Training Timetable (9:00 AM – 2:00 PM)</h2>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%;">Time</th>
+        <th style="width:12%;">Length</th>
+        <th style="width:45%;">Training Module</th>
+        <th style="width:25%;">Method</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>09:00 – 09:30</strong></td>
+        <td>30 mins</td>
+        <td><strong>Module 1:</strong> Reviewer Mandate, Neutrality &amp; Electoral Act 2022 Rules</td>
+        <td>Briefing + Q&amp;A</td>
+      </tr>
+      <tr>
+        <td><strong>09:30 – 10:15</strong></td>
+        <td>45 mins</td>
+        <td><strong>Module 2:</strong> Portal Sign-In, Sidebar Anatomy &amp; Queue Filter Tabs</td>
+        <td>Live Screen Tour</td>
+      </tr>
+      <tr>
+        <td><strong>10:15 – 11:15</strong></td>
+        <td>60 mins</td>
+        <td><strong>Module 3:</strong> The 4-Point Forensic Audit &amp; Mathematical Formulas</td>
+        <td>Step-by-Step Demo</td>
+      </tr>
+      <tr>
+        <td><strong>11:15 – 11:30</strong></td>
+        <td>15 mins</td>
+        <td><strong>Short Break</strong></td>
+        <td>Refreshment</td>
+      </tr>
+      <tr>
+        <td><strong>11:30 – 12:30</strong></td>
+        <td>60 mins</td>
+        <td><strong>Module 4:</strong> Certify, Reject with Instructions &amp; Discrepancy Workspace</td>
+        <td>Workflow Demo</td>
+      </tr>
+      <tr>
+        <td><strong>12:30 – 01:30</strong></td>
+        <td>60 mins</td>
+        <td><strong>Module 5:</strong> Hands-On Live Simulation Lab (3 Real-Time Drills)</td>
+        <td>Paired Practical Lab</td>
+      </tr>
+      <tr>
+        <td><strong>01:30 – 02:00</strong></td>
+        <td>30 mins</td>
+        <td><strong>Module 6:</strong> Shift SLAs, Escalation &amp; Competency Sign-Off</td>
+        <td>Assessment</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3 class="sec-title">Where Reviewers Sit in the Real-Time Data Pipeline</h3>
+  <div class="ui-frame">
+    <div class="ui-body" style="padding: 12px 10px;">
+      <svg viewBox="0 0 720 96" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg">
+        <rect x="6" y="12" width="152" height="70" rx="10" fill="#FAF8F2" stroke="#D2C8BA" stroke-width="1.5"/>
+        <text x="82" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#2A1C16">1. PU FIELD AGENT</text>
+        <text x="82" y="50" text-anchor="middle" font-size="8.5" fill="#4A3E37">Snaps Form EC8A</text>
+        <text x="82" y="64" text-anchor="middle" font-size="8.5" fill="#4A3E37">Enters BVAS &amp; Votes</text>
+
+        <path d="M162 47 L186 47" stroke="#C99A27" stroke-width="2.5" marker-end="url(#arr)"/>
+
+        <rect x="190" y="8" width="176" height="78" rx="10" fill="#2A1C16" stroke="#C99A27" stroke-width="2.5"/>
+        <text x="278" y="31" text-anchor="middle" font-size="10.5" font-weight="800" fill="#C99A27">2. REVIEWER (YOU)</text>
+        <text x="278" y="48" text-anchor="middle" font-size="8.5" fill="#FAF8F2">4-Point Forensic Audit</text>
+        <text x="278" y="62" text-anchor="middle" font-size="8.5" fill="#FAF8F2">Math Check &amp; Certify/Reject</text>
+        <text x="278" y="76" text-anchor="middle" font-size="7.5" fill="#E2C675">FIREWALL GATEWAY</text>
+
+        <path d="M370 47 L394 47" stroke="#15803D" stroke-width="2.5"/>
+
+        <rect x="398" y="12" width="150" height="70" rx="10" fill="#F0FDF4" stroke="#86EFAC" stroke-width="1.5"/>
+        <text x="473" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#15803D">3. SITUATION ROOM</text>
+        <text x="473" y="50" text-anchor="middle" font-size="8.5" fill="#14532D">EC8A–EC8D Collation</text>
+        <text x="473" y="64" text-anchor="middle" font-size="8.5" fill="#14532D">Live via Supabase + SSE</text>
+
+        <path d="M552 47 L576 47" stroke="#0369A1" stroke-width="2.5"/>
+
+        <rect x="580" y="12" width="134" height="70" rx="10" fill="#F0F9FF" stroke="#BAE6FD" stroke-width="1.5"/>
+        <text x="647" y="34" text-anchor="middle" font-size="10" font-weight="800" fill="#0369A1">4. PUBLIC /results</text>
+        <text x="647" y="50" text-anchor="middle" font-size="8.5" fill="#0C4A6E">33-LGA Map &amp; Standings</text>
+        <text x="647" y="64" text-anchor="middle" font-size="8.5" fill="#0C4A6E">Updates No-Refresh</text>
+      </svg>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-REV-VIS-2027</span>
+    <span>Page 1 of 5 • Reviewer Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 2: MODULE 1 & MODULE 2 — RULES + REVIEWER WORKSPACE ANATOMY      -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Module 1 &amp; 2 • Mandate, Math &amp; Workspace Anatomy</span>
+    <span>9:00 AM – 10:15 AM</span>
+  </div>
+
+  <h2 class="mod-title">Module 1: Mandate, Neutrality &amp; Statutory Math (09:00 – 09:30)</h2>
+  <div class="grid-2">
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">Four Non-Negotiable Principles</h3>
+      <ol style="margin-bottom:0;">
+        <li><strong>Evidence-First:</strong> Only a legible, stamped, signed Form EC8A photo + matching figures is accepted. Never trust verbal claims.</li>
+        <li><strong>Strict Neutrality:</strong> Audit numbers impartially. Never favour APM, APC, PDP, Accord, or any party.</li>
+        <li><strong>Zero-Tolerance Over-Voting:</strong> Under Electoral Act 2022 Sec. 51(2), if Total Votes Cast &gt; BVAS Accredited, <strong>never approve</strong>.</li>
+        <li><strong>Immutable Audit Trail:</strong> Every click (Approve, Reject, Clarify) is permanently logged to Supabase with your identity.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <h3 class="sec-title" style="margin-top:0;">Statutory Citations (Electoral Act 2022)</h3>
+      <ul style="margin-bottom:0;">
+        <li><strong>Section 47:</strong> Mandatory biometric accreditation via BVAS.</li>
+        <li><strong>Section 51(2):</strong> Automatic voiding where Total Votes Cast exceeds BVAS Accredited Voters.</li>
+        <li><strong>Section 60:</strong> Public counting, PO signature, official INEC stamp, and party agent endorsement.</li>
+        <li><strong>Section 62:</strong> Right of accredited observers to receive/photograph Form EC8A.</li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="math-box">
+    <div><strong>FORMULA 1 (Valid Tally):</strong> Total Valid Votes = Sum of All 18 Party Scores (APM + APC + PDP + A + 14 Minor Parties)</div>
+    <div style="margin-top:4px;"><strong>FORMULA 2 (Over-Vote Ceiling):</strong> Total Votes Cast = Valid Votes + Rejected Votes &le; BVAS Accredited &le; Registered Voters</div>
+  </div>
+
+  <h2 class="mod-title" style="margin-top:14px;">Module 2: Visual Tour of the Reviewer Workspace (09:30 – 10:15)</h2>
+  <p>Sign in at <code>/portal</code> as <strong>Dr. Kehinde Ojo (<code>REVIEWER</code>)</strong>. Your left sidebar displays 6 tools, and the main canvas opens on <strong>Audit Queue (<code>/reviewer-desk</code>)</strong>:</p>
+
+  <!-- Visual Mockup of Reviewer Desk -->
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span><span class="pin">1</span> REVIEW DESK (/reviewer-desk) — Oyo Operations Hub</span>
+      <span>Live Sync Active • Standby Mode / Real-Time Queue</span>
+    </div>
+    <div class="ui-body">
+      <div style="display:grid;grid-template-columns:165px 1fr;gap:12px;">
+        <!-- Sidebar Mock -->
+        <div style="background:#FFFFFF;border:1px solid var(--border-subtle);border-radius:8px;padding:8px;font-size:8pt;">
+          <div style="font-size:7pt;font-weight:800;color:var(--text-muted);margin-bottom:6px;">AUDIT &amp; VERIFICATION</div>
+          <div style="background:var(--deep-chocolate);color:#FAF8F2;padding:5px 7px;border-radius:6px;font-weight:700;margin-bottom:4px;"><span class="pin">2</span>Audit Queue</div>
+          <div style="padding:5px 7px;color:var(--text-secondary);">Comms Hub</div>
+          <div style="padding:5px 7px;color:var(--text-secondary);">Discrepancy Workspace</div>
+          <div style="padding:5px 7px;color:var(--text-secondary);">Assigned LGA Desk</div>
+          <div style="padding:5px 7px;color:var(--text-secondary);">Certified Returns</div>
+          <div style="padding:5px 7px;color:var(--text-secondary);">Command Matrix</div>
+        </div>
+        <!-- Main Queue Mock -->
+        <div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px;align-items:center;">
+            <span class="pin">3</span>
+            <span class="pill pill-light">ALL (0)</span>
+            <span class="pill pill-dark">PENDING (1)</span>
+            <span class="pill pill-warn">DISCREPANCY (0)</span>
+            <span class="pill pill-crit">REJECTED (0)</span>
+            <span class="pill pill-ok">CERTIFIED (0)</span>
+          </div>
+          <div style="display:flex;gap:6px;margin-bottom:8px;font-size:7.8pt;">
+            <div style="flex:1;background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:5px 8px;color:var(--text-muted);"><span class="pin">4</span>Search PU Name, Code (30-01-01-001) or Ward...</div>
+            <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:6px;padding:5px 8px;font-weight:600;">LGA: All LGAs &#9662;</div>
+          </div>
+          <!-- PU Return Card -->
+          <div style="background:#FFFFFF;border:1.5px solid var(--review-border);border-radius:10px;padding:10px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <div>
+                <span class="pill pill-warn">UNDER REVIEW</span>
+                <strong style="margin-left:6px;font-size:9pt;">PU 001 — Agodi Post Office Area</strong>
+                <span style="font-size:7.5pt;color:var(--text-muted);margin-left:4px;">(30-01-01-001)</span>
+              </div>
+              <span style="font-size:7.5pt;color:var(--text-muted);">Agent: Abayomi Balogun</span>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:7.8pt;background:var(--ivory);padding:6px;border-radius:6px;margin-bottom:8px;">
+              <div><strong>Accredited:</strong> 300</div>
+              <div><strong>Valid Votes:</strong> 290</div>
+              <div><strong>Rejected:</strong> 10</div>
+              <div><strong>Total Cast:</strong> 300 &#10003;</div>
+            </div>
+            <div style="display:flex;gap:6px;justify-content:flex-end;">
+              <span class="pin">5</span>
+              <span class="pill pill-light">Inspect Photo</span>
+              <span class="pill pill-crit">Reject / Clarify</span>
+              <span class="pill pill-ok">Approve &amp; Certify</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-2" style="font-size:8.4pt;">
+    <div>
+      <p><span class="pin">1</span> <strong>Top Bar:</strong> Shows current role and live network sync status.</p>
+      <p><span class="pin">2</span> <strong>Sidebar Navigation:</strong> Switch between Audit Queue, Discrepancies, LGA Desk, and Comms.</p>
+      <p><span class="pin">3</span> <strong>Queue Filter Tabs:</strong> Always work out of <strong><code>PENDING</code></strong> first, then clear <code>DISCREPANCY</code>.</p>
+    </div>
+    <div>
+      <p><span class="pin">4</span> <strong>Search &amp; LGA Filter:</strong> Type any 11-digit INEC code or PU name to locate a return fast.</p>
+      <p><span class="pin">5</span> <strong>Action Bar:</strong> Inspect photo first; only click <strong>Approve &amp; Certify</strong> after all 4 checks pass.</p>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-REV-VIS-2027</span>
+    <span>Page 2 of 5 • Reviewer Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 3: MODULE 3 — THE 4-POINT FORENSIC AUDIT                         -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Module 3 • The 4-Point Forensic Document Audit</span>
+    <span>10:15 AM – 11:15 AM</span>
+  </div>
+
+  <h2 class="mod-title">Module 3: Executing the 4-Point Forensic Audit (10:15 – 11:15)</h2>
+  <p>Never approve a submission by looking only at the digital numbers. Click the Form EC8A image to open the <strong>Zoomable Photo Viewer</strong> and execute these 4 checks in order:</p>
+
+  <div class="grid-2" style="margin-bottom:10px;">
+    <div class="card">
+      <div class="step-badge">Check 1</div><strong>Image Legibility &amp; Framing</strong>
+      <ul style="margin-top:6px;margin-bottom:0;">
+        <li>Zoom in on the vote table and bottom signature block.</li>
+        <li>All 4 corners of Form EC8A must be visible.</li>
+        <li><strong>Reject if:</strong> Blurry, out-of-focus, dark shadow, or cut-off rows prevent reading any digit with 100% certainty.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="step-badge">Check 2</div><strong>Authenticity &amp; INEC Stamp</strong>
+      <ul style="margin-top:6px;margin-bottom:0;">
+        <li>Match the <strong>PU Name &amp; Delimitation Code</strong> on the paper to the PU card header.</li>
+        <li>Verify the <strong>INEC Red/Blue Stamp</strong> and <strong>Presiding Officer Signature</strong> at the bottom.</li>
+        <li><strong>Reject if:</strong> Wrong PU sheet, blank signatures, or missing INEC stamp.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="step-badge">Check 3</div><strong>Line-by-Line Transposition Check</strong>
+      <ul style="margin-top:6px;margin-bottom:0;">
+        <li>Compare handwritten figures on paper vs typed digital numbers:</li>
+        <li>Check <strong>BVAS Accredited</strong>, <strong>APM</strong>, <strong>APC</strong>, <strong>PDP</strong>, <strong>Accord (A)</strong>, all 14 other parties, and <strong>Rejected Votes</strong>.</li>
+        <li>Watch for swapped digits (e.g. <code>145</code> typed as <code>154</code>) or skipped minor party votes.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <div class="step-badge">Check 4</div><strong>Arithmetic &amp; Over-Voting Audit</strong>
+      <ul style="margin-top:6px;margin-bottom:0;">
+        <li>Confirm <code>Sum of Party Votes + Rejected = Total Cast</code>.</li>
+        <li>Confirm <code>Total Cast &le; BVAS Accredited Voters</code>.</li>
+        <li><strong>Reject immediately if:</strong> <code>Total Cast &gt; BVAS Accredited</code> (Section 51(2) Over-Voting).</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Visual Side-by-Side Comparison Diagram -->
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>SIDE-BY-SIDE FORENSIC INSPECTION EXAMPLE</span>
+      <span>How to Spot a Transposition Error vs Valid Sheet</span>
+    </div>
+    <div class="ui-body">
+      <div class="grid-2">
+        <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
+          <div style="font-size:8pt;font-weight:800;color:var(--deep-chocolate);border-bottom:1px solid var(--border-subtle);padding-bottom:4px;margin-bottom:6px;">PHYSICAL FORM EC8A PHOTOGRAPH</div>
+          <div style="font-family:monospace;font-size:8pt;line-height:1.6;">
+            PU Code: <strong>30-01-01-001</strong> (Agodi Post Office)<br>
+            BVAS Accredited: <strong>300</strong><br>
+            APM: <strong>120</strong> | APC: <strong>95</strong> | PDP: <strong>60</strong> | A: <strong>15</strong><br>
+            Rejected Ballots: <strong>10</strong><br>
+            Stamp &amp; PO Sign: <span style="color:var(--verified);font-weight:700;">[STAMPED &amp; SIGNED &#10003;]</span>
+          </div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
+          <div style="font-size:8pt;font-weight:800;color:var(--deep-chocolate);border-bottom:1px solid var(--border-subtle);padding-bottom:4px;margin-bottom:6px;">AGENT DIGITAL ENTRY CHECK</div>
+          <div style="font-size:8pt;line-height:1.6;">
+            &#10003; Code matches <code>30-01-01-001</code><br>
+            &#10003; Accredited = <code>300</code><br>
+            &#10003; Valid Votes = <code>120 + 95 + 60 + 15 = 290</code><br>
+            &#10003; Total Cast = <code>290 + 10 = 300 &le; 300</code><br>
+            <span class="pill pill-ok" style="margin-top:4px;">RESULT: PASS — SAFE TO CERTIFY</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="callout callout-crit">
+    <strong>Never "Guess" Blurry Digits:</strong> Even if the agent's typed numbers balance mathematically, if you cannot visually read the handwritten numbers on the Form EC8A photo to confirm them, you <strong>MUST reject</strong> the submission and ask the agent to retake the photo in bright light.
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-REV-VIS-2027</span>
+    <span>Page 3 of 5 • Reviewer Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 4: MODULE 4 — ADJUDICATION WORKFLOWS & DISCREPANCY WORKSPACE     -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Module 4 • Adjudication Workflows &amp; Discrepancy Workspace</span>
+    <span>11:30 AM – 12:30 PM</span>
+  </div>
+
+  <h2 class="mod-title">Module 4: Certify, Reject &amp; Discrepancy Workspace (11:30 – 12:30)</h2>
+
+  <div class="grid-2">
+    <div class="callout callout-ok" style="margin-top:0;">
+      <strong>Workflow A: Approve &amp; Certify (<code>PUBLISHED</code>)</strong>
+      <ol style="margin-bottom:0;margin-top:4px;">
+        <li>Confirm all 4 Forensic Checks pass.</li>
+        <li>Click <strong><code>Approve &amp; Certify</code></strong>.</li>
+        <li>Status turns <code>PUBLISHED</code>, saves to Supabase, and broadcasts via SSE.</li>
+        <li>Situation Room (EC8A–EC8D) &amp; Public <code>/results</code> update <strong>instantly with zero page refresh</strong>.</li>
+      </ol>
+    </div>
+    <div class="callout callout-crit" style="margin-top:0;">
+      <strong>Workflow B: Reject / Request Clarification</strong>
+      <ol style="margin-bottom:0;margin-top:4px;">
+        <li>Click <strong><code>Reject / Request Clarification</code></strong>.</li>
+        <li>Pick one of the <strong>5 Standard Rejection Reasons</strong> (shown below).</li>
+        <li>Write clear <strong>Correction Instructions</strong> telling the agent exactly what to fix.</li>
+        <li>Click <strong><code>Confirm Rejection &amp; Alert Agent</code></strong>.</li>
+      </ol>
+    </div>
+  </div>
+
+  <!-- Rejection Modal Visual Mockup -->
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>REJECTION &amp; CLARIFICATION MODAL — EXACT PLATFORM OPTIONS</span>
+      <span>Quarantines Result &amp; Alerts PU Agent</span>
+    </div>
+    <div class="ui-body">
+      <div style="background:#FFFFFF;border:1px solid var(--border-color);border-radius:8px;padding:10px;">
+        <div style="font-size:8pt;font-weight:700;margin-bottom:4px;">Primary Rejection Reason (Select 1 of 5):</div>
+        <div style="background:var(--ivory);border:1px solid var(--border-color);border-radius:6px;padding:6px 8px;font-size:8pt;margin-bottom:8px;">
+          1. Form EC8A photograph is blurry or illegible<br>
+          2. Total votes cast exceeds BVAS accredited voters count (Over-voting)<br>
+          3. Candidate tally arithmetic does not sum to valid votes<br>
+          4. Physical Form EC8A sheet lacks required INEC stamp or signature<br>
+          5. Mismatched polling unit delimitation code on physical sheet
+        </div>
+        <div style="font-size:8pt;font-weight:700;margin-bottom:4px;">Reviewer Advice &amp; Correction Instructions:</div>
+        <div style="background:var(--ivory);border:1px dashed var(--warm-brown);border-radius:6px;padding:6px 8px;font-size:8pt;color:var(--text-secondary);">
+          <em>Example: "You typed 154 for APC, but the Form EC8A photo shows 145. Please correct the APC count and ensure the bottom INEC stamp is not cut off."</em>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="sec-title">Workflow C: Using the Discrepancy Workspace (<code>/discrepancies</code>)</h3>
+  <p>Open <strong>Discrepancy Workspace</strong> from the left sidebar to audit submissions flagged for mathematical variance or rejections:</p>
+
+  <div class="ui-frame">
+    <div class="ui-bar">
+      <span>DISCREPANCY WORKSPACE (/discrepancies)</span>
+      <span>Empty State vs Active Flagged Audit</span>
+    </div>
+    <div class="ui-body">
+      <div class="grid-2">
+        <div style="background:#FFFFFF;border:1px solid var(--verified-border);border-radius:8px;padding:10px;text-align:center;">
+          <div style="font-size:14pt;color:var(--verified);font-weight:800;">&#10003;</div>
+          <div style="font-size:8.8pt;font-weight:700;color:var(--deep-chocolate);">Zero Discrepancy Audits Pending</div>
+          <div style="font-size:7.6pt;color:var(--text-secondary);margin-top:3px;">Shown when all submitted returns pass arithmetic checks with zero variance.</div>
+        </div>
+        <div style="background:#FFFFFF;border:1px solid var(--critical-border);border-radius:8px;padding:10px;">
+          <div style="font-size:8.2pt;font-weight:800;color:var(--critical);margin-bottom:4px;">WHEN A VARIANCE IS FLAGGED:</div>
+          <div style="font-size:7.8pt;margin-bottom:6px;">Compare <strong>Primary Stream</strong> vs <strong>Parallel Audit Desk</strong> side-by-side, inspect Form EC8A, then choose:</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            <span class="pill pill-light">Request Supervisor Clarification</span>
+            <span class="pill pill-dark">Resolve &amp; Certify Result</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-REV-VIS-2027</span>
+    <span>Page 4 of 5 • Reviewer Visual Training Manual</span>
+  </div>
+</div>
+
+<!-- ===================================================================== -->
+<!-- PAGE 5: MODULE 5 & 6 — LIVE SIMULATION LAB & COMPETENCY SIGN-OFF      -->
+<!-- ===================================================================== -->
+<div class="sheet">
+  <div class="doc-header">
+    <span>Module 5 &amp; 6 • Live Simulation Lab, SLAs &amp; Sign-Off</span>
+    <span>12:30 PM – 2:00 PM</span>
+  </div>
+
+  <h2 class="mod-title">Module 5: Hands-On Live Simulation Lab (12:30 – 01:30)</h2>
+  <p>Open 3 browser tabs side-by-side: <strong>Tab 1</strong> = <code>/field-agent</code> | <strong>Tab 2</strong> = <code>/portal</code> (<code>REVIEWER</code>) | <strong>Tab 3</strong> = <code>/results</code> (Public). Do <strong>not</strong> refresh Tabs 2 or 3 during the drills — verify real-time updates!</p>
+
+  <table>
+    <thead>
+      <tr>
+        <th style="width:18%;">Drill</th>
+        <th style="width:34%;">Tab 1 (Field Agent Action)</th>
+        <th style="width:30%;">Tab 2 (Reviewer Action)</th>
+        <th style="width:18%;">Tab 3 (Verify Live)</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td><strong>Drill 1 (20m)<br>Clean Return</strong></td>
+        <td>Submit Gov EC8A: Accredited <code>300</code>, APM <code>120</code>, APC <code>95</code>, PDP <code>60</code>, A <code>15</code>, Rejected <code>10</code>.</td>
+        <td>Open <code>PENDING</code>, run 4-Point Audit, click <strong>Approve &amp; Certify</strong>.</td>
+        <td><code>/results</code> updates to <code>1 / 6,289 PUs</code> live.</td>
+      </tr>
+      <tr>
+        <td><strong>Drill 2 (20m)<br>Over-Voting</strong></td>
+        <td>Submit return with Total Cast <code>310</code> vs Accredited <code>280</code>.</td>
+        <td>Click <strong>Reject / Clarify</strong>, pick Over-Voting reason, write note, send.</td>
+        <td>Agent sees red Rejection Banner; fixes &amp; resends.</td>
+      </tr>
+      <tr>
+        <td><strong>Drill 3 (20m)<br>Discrepancy</strong></td>
+        <td>Trigger a math variance or rejected submission.</td>
+        <td>Open <code>/discrepancies</code>, inspect EC8A, click <strong>Request Supervisor Clarification</strong>.</td>
+        <td>Alert lands in <strong>Comms Hub</strong> (<code>/messages</code>).</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2 class="mod-title" style="margin-top:12px;">Module 6: Operational SLAs &amp; Competency Sign-Off (01:30 – 02:00)</h2>
+  <div class="grid-3" style="margin-bottom:12px;">
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">New Pending Sheet</div>
+      <div style="font-size:13pt;font-weight:800;color:var(--deep-chocolate);">&le; 4 Minutes</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">From PU arrival to decision</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Resubmitted Sheet</div>
+      <div style="font-size:13pt;font-weight:800;color:var(--deep-chocolate);">&le; 3 Minutes</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">Priority re-audit queue</div>
+    </div>
+    <div class="card">
+      <div style="font-size:7pt;font-weight:700;color:var(--text-muted);text-transform:uppercase;">Over-Voting Rule</div>
+      <div style="font-size:13pt;font-weight:800;color:var(--critical);">0 Exceptions</div>
+      <div style="font-size:7.5pt;color:var(--text-secondary);">Never approve Cast &gt; BVAS</div>
+    </div>
+  </div>
+
+  <div class="card" style="background:#FFFFFF;border:1.5px solid var(--deep-chocolate);">
+    <div style="font-size:9.5pt;font-weight:800;color:var(--deep-chocolate);margin-bottom:6px;">REVIEWER COMPETENCY CERTIFICATION CHECKLIST (MUST PASS 5/5)</div>
+    <div class="check-row"><div class="check-box"></div><div>Can sign into <code>/portal</code> as <code>REVIEWER</code> and navigate <code>PENDING</code>, <code>DISCREPANCY</code>, <code>REJECTED</code>, and <code>CERTIFIED</code> tabs.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Can zoom into Form EC8A and verify PU delimitation code, INEC stamp, PO signature, and all party scores.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Correctly detects Over-Voting (<code>Total Cast &gt; BVAS Accredited</code>) and arithmetic mismatches.</div></div>
+    <div class="check-row"><div class="check-box"></div><div>Successfully certifies a valid return and confirms real-time update on <code>/results</code> without refreshing.</div></div>
+    <div class="check-row" style="border-bottom:none;"><div class="check-box"></div><div>Successfully rejects an invalid return with clear agent instructions and escalates via <code>/discrepancies</code>.</div></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:14px;padding-top:10px;border-top:1px dashed var(--border-color);font-size:8pt;">
+      <div><strong>Trainee Name &amp; Signature:</strong> ___________________________</div>
+      <div><strong>Lead Facilitator Sign-Off &amp; Date:</strong> _______________________</div>
+    </div>
+  </div>
+
+  <div class="doc-footer">
+    <span>Document Ref: OEM-REV-VIS-2027</span>
+    <span>Page 5 of 5 • Reviewer Visual Training Manual</span>
+  </div>
+</div>
+
+</body>
+</html>

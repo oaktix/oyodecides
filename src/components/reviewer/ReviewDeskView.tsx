@@ -128,6 +128,20 @@ export function ReviewDeskView() {
     });
     broadcastLiveEvent('RESULTS_UPDATED', results);
 
+    // If this submission came via WhatsApp, notify the agent via Rimbra
+    if (rejectionModalResult.source === 'WHATSAPP' && rejectionModalResult.agent_phone) {
+      fetch('/api/whatsapp/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: rejectionModalResult.agent_phone,
+          puName: rejectionModalResult.polling_unit?.name || 'Polling Unit',
+          reason: finalReason,
+          reviewerNotes: rejectionNotes.trim() || null,
+        }),
+      }).catch((err) => console.warn('[ReviewDesk] WhatsApp notify failed:', err));
+    }
+
     showToast(`⚠ Clarification requested: Field agent notified of discrepancy.`);
 
     if (inspectedResult?.id === resultId) {
@@ -654,8 +668,30 @@ export function ReviewDeskView() {
 
                         {/* PU & Delimitation Code */}
                         <td>
-                          <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
-                            {r.polling_unit?.name || 'Polling Unit'}
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                              {r.polling_unit?.name || 'Polling Unit'}
+                            </span>
+                            {(r.source === 'WHATSAPP' || r.ai_analysis?.source_platform === 'WhatsApp (via Rimbra)') && (
+                              <span
+                                style={{
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  gap: 3,
+                                  padding: '2px 7px',
+                                  borderRadius: 9999,
+                                  backgroundColor: 'rgba(22, 163, 74, 0.12)',
+                                  color: '#15803D',
+                                  border: '1px solid rgba(22, 163, 74, 0.3)',
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  letterSpacing: '0.02em',
+                                }}
+                                title={r.agent_phone ? `Submitted via WhatsApp (${r.agent_phone})` : 'Submitted via WhatsApp'}
+                              >
+                                WHATSAPP
+                              </span>
+                            )}
                           </div>
                           <div className="font-mono text-muted" style={{ fontSize: '11px' }}>
                             {r.polling_unit?.delimitation_code || r.polling_unit?.code || '30/...'}

@@ -735,6 +735,8 @@ CREATE TABLE IF NOT EXISTS results (
   is_latest_revision BOOLEAN NOT NULL DEFAULT true,
   previous_revision_id UUID REFERENCES results(id),
   sync_status sync_status NOT NULL DEFAULT 'SUBMITTED',
+  source TEXT DEFAULT 'WEBAPP',
+  agent_phone TEXT,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
