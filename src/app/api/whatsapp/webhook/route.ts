@@ -177,16 +177,24 @@ export async function POST(req: NextRequest) {
   const isResultSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
 
   if (!isResultSubmission) {
-    // Not a result submission — send help text and return
+    // 1. Send instructions first
     await sendWhatsApp(
       senderPhone,
-      `ℹ️ *OYO DECIDES — Submission Format*\n\nTo submit results, send:\n\n` +
-      `RESULTS\nPU: <polling-unit-code>\nBVAS: <accredited-voters>\n` +
-      `<PARTY>: <votes> (repeat for each party)\nREJECTED: <rejected-votes>\n\n` +
-      `Attach your *Form EC8A* photograph to the same message.\n\n` +
+      `👋 *Welcome to OYO DECIDES Result Submission*\n\n` +
+      `To submit your Polling Unit result:\n` +
+      `1. *Copy* the template message right below this one.\n` +
+      `2. *Paste* it into your reply and replace the PU code and vote counts with your actual figures (add or remove party lines as needed).\n` +
+      `3. *Attach a clear photo of Form EC8A* to the same message and send.\n\n` +
       `_Oyo State Governorship Election 2026_`
     );
-    return NextResponse.json({ received: true, action: 'help_sent' });
+
+    // 2. Send standalone copy-pasteable template as its own message
+    await sendWhatsApp(
+      senderPhone,
+      `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`
+    );
+
+    return NextResponse.json({ received: true, action: 'template_sent' });
   }
 
   // 5. Parse structured text
@@ -282,13 +290,13 @@ export async function POST(req: NextRequest) {
       (p) => p.abbreviation?.toUpperCase() === partyAbbr || p.name?.toUpperCase() === partyAbbr
     );
     const candidateMatch = authoritativeCandidates.find(
-      (c) => c.partyAbbr?.toUpperCase() === partyAbbr
+      (c) => c.partyAcronym?.toUpperCase() === partyAbbr
     );
 
     return {
       id: uuidv4(),
       result_id: resultId,
-      candidate_id: candidateMatch?.candidateId ?? `candidate-${partyAbbr.toLowerCase()}`,
+      candidate_id: candidateMatch?.id ?? `candidate-${partyAbbr.toLowerCase()}`,
       party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
       votes: v.votes,
       created_at: receivedAt,
