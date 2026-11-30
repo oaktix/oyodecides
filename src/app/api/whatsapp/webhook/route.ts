@@ -301,13 +301,13 @@ export async function POST(req: NextRequest) {
       },
       candidate: candidateMatch
         ? {
-            id: candidateMatch.id,
-            full_name: candidateMatch.candidateName,
-            party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
-            election_id: 'elec-oyo-gov-2027',
-            is_running: true,
-            created_at: receivedAt,
-          }
+          id: candidateMatch.id,
+          full_name: candidateMatch.candidateName,
+          party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
+          election_id: 'elec-oyo-gov-2027',
+          is_running: true,
+          created_at: receivedAt,
+        }
         : undefined,
     } as ResultEntry;
   });
