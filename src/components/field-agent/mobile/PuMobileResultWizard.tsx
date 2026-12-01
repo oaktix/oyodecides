@@ -3,6 +3,7 @@
 import React, { useState, useRef, useMemo } from 'react';
 import { PollingUnit, Ward, LGA } from '@/types';
 import { MOCK_PARTIES, PublicElectionEvent } from '@/data/oyo-data';
+import { CameraUpload } from '@/components/common/CameraUpload';
 import {
   IconCamera,
   IconCheck,
@@ -725,18 +726,8 @@ export function PuMobileResultWizard({
             </div>
 
             <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>
-              Dual-selfie verification confirms you are physically at <strong>{activePu.name}</strong> submitting this Form EC8A return.
+              Dual-selfie verification confirms you are physically at <strong>{activePu.name}</strong> submitting this Form EC8A return. Live camera capture only (file uploads disabled).
             </p>
-
-            {/* Hidden front-camera selfie capture input */}
-            <input
-              ref={selfieInputRef}
-              type="file"
-              accept="image/*"
-              capture="user"
-              onChange={handleSelfieCapture}
-              style={{ display: 'none' }}
-            />
 
             {submissionSelfieUrl ? (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -800,93 +791,34 @@ export function PuMobileResultWizard({
                     <IconChevronRight size={18} />
                   </button>
 
-                  <button
-                    type="button"
-                    onClick={() => selfieInputRef.current?.click()}
-                    style={{
-                      height: 44,
-                      width: '100%',
-                      borderRadius: 12,
-                      backgroundColor: '#FAF8F2',
-                      color: 'var(--text-primary)',
-                      border: '1px solid #ECE6DC',
-                      fontSize: '13.5px',
-                      fontWeight: 700,
-                      cursor: 'pointer',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      gap: 8,
+                  <CameraUpload
+                    liveCameraOnly={true}
+                    defaultFacingMode="user"
+                    folder="oyo_selfies"
+                    label="Retake Live Verification Selfie"
+                    helperText="Live front camera only — file uploads are disabled"
+                    buttonText="Retake Live Camera Selfie"
+                    onUploadComplete={(url) => {
+                      setSubmissionSelfieUrl(url);
+                      setSubmissionSelfieTaken(true);
                     }}
-                  >
-                    <IconRefresh size={15} />
-                    <span>Retake Verification Selfie</span>
-                  </button>
+                  />
                 </div>
               </div>
             ) : (
-              <div
-                style={{
-                  padding: '32px 20px',
-                  borderRadius: 16,
-                  border: '2px dashed #C99A27',
-                  backgroundColor: '#FFFDF9',
-                  textAlign: 'center',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 16,
+              <CameraUpload
+                liveCameraOnly={true}
+                defaultFacingMode="user"
+                folder="oyo_selfies"
+                required={true}
+                label="Live Agent Verification Selfie"
+                helperText="Strictly live camera capture at the polling unit (desktop/gallery uploads disabled)"
+                buttonText="Open Camera & Take Live Selfie"
+                onUploadComplete={(url) => {
+                  setSubmissionSelfieUrl(url);
+                  setSubmissionSelfieTaken(true);
                 }}
-              >
-                <div
-                  style={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: '50%',
-                    backgroundColor: 'rgba(201, 154, 39, 0.15)',
-                    color: '#C99A27',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <IconCamera size={36} />
-                </div>
-
-                <div>
-                  <div style={{ fontSize: '16px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    Take Verification Selfie
-                  </div>
-                  <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 4 }}>
-                    Required before entering vote tallies for dual-selfie authentication
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={() => selfieInputRef.current?.click()}
-                  style={{
-                    height: 54,
-                    width: '100%',
-                    maxWidth: 360,
-                    borderRadius: 14,
-                    backgroundColor: '#2A1C16',
-                    color: '#FAF8F2',
-                    border: 'none',
-                    fontSize: '15px',
-                    fontWeight: 800,
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: 10,
-                    boxShadow: '0 4px 12px rgba(42, 28, 22, 0.25)',
-                  }}
-                >
-                  <IconCamera size={20} style={{ color: '#C99A27' }} />
-                  <span>TAP TO TAKE SELFIE</span>
-                </button>
-              </div>
+              />
             )}
           </div>
         )}

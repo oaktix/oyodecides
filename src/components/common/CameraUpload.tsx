@@ -22,6 +22,7 @@ interface CameraUploadProps {
   buttonText?: string;
   liveCameraOnly?: boolean;
   isImmutable?: boolean;
+  defaultFacingMode?: 'environment' | 'user';
 }
 
 export function CameraUpload({
@@ -34,10 +35,11 @@ export function CameraUpload({
   buttonText = 'Take Live Camera Photo',
   liveCameraOnly = true,
   isImmutable = false,
+  defaultFacingMode = 'environment',
 }: CameraUploadProps) {
   const [mounted, setMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
-  const [facingMode, setFacingMode] = useState<'environment' | 'user'>('environment');
+  const [facingMode, setFacingMode] = useState<'environment' | 'user'>(defaultFacingMode);
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [capturedPreview, setCapturedPreview] = useState<string | null>(initialImageUrl || null);
   const [pendingSnap, setPendingSnap] = useState<string | null>(null);

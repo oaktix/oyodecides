@@ -63,6 +63,7 @@ export default function SituationRoomPortal() {
   // Login form state
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Current active user details (from live login, fallback to role default)
@@ -349,77 +350,89 @@ export default function SituationRoomPortal() {
   }
 
   // ============================================================
-  // A. AUTHENTICATION SCREEN IF NOT AUTHENTICATED
+  // A. AUTHENTICATION SCREEN (APPLE HIG MINIMAL DESIGN)
   // ============================================================
   if (!isAuthenticated) {
     return (
       <div
         style={{
-          minHeight: '100vh',
-          background: 'var(--bg-canvas)',
+          minHeight: '100dvh',
+          backgroundColor: '#F5F5F7',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'center',
           justifyContent: 'center',
           padding: '24px 16px',
+          fontFamily: '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", system-ui, sans-serif',
         }}
       >
-        <div style={{ width: '100%', maxWidth: 540 }}>
-          {/* Top Return to Public Link */}
-          <div className="flex items-center justify-between mb-4">
+        <div style={{ width: '100%', maxWidth: 420 }}>
+          {/* Minimal Back Link */}
+          <div style={{ display: 'flex', justifyContent: 'center', marginBottom: 20 }}>
             <a
               href="/"
-              className="flex items-center gap-2"
               style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
                 fontSize: '13px',
                 fontWeight: 500,
-                color: 'var(--color-primary)',
+                color: '#6E6E73',
                 textDecoration: 'none',
                 padding: '6px 14px',
                 borderRadius: 9999,
-                backgroundColor: 'rgba(42, 28, 22, 0.04)',
-                border: '1px solid #ECE6DC',
+                backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                transition: 'background-color 0.15s ease',
               }}
             >
-              <span>&larr; Back to Public Results Portal</span>
+              <span>&larr; Public Results</span>
             </a>
-            <span
-              className="font-mono"
-              style={{
-                fontSize: '11px',
-                fontWeight: 600,
-                padding: '4px 12px',
-                borderRadius: 9999,
-                backgroundColor: 'rgba(201, 154, 39, 0.1)',
-                color: 'var(--color-mustard, #C99A27)',
-                border: '1px solid rgba(201, 154, 39, 0.25)',
-              }}
-            >
-              INTERNAL OPERATIONS
-            </span>
           </div>
 
           <div
             style={{
-              padding: '36px 32px',
+              padding: '40px 32px 34px',
               backgroundColor: '#FFFFFF',
-              border: '1px solid #ECE6DC',
-              borderRadius: 'var(--radius-xl, 24px)',
-              boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 12px 32px -8px rgba(42, 28, 22, 0.08)',
+              border: '1px solid rgba(0, 0, 0, 0.06)',
+              borderRadius: 24,
+              boxShadow: '0 18px 45px rgba(0, 0, 0, 0.06), 0 2px 8px rgba(0, 0, 0, 0.03)',
             }}
           >
-            <div className="flex items-center gap-3 mb-5">
-              <span className="brand-mark" style={{ width: 44, height: 44, fontSize: '15px', borderRadius: '12px' }}>
+            {/* Centered Apple-style Brand Header */}
+            <div style={{ textAlign: 'center', marginBottom: 28 }}>
+              <div
+                style={{
+                  width: 52,
+                  height: 52,
+                  borderRadius: 14,
+                  background: 'linear-gradient(145deg, #2A1C16 0%, #1D1D1F 100%)',
+                  color: '#FAF8F2',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: '17px',
+                  fontWeight: 700,
+                  letterSpacing: '-0.02em',
+                  boxShadow: '0 6px 16px rgba(42, 28, 22, 0.18)',
+                  marginBottom: 16,
+                }}
+              >
                 OY
-              </span>
-              <div>
-                <h1 style={{ fontSize: '1.4rem', fontWeight: 500, margin: 0, letterSpacing: '-0.025em', color: 'var(--text-primary)' }}>
-                  Verification Portal &amp; Staff Access
-                </h1>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: '3px 0 0 0' }}>
-                  Civil Society Accredited Monitoring Infrastructure · Oyo 2027
-                </p>
               </div>
+              <h1
+                style={{
+                  fontSize: '22px',
+                  fontWeight: 650,
+                  margin: 0,
+                  letterSpacing: '-0.025em',
+                  color: '#1D1D1F',
+                }}
+              >
+                Sign in to OYO DECIDES
+              </h1>
+              <p style={{ fontSize: '13.5px', color: '#6E6E73', margin: '6px 0 0 0', lineHeight: 1.4 }}>
+                Accredited Staff &amp; Polling Unit Operations
+              </p>
             </div>
 
             {loginError && (
@@ -428,60 +441,154 @@ export default function SituationRoomPortal() {
                   display: 'flex',
                   alignItems: 'center',
                   gap: 8,
-                  padding: '10px 14px',
+                  padding: '11px 14px',
                   borderRadius: 12,
-                  backgroundColor: 'rgba(220, 38, 38, 0.08)',
-                  border: '1px solid rgba(220, 38, 38, 0.25)',
-                  color: 'var(--color-status-critical)',
-                  fontSize: '12.5px',
-                  marginBottom: 16,
+                  backgroundColor: '#FEF2F2',
+                  border: '1px solid #FECACA',
+                  color: '#B91C1C',
+                  fontSize: '13px',
+                  fontWeight: 500,
+                  marginBottom: 18,
                 }}
               >
-                <IconAlertTriangle size={15} />
+                <IconAlertTriangle size={15} style={{ flexShrink: 0 }} />
                 <span>{loginError}</span>
               </div>
             )}
 
-            {/* Email / Username + Password Form */}
-            <form onSubmit={handleManualLogin} className="flex flex-col gap-3.5">
-              <div className="form-group">
-                <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                  Accredited Staff Email or Username
+            <form onSubmit={handleManualLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div>
+                <label
+                  htmlFor="portal-email"
+                  style={{
+                    display: 'block',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    color: '#1D1D1F',
+                    marginBottom: 6,
+                  }}
+                >
+                  Email or Username
                 </label>
                 <input
+                  id="portal-email"
                   type="text"
                   required
-                  placeholder="e.g. reviewer.ibadan-north@oyodecides.ng"
+                  autoComplete="username"
+                  placeholder="reviewer.ibadan-north@oyodecides.ng"
                   value={loginEmail}
                   onChange={(e) => setLoginEmail(e.target.value)}
-                  className="form-input font-mono"
-                  style={{ height: 44, fontSize: '13px', borderRadius: 12, border: '1px solid #ECE6DC' }}
+                  style={{
+                    width: '100%',
+                    height: 48,
+                    padding: '0 14px',
+                    fontSize: '15px',
+                    color: '#1D1D1F',
+                    backgroundColor: '#F5F5F7',
+                    border: '1px solid rgba(0, 0, 0, 0.08)',
+                    borderRadius: 12,
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
                 />
               </div>
 
-              <div className="form-group">
-                <label className="form-label" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+              <div>
+                <label
+                  htmlFor="portal-password"
+                  style={{
+                    display: 'block',
+                    fontSize: '12.5px',
+                    fontWeight: 600,
+                    color: '#1D1D1F',
+                    marginBottom: 6,
+                  }}
+                >
                   Password
                 </label>
-                <input
-                  type="password"
-                  required
-                  placeholder="••••••••••••"
-                  value={loginPassword}
-                  onChange={(e) => setLoginPassword(e.target.value)}
-                  className="form-input font-mono"
-                  style={{ height: 44, fontSize: '13px', borderRadius: 12, border: '1px solid #ECE6DC' }}
-                />
+                <div style={{ position: 'relative' }}>
+                  <input
+                    id="portal-password"
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                    style={{
+                      width: '100%',
+                      height: 48,
+                      padding: '0 46px 0 14px',
+                      fontSize: '15px',
+                      color: '#1D1D1F',
+                      backgroundColor: '#F5F5F7',
+                      border: '1px solid rgba(0, 0, 0, 0.08)',
+                      borderRadius: 12,
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Hide password' : 'Show password'}
+                    title={showPassword ? 'Hide password' : 'Show password'}
+                    style={{
+                      position: 'absolute',
+                      right: 6,
+                      top: '50%',
+                      transform: 'translateY(-50%)',
+                      width: 36,
+                      height: 36,
+                      borderRadius: 9,
+                      border: 'none',
+                      backgroundColor: 'transparent',
+                      color: '#6E6E73',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {showPassword ? (
+                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <IconEye size={18} />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button
                 type="submit"
                 disabled={isLoggingIn}
-                className="coinbase-pill-primary"
-                style={{ height: 46, fontWeight: 500, fontSize: '14px', marginTop: 4, width: '100%', justifyContent: 'center', opacity: isLoggingIn ? 0.7 : 1 }}
+                style={{
+                  height: 48,
+                  width: '100%',
+                  marginTop: 6,
+                  borderRadius: 12,
+                  border: 'none',
+                  backgroundColor: '#1D1D1F',
+                  color: '#FFFFFF',
+                  fontSize: '15px',
+                  fontWeight: 600,
+                  letterSpacing: '-0.01em',
+                  cursor: isLoggingIn ? 'not-allowed' : 'pointer',
+                  opacity: isLoggingIn ? 0.7 : 1,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 8,
+                  boxShadow: '0 4px 12px rgba(29, 29, 31, 0.16)',
+                  transition: 'opacity 0.15s ease',
+                }}
               >
                 <IconLock size={15} />
-                <span>{isLoggingIn ? 'Signing In...' : 'Sign In to Verification Portal'}</span>
+                <span>{isLoggingIn ? 'Signing In...' : 'Sign In'}</span>
               </button>
             </form>
           </div>
