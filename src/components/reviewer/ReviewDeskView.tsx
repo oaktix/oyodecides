@@ -1287,17 +1287,19 @@ export function ReviewDeskView({
         </div>
       )}
 
-      {/* 7. DETAILED DUAL-AUDIT INSPECTION DRAWER */}
+      {/* 7. DETAILED DUAL-AUDIT INSPECTION MODAL */}
       {inspectedResult && (
         <div
           style={{
             position: 'fixed',
             inset: 0,
             zIndex: 10000,
-            backgroundColor: 'rgba(0,0,0,0.5)',
-            backdropFilter: 'blur(3px)',
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            backdropFilter: 'blur(4px)',
             display: 'flex',
-            justifyContent: 'flex-end',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
           }}
           onClick={() => setInspectedResult(null)}
         >
@@ -1305,11 +1307,13 @@ export function ReviewDeskView({
             style={{
               backgroundColor: '#FFFFFF',
               width: '100%',
-              maxWidth: 620,
-              height: '100%',
+              maxWidth: 760,
+              maxHeight: '90dvh',
               overflowY: 'auto',
-              padding: 24,
-              boxShadow: '-8px 0 24px rgba(0,0,0,0.15)',
+              padding: '24px clamp(16px, 4vw, 28px)',
+              borderRadius: 22,
+              border: '1px solid #ECE6DC',
+              boxShadow: '0 24px 60px rgba(0,0,0,0.22)',
               display: 'flex',
               flexDirection: 'column',
             }}
