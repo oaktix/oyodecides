@@ -406,117 +406,21 @@ export function Header({
           </div>
 
 
-          {/* Persona Dropdown Selector */}
-          <div ref={dropdownRef} style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setIsRoleDropdownOpen(!isRoleDropdownOpen)}
-              className="btn btn-live"
-              style={{
-                height: 44,
-                gap: 8,
-                padding: '0 14px',
-                fontSize: '12.5px',
-                fontWeight: 700,
-              }}
-            >
-              <span className="live-dot" />
-              <CurrentIcon size={14} style={{ color: 'var(--color-mustard)' }} />
-              <span>
-                {currentRoleObj.personaName.split(' ')[0]} ({currentRoleObj.label})
-              </span>
-              <IconChevronDown
-                size={12}
-                style={{
-                  opacity: 0.7,
-                  transform: isRoleDropdownOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: 'transform var(--transition-fast)',
-                }}
-              />
-            </button>
-
-            {isRoleDropdownOpen && (
-              <div
-                className="card animate-fade-in"
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 6px)',
-                  right: 0,
-                  width: 'min(320px, calc(100vw - 24px))',
-                  maxWidth: 'calc(100vw - 24px)',
-                  zIndex: 220,
-                  boxShadow: 'var(--shadow-overlay)',
-                  padding: '6px',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: 'var(--radius-md)',
-                }}
-              >
-                <div style={{ padding: '8px 10px 8px 10px', borderBottom: '1px solid var(--border-subtle)', marginBottom: 4 }}>
-                  <span style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', fontWeight: 800 }}>
-                    Active Demo Account (No RLS Gating)
-                  </span>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                    Switch demo persona with differentiated capabilities
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1">
-                  {rolesConfig.map((r) => {
-                    const Icon = r.icon;
-                    const isSelected = currentRole === r.role;
-                    return (
-                      <button
-                        key={r.role}
-                        type="button"
-                        onClick={() => {
-                          onRoleChange(r.role);
-                          setIsRoleDropdownOpen(false);
-                        }}
-                        className="btn btn-ghost"
-                        style={{
-                          width: '100%',
-                          justifyContent: 'flex-start',
-                          padding: '8px 10px',
-                          height: 'auto',
-                          background: isSelected ? 'var(--color-warm-surface)' : 'transparent',
-                          borderRadius: 'var(--radius-sm)',
-                          textAlign: 'left',
-                        }}
-                      >
-                        <div className="flex items-center gap-2.5 w-full">
-                          <Icon size={16} style={{ color: isSelected ? 'var(--color-mustard)' : 'var(--color-chocolate)', flexShrink: 0 }} />
-                          <div style={{ flex: 1, minWidth: 0 }}>
-                            <div style={{ fontSize: '12.5px', fontWeight: isSelected ? 800 : 600, color: 'var(--text-primary)' }}>
-                              {r.personaName}
-                            </div>
-                            <div style={{ fontSize: '11px', color: 'var(--color-warm-brown)', fontWeight: 600 }}>
-                              {r.label} • {r.jurisdiction}
-                            </div>
-                          </div>
-                          {isSelected && <IconCheck size={14} style={{ color: 'var(--color-mustard)' }} />}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-
-                {/* Action to view capabilities breakdown */}
-                <div style={{ padding: '8px 6px 4px 6px', borderTop: '1px solid var(--border-subtle)', marginTop: 4 }}>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setIsRoleDropdownOpen(false);
-                      setIsCapabilitiesModalOpen(true);
-                    }}
-                    className="btn btn-secondary btn-sm"
-                    style={{ width: '100%', fontSize: '11.5px', fontWeight: 700, justifyContent: 'center' }}
-                  >
-                    <IconShield size={13} style={{ color: 'var(--color-mustard)' }} />
-                    <span>Compare All 5 Role Capabilities</span>
-                  </button>
-                </div>
-              </div>
-            )}
+          {/* Active Role Badge (non-interactive; role determined by login) */}
+          <div
+            className="btn btn-live"
+            style={{
+              height: 44,
+              gap: 8,
+              padding: '0 14px',
+              fontSize: '12.5px',
+              fontWeight: 700,
+              cursor: 'default',
+            }}
+          >
+            <span className="live-dot" />
+            <CurrentIcon size={14} style={{ color: 'var(--color-mustard)' }} />
+            <span>{currentRoleObj.label}</span>
           </div>
 
           {/* Sign Out Button */}

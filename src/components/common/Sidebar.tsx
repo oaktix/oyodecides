@@ -330,41 +330,6 @@ export function Sidebar({
             </button>
           )}
 
-          {/* Role Switcher */}
-          {onRoleChange && (
-            <div style={{ marginBottom: 10 }}>
-              <div style={{ fontSize: '10px', textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', fontWeight: 700, marginBottom: 5 }}>
-                Switch Persona
-              </div>
-              <select
-                value={currentRole}
-                onChange={(e) => {
-                  onRoleChange(e.target.value as UserRole);
-                }}
-                style={{
-                  width: '100%',
-                  height: 36,
-                  borderRadius: '12px',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #ECE6DC',
-                  color: 'var(--text-primary)',
-                  fontSize: '12px',
-                  fontWeight: 600,
-                  padding: '0 8px',
-                  outline: 'none',
-                  cursor: 'pointer',
-                  boxShadow: 'var(--shadow-purity-card)',
-                }}
-              >
-                <option value="OWNER">Situation Room (Engr. Taiwo Adeleke)</option>
-                <option value="FIELD_AGENT">PU Agent Portal (Abayomi Balogun)</option>
-                <option value="REVIEWER">Reviewer Desk (Dr. Kehinde Ojo)</option>
-                <option value="SUPERVISOR">Supervisor Desk (Mrs. Folake Adesina)</option>
-                <option value="SUPER_ADMIN">System Admin (Olufunke Williams)</option>
-              </select>
-            </div>
-          )}
-
           {/* Quick System Tools: Online Status */}
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, paddingTop: 4 }}>
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '11px', color: isOnline ? '#15803D' : '#DC2626', fontWeight: 600 }}>
