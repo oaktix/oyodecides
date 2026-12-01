@@ -4,11 +4,11 @@
  * Rimbra fires this endpoint when an agent sends a WhatsApp message to the
  * platform's linked number.
  *
- * 5-Step Sequential Verification Flow (mirrors PU Agent Web Portal):
+ * Conversational AI Layer (OpenRouter) + Deterministic 5-Step Verification State Machine:
  *   Step 1 — Morning Attendance Selfie (Image): Agent must send live morning selfie first.
  *   Step 2 — Station Readiness Checklist (Text): Agent confirms BVAS, Ballot Box, Voter Register,
- *            INEC Staff, Security, and Form EC8A by replying READY.
- *   Step 3 — Results First (Text): Agent sends RESULTS + PU code + BVAS + Party votes + REJECTED.
+ *            INEC Staff, Security, and Form EC8A by replying READY (or natural confirmation).
+ *   Step 3 — Results First (Text / Conversational): Agent sends RESULTS (structured or natural language).
  *            System validates PU code and math accuracy; asks agent to resubmit if math fails.
  *   Step 4 — Form EC8A Photo (Image): System prompts for clear Form EC8A photograph.
  *   Step 5 — Dual Selfie Verification (Image): System prompts for closing agent selfie.
@@ -22,6 +22,11 @@ import { v4 as uuidv4 } from 'uuid';
 import { createClient } from '@supabase/supabase-js';
 import { addIncomingResults } from '@/lib/results/server-store';
 import { sendWhatsApp } from '@/lib/rimbra/client';
+import {
+  runWhatsAppAssistant,
+  type AiChatTurn,
+  type WhatsAppAiStep,
+} from '@/lib/ai/openrouter';
 import {
   OYO_LGAS,
   OYO_WARDS,
@@ -46,17 +51,12 @@ const supabaseAdmin = createClient(
 const SESSIONS_KEY = 'whatsapp_submission_sessions';
 const RESULTS_KEY = 'live_submitted_results';
 
-type WhatsAppStep =
-  | 'AWAITING_MORNING_SELFIE'
-  | 'AWAITING_CHECKLIST'
-  | 'AWAITING_RESULTS'
-  | 'AWAITING_EC8A'
-  | 'AWAITING_SELFIE'
-  | 'LOCKED';
+type WhatsAppStep = WhatsAppAiStep;
 
 interface WhatsAppSession {
   phone: string;
   step: WhatsAppStep;
+  history?: AiChatTurn[];
   morningSelfieUrl?: string;
   checklistConfirmedAt?: string;
   puId?: string;
@@ -85,6 +85,17 @@ const CHECKLIST_TEXT =
   `5. Security Presence (Stationed)\n` +
   `6. Form EC8A Sheet (Official serialized sheet intact)\n\n` +
   `Reply *READY* once all 6 items are confirmed to unlock result submission.`;
+
+function appendHistory(
+  existing: AiChatTurn[] | undefined,
+  userText: string,
+  assistantReply: string,
+): AiChatTurn[] {
+  const next: AiChatTurn[] = [...(existing || [])];
+  if (userText) next.push({ role: 'user', content: userText });
+  if (assistantReply) next.push({ role: 'assistant', content: assistantReply });
+  return next.slice(-6);
+}
 
 // ─── Webhook Signature Verification ───────────────────────────────────────────
 
@@ -222,7 +233,7 @@ async function sendResultsInstructionsAndTemplate(senderPhone: string) {
     senderPhone,
     `✅ *Checklist Confirmed — Ready for Result Submission*\n\n` +
     `When polls close, submit in *3 steps*:\n` +
-    `*Step 3:* Copy the template below, fill in your PU code, BVAS count, party votes & rejected votes, and send *numbers only* first.\n` +
+    `*Step 3:* Copy the template below (or reply conversationally with your PU code, BVAS, party votes & rejected count) — numbers only first.\n` +
     `*Step 4:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
     `*Step 5:* Finally, send your *closing verification selfie* to lock and submit.`,
   );
@@ -275,7 +286,7 @@ export async function POST(req: NextRequest) {
   const sessions = await loadSessions();
   const existingSession = sessions[phoneKey];
 
-  // ── LOCKED: Agent already completed submission — communication line is cut ──
+  // ── LOCKED: Bypass AI completely — communication line is cut ───────────────
   if (existingSession?.step === 'LOCKED') {
     await sendWhatsApp(
       senderPhone,
@@ -293,6 +304,7 @@ export async function POST(req: NextRequest) {
         phone: senderPhone,
         step: 'AWAITING_CHECKLIST',
         morningSelfieUrl: mediaUrl,
+        history: appendHistory(existingSession?.history, '[Morning Selfie Photo]', 'Morning selfie verified; sent checklist.'),
         updatedAt: new Date().toISOString(),
       });
 
@@ -303,56 +315,100 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, action: 'morning_selfie_verified' });
     }
 
+    const ai = messageText
+      ? await runWhatsAppAssistant({
+          step: 'AWAITING_MORNING_SELFIE',
+          messageText,
+          history: existingSession?.history,
+        })
+      : null;
+
+    const reply =
+      ai?.replyText ||
+      `👋 *Welcome to OYO DECIDES Field Agent Portal*\n\n` +
+        `🤳 *Step 1 — Mandatory Morning Attendance Selfie:*\n` +
+        `Before you can check in or submit any results today, please take and send a clear *live morning selfie* at your Polling Unit.`;
+
     await saveSession(phoneKey, {
       phone: senderPhone,
       step: 'AWAITING_MORNING_SELFIE',
+      history: appendHistory(existingSession?.history, messageText, reply),
       updatedAt: new Date().toISOString(),
     });
 
-    await sendWhatsApp(
-      senderPhone,
-      `👋 *Welcome to OYO DECIDES Field Agent Portal*\n\n` +
-      `🤳 *Step 1 — Mandatory Morning Attendance Selfie:*\n` +
-      `Before you can check in or submit any results today, please take and send a clear *live morning selfie* at your Polling Unit.`,
-    );
-    return NextResponse.json({ received: true, action: 'awaiting_morning_selfie' });
+    await sendWhatsApp(senderPhone, reply);
+    return NextResponse.json({ received: true, action: 'awaiting_morning_selfie', ai: Boolean(ai) });
   }
 
   // ── STEP 2: AWAITING STATION READINESS CHECKLIST ─────────────────────────────
   if (existingSession.step === 'AWAITING_CHECKLIST') {
-    const isConfirmed = /\b(ready|checklist|ok|yes|done|confirmed|verified)\b/i.test(messageText);
-    if (!isConfirmed) {
-      await sendWhatsApp(senderPhone, CHECKLIST_TEXT);
-      return NextResponse.json({ received: true, action: 'awaiting_checklist_reminder' });
+    const quickConfirmed = /\b(ready|checklist|ok|yes|done|confirmed|verified)\b/i.test(messageText) && !/\?/.test(messageText);
+    const ai =
+      !quickConfirmed && messageText
+        ? await runWhatsAppAssistant({
+            step: 'AWAITING_CHECKLIST',
+            messageText,
+            history: existingSession.history,
+          })
+        : null;
+
+    if (quickConfirmed || ai?.intent === 'CONFIRM_CHECKLIST') {
+      await saveSession(phoneKey, {
+        ...existingSession,
+        step: 'AWAITING_RESULTS',
+        checklistConfirmedAt: new Date().toISOString(),
+        history: appendHistory(existingSession.history, messageText, 'Checklist confirmed. Sent results template.'),
+        updatedAt: new Date().toISOString(),
+      });
+
+      await sendResultsInstructionsAndTemplate(senderPhone);
+      return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
     }
 
+    const reply = ai?.replyText || CHECKLIST_TEXT;
     await saveSession(phoneKey, {
       ...existingSession,
-      step: 'AWAITING_RESULTS',
-      checklistConfirmedAt: new Date().toISOString(),
+      history: appendHistory(existingSession.history, messageText, reply),
       updatedAt: new Date().toISOString(),
     });
-
-    await sendResultsInstructionsAndTemplate(senderPhone);
-    return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
+    await sendWhatsApp(senderPhone, reply);
+    return NextResponse.json({ received: true, action: 'awaiting_checklist_reminder', ai: Boolean(ai) });
   }
 
   // ── STEP 4: AWAITING FORM EC8A PHOTO ─────────────────────────────────────────
   if (existingSession.step === 'AWAITING_EC8A') {
     if (!mediaUrl) {
-      await sendWhatsApp(
-        senderPhone,
+      const ai = messageText
+        ? await runWhatsAppAssistant({
+            step: 'AWAITING_EC8A',
+            messageText,
+            history: existingSession.history,
+            puName: existingSession.puName,
+            puCode: existingSession.puCode,
+            lgaName: existingSession.lgaName,
+          })
+        : null;
+
+      const reply =
+        ai?.replyText ||
         `📸 *Step 4 — Form EC8A Photo Required*\n\n` +
-        `Your vote tallies for *${existingSession.puName}* (${existingSession.puCode}) are saved.\n` +
-        `Please attach and send a clear *photo of your stamped Form EC8A* now.`,
-      );
-      return NextResponse.json({ received: true, action: 'awaiting_ec8a_reminder' });
+          `Your vote tallies for *${existingSession.puName}* (${existingSession.puCode}) are saved.\n` +
+          `Please attach and send a clear *photo of your stamped Form EC8A* now.`;
+
+      await saveSession(phoneKey, {
+        ...existingSession,
+        history: appendHistory(existingSession.history, messageText, reply),
+        updatedAt: new Date().toISOString(),
+      });
+      await sendWhatsApp(senderPhone, reply);
+      return NextResponse.json({ received: true, action: 'awaiting_ec8a_reminder', ai: Boolean(ai) });
     }
 
     await saveSession(phoneKey, {
       ...existingSession,
       step: 'AWAITING_SELFIE',
       ec8aUrl: mediaUrl,
+      history: appendHistory(existingSession.history, '[Form EC8A Photo]', 'Form EC8A received; requested closing selfie.'),
       updatedAt: new Date().toISOString(),
     });
 
@@ -369,13 +425,30 @@ export async function POST(req: NextRequest) {
   // ── STEP 5: AWAITING CLOSING VERIFICATION SELFIE ─────────────────────────────
   if (existingSession.step === 'AWAITING_SELFIE') {
     if (!mediaUrl) {
-      await sendWhatsApp(
-        senderPhone,
+      const ai = messageText
+        ? await runWhatsAppAssistant({
+            step: 'AWAITING_SELFIE',
+            messageText,
+            history: existingSession.history,
+            puName: existingSession.puName,
+            puCode: existingSession.puCode,
+            lgaName: existingSession.lgaName,
+          })
+        : null;
+
+      const reply =
+        ai?.replyText ||
         `🤳 *Step 5 — Closing Verification Selfie Required*\n\n` +
-        `Your Form EC8A photo for *${existingSession.puName}* is saved.\n` +
-        `Please take and send a *live selfie* of yourself now to finalize and lock your submission.`,
-      );
-      return NextResponse.json({ received: true, action: 'awaiting_selfie_reminder' });
+          `Your Form EC8A photo for *${existingSession.puName}* is saved.\n` +
+          `Please take and send a *live selfie* of yourself now to finalize and lock your submission.`;
+
+      await saveSession(phoneKey, {
+        ...existingSession,
+        history: appendHistory(existingSession.history, messageText, reply),
+        updatedAt: new Date().toISOString(),
+      });
+      await sendWhatsApp(senderPhone, reply);
+      return NextResponse.json({ received: true, action: 'awaiting_selfie_reminder', ai: Boolean(ai) });
     }
 
     const matchedPu = OYO_POLLING_UNITS.find((p) => p.id === existingSession.puId);
@@ -484,7 +557,7 @@ export async function POST(req: NextRequest) {
       discrepancy_explanation: null,
       is_consistent_with_other_agents: null,
       ai_analysis: {
-        source_platform: 'WhatsApp (via Rimbra 5-Step)',
+        source_platform: 'WhatsApp (via Rimbra 5-Step + AI)',
         message_id: messageId,
         bvas_accredited_check: `PASS: ${bvas} accredited voters`,
         math_audit: `${validVotes} valid + ${invalidVotes} invalid = ${totalVotesCast} total`,
@@ -566,29 +639,66 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // ── STEP 3: AWAITING RESULTS FIRST ───────────────────────────────────────────
-  const isResultSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
+  // ── STEP 3: AWAITING RESULTS FIRST (Structured OR Conversational AI) ─────────
+  const isStructuredSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
+  let parsed: ParsedSubmission | null = isStructuredSubmission ? parseSubmissionText(messageText) : null;
 
-  if (!isResultSubmission) {
-    await sendResultsInstructionsAndTemplate(senderPhone);
-    return NextResponse.json({ received: true, action: 'template_sent' });
+  if (!isStructuredSubmission) {
+    const ai = messageText
+      ? await runWhatsAppAssistant({
+          step: 'AWAITING_RESULTS',
+          messageText,
+          history: existingSession.history,
+        })
+      : null;
+
+    if (
+      ai?.intent === 'SUBMIT_RESULTS' &&
+      ai.extractedSubmission?.puCode &&
+      Array.isArray(ai.extractedSubmission.votes) &&
+      ai.extractedSubmission.votes.length > 0
+    ) {
+      parsed = {
+        puCode: ai.extractedSubmission.puCode,
+        bvas: Number(ai.extractedSubmission.bvas) || 0,
+        declaredValid: null,
+        declaredTotal: null,
+        votes: ai.extractedSubmission.votes,
+        rejectedVotes: Number(ai.extractedSubmission.rejectedVotes) || 0,
+      };
+    } else if (ai?.replyText) {
+      await saveSession(phoneKey, {
+        ...existingSession,
+        history: appendHistory(existingSession.history, messageText, ai.replyText),
+        updatedAt: new Date().toISOString(),
+      });
+      await sendWhatsApp(senderPhone, ai.replyText);
+      return NextResponse.json({ received: true, action: 'ai_replied_awaiting_results' });
+    } else {
+      await sendResultsInstructionsAndTemplate(senderPhone);
+      return NextResponse.json({ received: true, action: 'template_sent' });
+    }
   }
 
-  const parsed = parseSubmissionText(messageText);
-
-  if (!parsed.puCode) {
-    await sendWhatsApp(
-      senderPhone,
-      `❌ *OYO DECIDES* — Missing *PU code*.\n\nPlease include \`PU: <your-polling-unit-code>\` and re-send your results.`,
-    );
+  if (!parsed || !parsed.puCode) {
+    const reply = `❌ *OYO DECIDES* — Missing *PU code*.\n\nPlease include \`PU: <your-polling-unit-code>\` and re-send your results.`;
+    await saveSession(phoneKey, {
+      ...existingSession,
+      history: appendHistory(existingSession.history, messageText, reply),
+      updatedAt: new Date().toISOString(),
+    });
+    await sendWhatsApp(senderPhone, reply);
     return NextResponse.json({ received: true, action: 'missing_pu_code' });
   }
 
   if (parsed.votes.length === 0) {
-    await sendWhatsApp(
-      senderPhone,
-      `❌ *OYO DECIDES* — No party vote tallies found.\n\nPlease include lines like \`APM: 120\`, \`APC: 95\`, \`PDP: 60\` and re-send.`,
-    );
+    const reply = `❌ *OYO DECIDES* — No party vote tallies found.\n\nPlease include lines like \`APM: 120\`, \`APC: 95\`, \`PDP: 60\` and re-send.`;
+    await saveSession(phoneKey, {
+      ...existingSession,
+      history: appendHistory(existingSession.history, messageText, reply),
+      updatedAt: new Date().toISOString(),
+    });
+    await sendWhatsApp(senderPhone, reply);
     return NextResponse.json({ received: true, action: 'missing_votes' });
   }
 
@@ -600,18 +710,22 @@ export async function POST(req: NextRequest) {
   );
 
   if (!matchedPu) {
-    await sendWhatsApp(
-      senderPhone,
+    const reply =
       `❌ *OYO DECIDES* — Polling unit code *${parsed.puCode}* was not found.\n\n` +
-      `Please verify your delimitation code (e.g. \`30-06-01-001\`) and re-send your results.`,
-    );
+      `Please verify your delimitation code (e.g. \`30-06-01-001\`) and re-send your results.`;
+    await saveSession(phoneKey, {
+      ...existingSession,
+      history: appendHistory(existingSession.history, messageText, reply),
+      updatedAt: new Date().toISOString(),
+    });
+    await sendWhatsApp(senderPhone, reply);
     return NextResponse.json({ received: true, action: 'unknown_pu' });
   }
 
   const matchedWard = OYO_WARDS.find((w) => w.id === matchedPu.ward_id);
   const matchedLga = OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id));
 
-  // Math accuracy validation
+  // Deterministic math accuracy validation (AI cannot bypass)
   const validVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);
   const invalidVotes = parsed.rejectedVotes;
   const totalVotesCast = validVotes + invalidVotes;
@@ -641,17 +755,31 @@ export async function POST(req: NextRequest) {
   }
 
   if (mathErrors.length > 0) {
-    await sendWhatsApp(
-      senderPhone,
+    const reply =
       `❌ *MATH CHECK FAILED — Please Resubmit Results*\n\n` +
       `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
       `${mathErrors.map((e) => `• ${e}`).join('\n')}\n\n` +
-      `Please double-check your Form EC8A figures and *re-send the corrected RESULTS message* before uploading any photos.`,
-    );
+      `Please double-check your Form EC8A figures and *re-send the corrected results* before uploading any photos.`;
+
+    await saveSession(phoneKey, {
+      ...existingSession,
+      history: appendHistory(existingSession.history, messageText, reply),
+      updatedAt: new Date().toISOString(),
+    });
+    await sendWhatsApp(senderPhone, reply);
     return NextResponse.json({ received: true, action: 'math_check_failed', errors: mathErrors });
   }
 
   // Math passed! Save Step 3 results and request Form EC8A photo
+  const successReply =
+    `✅ *Results Verified (Math Accurate)*\n\n` +
+    `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
+    `*Routed LGA:* ${matchedLga?.name || 'Oyo State'}\n` +
+    `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
+    `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
+    `📸 *Step 4 — Send Form EC8A Photo:*\n` +
+    `Please reply now with a clear *photo of your stamped Form EC8A* sheet.`;
+
   await saveSession(phoneKey, {
     ...existingSession,
     step: 'AWAITING_EC8A',
@@ -665,19 +793,11 @@ export async function POST(req: NextRequest) {
     invalidVotes,
     totalVotesCast,
     votes: parsed.votes,
+    history: appendHistory(existingSession.history, messageText, successReply),
     updatedAt: new Date().toISOString(),
   });
 
-  await sendWhatsApp(
-    senderPhone,
-    `✅ *Results Verified (Math Accurate)*\n\n` +
-    `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
-    `*Routed LGA:* ${matchedLga?.name || 'Oyo State'}\n` +
-    `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
-    `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
-    `📸 *Step 4 — Send Form EC8A Photo:*\n` +
-    `Please reply now with a clear *photo of your stamped Form EC8A* sheet.`,
-  );
+  await sendWhatsApp(senderPhone, successReply);
 
   return NextResponse.json({
     received: true,
@@ -692,13 +812,13 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({
     endpoint: '/api/whatsapp/webhook',
-    description: 'Rimbra WhatsApp inbound webhook — 5-step sequential PU verification & result submission.',
+    description: 'Rimbra WhatsApp inbound webhook — OpenRouter AI + 5-step sequential PU verification.',
     status: 'active',
     expected_event: 'message.received',
     steps: [
       '1. Send live morning attendance selfie',
-      '2. Confirm 6-item Station Readiness Checklist (reply READY)',
-      '3. Send RESULTS text (PU code, BVAS, party votes, REJECTED) — verified for math accuracy',
+      '2. Confirm 6-item Station Readiness Checklist (reply READY or conversationally)',
+      '3. Send RESULTS text (structured or natural language) — verified for math accuracy',
       '4. Send Form EC8A photograph',
       '5. Send live closing verification selfie — locks submission and closes WhatsApp line',
     ],
