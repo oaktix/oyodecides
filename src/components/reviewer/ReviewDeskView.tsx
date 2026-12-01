@@ -111,15 +111,15 @@ export function ReviewDeskView({
       setInspectedResult((prev) =>
         prev
           ? {
-              ...prev,
-              verification_level: 'PUBLISHED',
-              status: 'PUBLISHED',
-              has_mathematical_discrepancy: false,
-              reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
-              reviewed_at: new Date().toISOString(),
-              published_at: new Date().toISOString(),
-              published_by: 'Dr. Kehinde Ojo',
-            }
+            ...prev,
+            verification_level: 'PUBLISHED',
+            status: 'PUBLISHED',
+            has_mathematical_discrepancy: false,
+            reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
+            reviewed_at: new Date().toISOString(),
+            published_at: new Date().toISOString(),
+            published_by: 'Dr. Kehinde Ojo',
+          }
           : null
       );
     }
@@ -167,12 +167,12 @@ export function ReviewDeskView({
       setInspectedResult((prev) =>
         prev
           ? {
-              ...prev,
-              status: 'REJECTED',
-              has_mathematical_discrepancy: true,
-              discrepancy_explanation: finalReason,
-              reviewer_notes: rejectionNotes.trim() || null,
-            }
+            ...prev,
+            status: 'REJECTED',
+            has_mathematical_discrepancy: true,
+            discrepancy_explanation: finalReason,
+            reviewer_notes: rejectionNotes.trim() || null,
+          }
           : null
       );
     }

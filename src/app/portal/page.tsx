@@ -676,7 +676,7 @@ export default function SituationRoomPortal() {
               try {
                 localStorage.removeItem('oyo_auth_user');
                 localStorage.removeItem('oyo_session_role');
-              } catch {}
+              } catch { }
               setAuthenticatedAccount(null);
               setIsSidebarOpen(false);
               setIsAuthenticated(false);
