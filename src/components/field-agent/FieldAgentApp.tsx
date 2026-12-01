@@ -1267,67 +1267,6 @@ export function FieldAgentApp({
             {/* VIEW 2: GUIDED MOBILE RESULT WIZARD (FORM EC8A) */}
             {activeTab === 'results' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Training Station Selection Toolbar */}
-                <div style={{ padding: '14px 16px', background: '#F8F9FA', borderRadius: 'var(--radius-md)', border: '1px solid #ECE6DC' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10, flexWrap: 'wrap', gap: 6 }}>
-                    <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-primary, #2A1C16)', letterSpacing: '0.05em' }}>
-                      🎯 Training Station Selection
-                    </span>
-                    <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
-                      INEC 2023 Authentic Delimitation
-                    </span>
-                  </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                        Local Government Area
-                      </label>
-                      <select
-                        value={selectedLgaId}
-                        onChange={(e) => handleLgaChange(e.target.value)}
-                        className="input"
-                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
-                      >
-                        {availableLgas.map((l) => (
-                          <option key={l.id} value={l.id}>{l.name}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                        Ward ({availableWards.length} Wards)
-                      </label>
-                      <select
-                        value={selectedWardId}
-                        onChange={(e) => handleWardChange(e.target.value)}
-                        className="input"
-                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
-                      >
-                        {availableWards.map((w) => (
-                          <option key={w.id} value={w.id}>{w.name}</option>
-                        ))}
-                      </select>
-                    </div>
-
-                    <div>
-                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
-                        Polling Unit ({availablePUs.length} PUs)
-                      </label>
-                      <select
-                        value={selectedPuId}
-                        onChange={(e) => setSelectedPuId(e.target.value)}
-                        className="input"
-                        style={{ height: 38, fontSize: '12px', fontWeight: 600, background: '#FFFFFF' }}
-                      >
-                        {availablePUs.map((p) => (
-                          <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
-                        ))}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
                 {/* Mobile Result Submission Wizard */}
                 <PuMobileResultWizard
                   activePu={activePu}
