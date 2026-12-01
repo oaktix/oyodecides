@@ -767,7 +767,7 @@ export function FieldAgentApp({
       <main style={{ maxWidth: 1400, margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: '20px clamp(12px, 2vw, 32px) 80px', flex: 1, overflowX: 'hidden' }}>
         {/* Layout Grid: 3 columns on desktop, 1 on mobile */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
-          
+
           {/* COLUMN 1: Station Status, Proximity, Supervisor & SOS */}
           <div className={activeTab === 'results' ? 'hide-mobile' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* PU Verification Box */}
@@ -935,7 +935,7 @@ export function FieldAgentApp({
 
           {/* COLUMN 2: Active Tab Content (Workspace, Results, Chat, History) */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: 20, gridColumn: 'span 2', minWidth: 0 }}>
-            
+
             {/* Contextual Back Navigation for phones without hardware buttons */}
             {activeTab !== 'workspace' && (
               <div
@@ -1363,7 +1363,23 @@ export function FieldAgentApp({
       {/* QUICK REPORT BOTTOM SHEET MODAL */}
       {mounted && typeof document !== 'undefined' && reportingCategory
         ? createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100dvh',
+              zIndex: 999980,
+              pointerEvents: 'auto',
+            }}
+          >
+            {/* Layer 1: Backdrop Overlay */}
             <div
+              role="presentation"
+              onClick={() => setReportingCategory(null)}
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1372,336 +1388,146 @@ export function FieldAgentApp({
                 bottom: 0,
                 width: '100vw',
                 height: '100dvh',
-                zIndex: 999980,
-                pointerEvents: 'auto',
+                backgroundColor: 'rgba(20, 12, 8, 0.85)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                touchAction: 'none',
+                overscrollBehavior: 'none',
+                zIndex: 1,
               }}
-            >
-              {/* Layer 1: Backdrop Overlay */}
-              <div
-                role="presentation"
-                onClick={() => setReportingCategory(null)}
-                style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  width: '100vw',
-                  height: '100dvh',
-                  backgroundColor: 'rgba(20, 12, 8, 0.85)',
-                  backdropFilter: 'blur(14px)',
-                  WebkitBackdropFilter: 'blur(14px)',
-                  touchAction: 'none',
-                  overscrollBehavior: 'none',
-                  zIndex: 1,
-                }}
-              />
+            />
 
-              {/* Layer 2: Mathematically Centered Card */}
+            {/* Layer 2: Mathematically Centered Card */}
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="modal-center-card animate-fade-in"
+              style={{
+                position: 'fixed',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                WebkitTransform: 'translate(-50%, -50%)',
+                width: 'calc(100vw - 28px)',
+                maxWidth: 520,
+                maxHeight: 'calc(100dvh - 36px)',
+                backgroundColor: 'var(--bg-surface, #FFFFFF)',
+                borderRadius: 'clamp(16px, 2vw, 24px)',
+                border: '1px solid var(--border-default, #ECE6DC)',
+                boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                zIndex: 2,
+                boxSizing: 'border-box',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header (Pinned) */}
               <div
-                role="dialog"
-                aria-modal="true"
-                className="modal-center-card animate-fade-in"
                 style={{
-                  position: 'fixed',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  WebkitTransform: 'translate(-50%, -50%)',
-                  width: 'calc(100vw - 28px)',
-                  maxWidth: 520,
-                  maxHeight: 'calc(100dvh - 36px)',
-                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                  borderRadius: 'clamp(16px, 2vw, 24px)',
-                  border: '1px solid var(--border-default, #ECE6DC)',
-                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                  padding: '16px 20px',
+                  borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
                   display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  zIndex: 2,
-                  boxSizing: 'border-box',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0,
                 }}
-                onClick={(e) => e.stopPropagation()}
               >
-                {/* Header (Pinned) */}
-                <div
+                <div>
+                  <span
+                    className="font-mono"
+                    style={{
+                      fontSize: '12px',
+                      fontWeight: 700,
+                      padding: '2px 8px',
+                      borderRadius: 9999,
+                      backgroundColor: 'rgba(201, 154, 39, 0.15)',
+                      color: 'var(--color-mustard, #C99A27)',
+                    }}
+                  >
+                    FIELD OBSERVATION
+                  </span>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 500, color: 'var(--text-primary)', margin: '4px 0 0 0', letterSpacing: '-0.02em' }}>
+                    {reportingCategory.replace(/_/g, ' ')}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setReportingCategory(null)}
+                  aria-label="Back and Cancel"
                   style={{
-                    padding: '16px 20px',
-                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
-                    display: 'flex',
+                    display: 'inline-flex',
                     alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexShrink: 0,
+                    gap: 4,
+                    height: 36,
+                    padding: '0 12px',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-subtle, #ECE6DC)',
+                    background: 'var(--bg-surface-raised, #FAF8F2)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    cursor: 'pointer',
                   }}
                 >
-                  <div>
-                    <span
-                      className="font-mono"
-                      style={{
-                        fontSize: '12px',
-                        fontWeight: 700,
-                        padding: '2px 8px',
-                        borderRadius: 9999,
-                        backgroundColor: 'rgba(201, 154, 39, 0.15)',
-                        color: 'var(--color-mustard, #C99A27)',
-                      }}
-                    >
-                      FIELD OBSERVATION
-                    </span>
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 500, color: 'var(--text-primary)', margin: '4px 0 0 0', letterSpacing: '-0.02em' }}>
-                      {reportingCategory.replace(/_/g, ' ')}
-                    </h3>
-                  </div>
+                  <span>&larr;</span>
+                  <span>Back</span>
+                </button>
+              </div>
+
+              {/* Body (Scrollable inside card if screen is short) */}
+              <div
+                className="field-agent-modal-scroll-area"
+                style={{
+                  padding: '18px 20px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 14,
+                  flex: '1 1 auto',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehavior: 'contain',
+                }}
+              >
+                <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                  Field Observation Notes &amp; Numbers
+                </label>
+                <textarea
+                  rows={4}
+                  placeholder="Provide accurate, neutral description of situation, queue length, or BVAS message..."
+                  value={reportNote}
+                  onChange={(e) => setReportNote(e.target.value)}
+                  className="input"
+                  style={{ height: 'auto', padding: '12px', resize: 'vertical', borderRadius: 14, border: '1px solid #ECE6DC' }}
+                />
+
+                <div style={{ marginTop: 6, marginBottom: 6 }}>
+                  <CameraUpload
+                    label="Attach Incident / Situation Evidence Photo (Optional)"
+                    helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
+                    initialImageUrl={incidentPhotoUrl || undefined}
+                    folder="oyo_incidents"
+                    onUploadComplete={(url) => {
+                      setIncidentPhotoUrl(url);
+                    }}
+                  />
+                </div>
+
+                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
+                  Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
+                </div>
+
+                <div className="flex justify-end gap-2 mt-2">
                   <button
                     type="button"
                     onClick={() => setReportingCategory(null)}
-                    aria-label="Back and Cancel"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      height: 36,
-                      padding: '0 12px',
-                      borderRadius: 9999,
-                      border: '1px solid var(--border-subtle, #ECE6DC)',
-                      background: 'var(--bg-surface-raised, #FAF8F2)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>&larr;</span>
-                    <span>Back</span>
-                  </button>
-                </div>
-
-                {/* Body (Scrollable inside card if screen is short) */}
-                <div
-                  className="field-agent-modal-scroll-area"
-                  style={{
-                    padding: '18px 20px',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 14,
-                    flex: '1 1 auto',
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    overscrollBehavior: 'contain',
-                  }}
-                >
-                  <label style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                    Field Observation Notes &amp; Numbers
-                  </label>
-                  <textarea
-                    rows={4}
-                    placeholder="Provide accurate, neutral description of situation, queue length, or BVAS message..."
-                    value={reportNote}
-                    onChange={(e) => setReportNote(e.target.value)}
-                    className="input"
-                    style={{ height: 'auto', padding: '12px', resize: 'vertical', borderRadius: 14, border: '1px solid #ECE6DC' }}
-                  />
-
-                  <div style={{ marginTop: 6, marginBottom: 6 }}>
-                    <CameraUpload
-                      label="Attach Incident / Situation Evidence Photo (Optional)"
-                      helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
-                      initialImageUrl={incidentPhotoUrl || undefined}
-                      folder="oyo_incidents"
-                      onUploadComplete={(url) => {
-                        setIncidentPhotoUrl(url);
-                      }}
-                    />
-                  </div>
-
-                  <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                    Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
-                  </div>
-
-                  <div className="flex justify-end gap-2 mt-2">
-                    <button
-                      type="button"
-                      onClick={() => setReportingCategory(null)}
-                      style={{
-                        height: 42,
-                        padding: '0 18px',
-                        borderRadius: 9999,
-                        border: '1px solid #ECE6DC',
-                        background: '#FAF8F2',
-                        color: 'var(--text-primary)',
-                        fontWeight: 600,
-                        fontSize: '13px',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      &larr; Back
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isSubmitting}
-                      onClick={() => handleQuickReport(reportingCategory)}
-                      className="coinbase-pill-primary"
-                      style={{ height: 42, padding: '0 20px', fontWeight: 500, fontSize: '13px' }}
-                    >
-                      {isSubmitting ? 'Recording...' : 'Submit to Offline Ledger'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>,
-            document.body
-          )
-        : null}
-
-      {/* 1-TAP EMERGENCY SOS MODAL */}
-      {mounted && typeof document !== 'undefined' && isSosModalOpen
-        ? createPortal(
-            <div
-              style={{
-                position: 'fixed',
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                width: '100vw',
-                height: '100dvh',
-                zIndex: 999985,
-                pointerEvents: 'auto',
-              }}
-            >
-              {/* Layer 1: Backdrop Overlay */}
-              <div
-                role="presentation"
-                onClick={() => setIsSosModalOpen(false)}
-                style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  width: '100vw',
-                  height: '100dvh',
-                  backgroundColor: 'rgba(38, 10, 10, 0.88)',
-                  backdropFilter: 'blur(14px)',
-                  WebkitBackdropFilter: 'blur(14px)',
-                  touchAction: 'none',
-                  overscrollBehavior: 'none',
-                  zIndex: 1,
-                }}
-              />
-
-              {/* Layer 2: Mathematically Centered Dialog Card */}
-              <div
-                role="dialog"
-                aria-modal="true"
-                className="modal-center-card animate-fade-in"
-                style={{
-                  position: 'fixed',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  WebkitTransform: 'translate(-50%, -50%)',
-                  width: 'calc(100vw - 28px)',
-                  maxWidth: 480,
-                  maxHeight: 'calc(100dvh - 36px)',
-                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                  borderRadius: 'clamp(16px, 2vw, 24px)',
-                  border: '2px solid var(--color-status-critical)',
-                  boxShadow: '0 25px 60px -10px rgba(220, 38, 38, 0.45)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  zIndex: 2,
-                  boxSizing: 'border-box',
-                }}
-                onClick={(e) => e.stopPropagation()}
-              >
-                {/* Header (Pinned) */}
-                <div
-                  style={{
-                    padding: '16px 20px',
-                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexShrink: 0,
-                  }}
-                >
-                  <div className="flex items-center gap-3">
-                    <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                      <IconAlertOctagon size={22} />
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-status-critical)', margin: 0 }}>
-                        Trigger Emergency SOS?
-                      </h3>
-                      <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                        Immediate Priority Escalation Broadcast
-                      </div>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setIsSosModalOpen(false)}
-                    aria-label="Back and Cancel"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      height: 34,
-                      padding: '0 12px',
-                      borderRadius: 9999,
-                      border: '1px solid var(--border-subtle, #ECE6DC)',
-                      background: 'var(--bg-surface-raised, #FAF8F2)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>&larr;</span>
-                    <span>Back</span>
-                  </button>
-                </div>
-
-                {/* Body (Scrollable inside card if needed) */}
-                <div
-                  className="field-agent-modal-scroll-area"
-                  style={{
-                    padding: '18px 20px',
-                    flex: '1 1 auto',
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    overscrollBehavior: 'contain',
-                  }}
-                >
-                  <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: 0 }}>
-                    This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
-                  </p>
-                </div>
-
-                {/* Footer (Pinned) */}
-                <div
-                  style={{
-                    padding: '14px 20px',
-                    borderTop: '1px solid var(--border-subtle, #ECE6DC)',
-                    display: 'flex',
-                    justifyContent: 'flex-end',
-                    gap: 10,
-                    flexShrink: 0,
-                    background: 'var(--bg-surface, #FFFFFF)',
-                  }}
-                >
-                  <button
-                    type="button"
-                    onClick={() => setIsSosModalOpen(false)}
                     style={{
                       height: 42,
                       padding: '0 18px',
                       borderRadius: 9999,
-                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      border: '1px solid #ECE6DC',
                       background: '#FAF8F2',
                       color: 'var(--text-primary)',
                       fontWeight: 600,
@@ -1713,24 +1539,41 @@ export function FieldAgentApp({
                   </button>
                   <button
                     type="button"
-                    onClick={handleTriggerSOS}
                     disabled={isSubmitting}
-                    className="btn btn-danger"
-                    style={{ height: 42, padding: '0 20px', borderRadius: 9999, fontWeight: 700, fontSize: '13px' }}
+                    onClick={() => handleQuickReport(reportingCategory)}
+                    className="coinbase-pill-primary"
+                    style={{ height: 42, padding: '0 20px', fontWeight: 500, fontSize: '13px' }}
                   >
-                    {isSubmitting ? 'Broadcasting...' : 'CONFIRM & BROADCAST SOS'}
+                    {isSubmitting ? 'Recording...' : 'Submit to Offline Ledger'}
                   </button>
                 </div>
               </div>
-            </div>,
-            document.body
-          )
+            </div>
+          </div>,
+          document.body
+        )
         : null}
 
-      {/* MORNING ATTENDANCE SELFIE MODAL (Task 18) */}
-      {mounted && typeof document !== 'undefined' && showMorningSelfieModal
+      {/* 1-TAP EMERGENCY SOS MODAL */}
+      {mounted && typeof document !== 'undefined' && isSosModalOpen
         ? createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100dvh',
+              zIndex: 999985,
+              pointerEvents: 'auto',
+            }}
+          >
+            {/* Layer 1: Backdrop Overlay */}
             <div
+              role="presentation"
+              onClick={() => setIsSosModalOpen(false)}
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1739,129 +1582,286 @@ export function FieldAgentApp({
                 bottom: 0,
                 width: '100vw',
                 height: '100dvh',
-                zIndex: 999990,
-                pointerEvents: 'auto',
+                backgroundColor: 'rgba(38, 10, 10, 0.88)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                touchAction: 'none',
+                overscrollBehavior: 'none',
+                zIndex: 1,
               }}
+            />
+
+            {/* Layer 2: Mathematically Centered Dialog Card */}
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="modal-center-card animate-fade-in"
+              style={{
+                position: 'fixed',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                WebkitTransform: 'translate(-50%, -50%)',
+                width: 'calc(100vw - 28px)',
+                maxWidth: 480,
+                maxHeight: 'calc(100dvh - 36px)',
+                backgroundColor: 'var(--bg-surface, #FFFFFF)',
+                borderRadius: 'clamp(16px, 2vw, 24px)',
+                border: '2px solid var(--color-status-critical)',
+                boxShadow: '0 25px 60px -10px rgba(220, 38, 38, 0.45)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                zIndex: 2,
+                boxSizing: 'border-box',
+              }}
+              onClick={(e) => e.stopPropagation()}
             >
-              {/* Layer 1: Backdrop Overlay */}
+              {/* Header (Pinned) */}
               <div
-                role="presentation"
-                onClick={() => setShowMorningSelfieModal(false)}
                 style={{
-                  position: 'fixed',
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  width: '100vw',
-                  height: '100dvh',
-                  backgroundColor: 'rgba(20, 12, 8, 0.85)',
-                  backdropFilter: 'blur(14px)',
-                  WebkitBackdropFilter: 'blur(14px)',
-                  touchAction: 'none',
-                  overscrollBehavior: 'none',
-                  zIndex: 1,
-                }}
-              />
-
-              {/* Layer 2: Mathematically Centered Dialog Card */}
-              <div
-                role="dialog"
-                aria-modal="true"
-                className="modal-center-card animate-fade-in"
-                style={{
-                  position: 'fixed',
-                  top: '50%',
-                  left: '50%',
-                  transform: 'translate(-50%, -50%)',
-                  WebkitTransform: 'translate(-50%, -50%)',
-                  width: 'calc(100vw - 28px)',
-                  maxWidth: 500,
-                  maxHeight: 'calc(100dvh - 36px)',
-                  backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                  borderRadius: 'clamp(16px, 2vw, 24px)',
-                  border: '1px solid var(--border-default, #ECE6DC)',
-                  boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                  padding: '16px 20px',
+                  borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
                   display: 'flex',
-                  flexDirection: 'column',
-                  overflow: 'hidden',
-                  zIndex: 2,
-                  boxSizing: 'border-box',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0,
                 }}
-                onClick={(e) => e.stopPropagation()}
               >
-                {/* Header (Pinned) */}
-                <div
-                  style={{
-                    padding: '16px 20px',
-                    borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    flexShrink: 0,
-                  }}
-                >
-                  <div>
-                    <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
-                      BIOMETRIC CHECK-IN
-                    </span>
-                    <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
-                      Morning Attendance Check-In
-                    </h3>
+                <div className="flex items-center gap-3">
+                  <div style={{ width: 40, height: 40, borderRadius: '50%', background: 'var(--color-status-critical-bg)', color: 'var(--color-status-critical)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                    <IconAlertOctagon size={22} />
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setShowMorningSelfieModal(false)}
-                    aria-label="Back and Cancel"
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      height: 36,
-                      padding: '0 12px',
-                      borderRadius: 9999,
-                      border: '1px solid var(--border-subtle, #ECE6DC)',
-                      background: 'var(--bg-surface-raised, #FAF8F2)',
-                      color: 'var(--text-primary)',
-                      fontWeight: 600,
-                      fontSize: '12px',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    <span>&larr;</span>
-                    <span>Back</span>
-                  </button>
+                  <div>
+                    <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--color-status-critical)', margin: 0 }}>
+                      Trigger Emergency SOS?
+                    </h3>
+                    <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                      Immediate Priority Escalation Broadcast
+                    </div>
+                  </div>
                 </div>
-
-                {/* Body (Scrollable inside card if needed) */}
-                <div
-                  className="field-agent-modal-scroll-area"
+                <button
+                  type="button"
+                  onClick={() => setIsSosModalOpen(false)}
+                  aria-label="Back and Cancel"
                   style={{
-                    padding: '18px 20px',
-                    flex: '1 1 auto',
-                    minHeight: 0,
-                    overflowY: 'auto',
-                    WebkitOverflowScrolling: 'touch',
-                    overscrollBehavior: 'contain',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    height: 34,
+                    padding: '0 12px',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-subtle, #ECE6DC)',
+                    background: 'var(--bg-surface-raised, #FAF8F2)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    cursor: 'pointer',
                   }}
                 >
-                  <CameraUpload
-                    label="Live Face Capture"
-                    helperText="Position your face inside the camera frame."
-                    initialImageUrl={morningSelfieUrl || undefined}
-                    folder="oyo_agent_selfies"
-                    required
-                    onUploadComplete={(url) => {
-                      setMorningSelfieUrl(url);
-                      setMorningSelfieTaken(true);
-                      setShowMorningSelfieModal(false);
-                    }}
-                  />
-                </div>
+                  <span>&larr;</span>
+                  <span>Back</span>
+                </button>
               </div>
-            </div>,
-            document.body
-          )
+
+              {/* Body (Scrollable inside card if needed) */}
+              <div
+                className="field-agent-modal-scroll-area"
+                style={{
+                  padding: '18px 20px',
+                  flex: '1 1 auto',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehavior: 'contain',
+                }}
+              >
+                <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: 0 }}>
+                  This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
+                </p>
+              </div>
+
+              {/* Footer (Pinned) */}
+              <div
+                style={{
+                  padding: '14px 20px',
+                  borderTop: '1px solid var(--border-subtle, #ECE6DC)',
+                  display: 'flex',
+                  justifyContent: 'flex-end',
+                  gap: 10,
+                  flexShrink: 0,
+                  background: 'var(--bg-surface, #FFFFFF)',
+                }}
+              >
+                <button
+                  type="button"
+                  onClick={() => setIsSosModalOpen(false)}
+                  style={{
+                    height: 42,
+                    padding: '0 18px',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-subtle, #ECE6DC)',
+                    background: '#FAF8F2',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '13px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  &larr; Back
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTriggerSOS}
+                  disabled={isSubmitting}
+                  className="btn btn-danger"
+                  style={{ height: 42, padding: '0 20px', borderRadius: 9999, fontWeight: 700, fontSize: '13px' }}
+                >
+                  {isSubmitting ? 'Broadcasting...' : 'CONFIRM & BROADCAST SOS'}
+                </button>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
+        : null}
+
+      {/* MORNING ATTENDANCE SELFIE MODAL (Task 18) */}
+      {mounted && typeof document !== 'undefined' && showMorningSelfieModal
+        ? createPortal(
+          <div
+            style={{
+              position: 'fixed',
+              top: 0,
+              left: 0,
+              right: 0,
+              bottom: 0,
+              width: '100vw',
+              height: '100dvh',
+              zIndex: 999990,
+              pointerEvents: 'auto',
+            }}
+          >
+            {/* Layer 1: Backdrop Overlay */}
+            <div
+              role="presentation"
+              onClick={() => setShowMorningSelfieModal(false)}
+              style={{
+                position: 'fixed',
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 0,
+                width: '100vw',
+                height: '100dvh',
+                backgroundColor: 'rgba(20, 12, 8, 0.85)',
+                backdropFilter: 'blur(14px)',
+                WebkitBackdropFilter: 'blur(14px)',
+                touchAction: 'none',
+                overscrollBehavior: 'none',
+                zIndex: 1,
+              }}
+            />
+
+            {/* Layer 2: Mathematically Centered Dialog Card */}
+            <div
+              role="dialog"
+              aria-modal="true"
+              className="modal-center-card animate-fade-in"
+              style={{
+                position: 'fixed',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                WebkitTransform: 'translate(-50%, -50%)',
+                width: 'calc(100vw - 28px)',
+                maxWidth: 500,
+                maxHeight: 'calc(100dvh - 36px)',
+                backgroundColor: 'var(--bg-surface, #FFFFFF)',
+                borderRadius: 'clamp(16px, 2vw, 24px)',
+                border: '1px solid var(--border-default, #ECE6DC)',
+                boxShadow: '0 25px 60px -10px rgba(0, 0, 0, 0.6)',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                zIndex: 2,
+                boxSizing: 'border-box',
+              }}
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Header (Pinned) */}
+              <div
+                style={{
+                  padding: '16px 20px',
+                  borderBottom: '1px solid var(--border-subtle, #ECE6DC)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexShrink: 0,
+                }}
+              >
+                <div>
+                  <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
+                    BIOMETRIC CHECK-IN
+                  </span>
+                  <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>
+                    Morning Attendance Check-In
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowMorningSelfieModal(false)}
+                  aria-label="Back and Cancel"
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    height: 36,
+                    padding: '0 12px',
+                    borderRadius: 9999,
+                    border: '1px solid var(--border-subtle, #ECE6DC)',
+                    background: 'var(--bg-surface-raised, #FAF8F2)',
+                    color: 'var(--text-primary)',
+                    fontWeight: 600,
+                    fontSize: '12px',
+                    cursor: 'pointer',
+                  }}
+                >
+                  <span>&larr;</span>
+                  <span>Back</span>
+                </button>
+              </div>
+
+              {/* Body (Scrollable inside card if needed) */}
+              <div
+                className="field-agent-modal-scroll-area"
+                style={{
+                  padding: '18px 20px',
+                  flex: '1 1 auto',
+                  minHeight: 0,
+                  overflowY: 'auto',
+                  WebkitOverflowScrolling: 'touch',
+                  overscrollBehavior: 'contain',
+                }}
+              >
+                <CameraUpload
+                  label="Live Face Capture"
+                  helperText="Position your face inside the camera frame."
+                  initialImageUrl={morningSelfieUrl || undefined}
+                  folder="oyo_agent_selfies"
+                  required
+                  onUploadComplete={(url) => {
+                    setMorningSelfieUrl(url);
+                    setMorningSelfieTaken(true);
+                    setShowMorningSelfieModal(false);
+                  }}
+                />
+              </div>
+            </div>
+          </div>,
+          document.body
+        )
         : null}
 
       {/* Floating 1-Tap Emergency SOS FAB for Mobile Screen Quick-Access */}

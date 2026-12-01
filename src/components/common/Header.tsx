@@ -101,11 +101,11 @@ export function Header({
     jurisdiction: string;
     icon: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>;
   }> = [
-    { role: 'OWNER', label: 'Situation Room', description: 'Statewide command & central matrix', personaName: 'Engr. Taiwo Adeleke', jurisdiction: 'Statewide 33 LGAs', icon: IconBarChart2 },
-    { role: 'REVIEWER', label: 'Reviewer Desk', description: 'Form EC8A result audit & certification', personaName: 'Dr. Kehinde Ojo', jurisdiction: 'Central Verification Desk', icon: IconEye },
-    { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Collation supervision & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
-    { role: 'SUPER_ADMIN', label: 'System Admin', description: 'Governance, audit & configuration', personaName: 'Olufunke Williams', jurisdiction: 'Security & Electoral Governance', icon: IconSettings },
-  ];
+      { role: 'OWNER', label: 'Situation Room', description: 'Statewide command & central matrix', personaName: 'Engr. Taiwo Adeleke', jurisdiction: 'Statewide 33 LGAs', icon: IconBarChart2 },
+      { role: 'REVIEWER', label: 'Reviewer Desk', description: 'Form EC8A result audit & certification', personaName: 'Dr. Kehinde Ojo', jurisdiction: 'Central Verification Desk', icon: IconEye },
+      { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Collation supervision & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
+      { role: 'SUPER_ADMIN', label: 'System Admin', description: 'Governance, audit & configuration', personaName: 'Olufunke Williams', jurisdiction: 'Security & Electoral Governance', icon: IconSettings },
+    ];
 
   const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[0];
   const CurrentIcon = currentRoleObj.icon;
