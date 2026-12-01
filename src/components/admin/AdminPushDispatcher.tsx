@@ -141,7 +141,7 @@ export function AdminPushDispatcher() {
         <div className="flex items-center justify-between flex-wrap gap-3">
           <div>
             <div className="flex items-center gap-2">
-              <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+              <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
                 ADMIN ALERT DISPATCHER
               </span>
               <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
@@ -321,7 +321,7 @@ export function AdminPushDispatcher() {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           {/* Simulated Mobile Lockscreen Preview */}
           <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
               MOBILE LOCKSCREEN PREVIEW
             </div>
 
@@ -335,7 +335,7 @@ export function AdminPushDispatcher() {
                 boxShadow: '0 8px 24px rgba(0, 0, 0, 0.35)',
               }}
             >
-              <div className="flex items-center justify-between" style={{ fontSize: '11px', color: '#B8AFA6', marginBottom: 8 }}>
+              <div className="flex items-center justify-between" style={{ fontSize: '12px', color: '#B8AFA6', marginBottom: 8 }}>
                 <div className="flex items-center gap-1.5">
                   <span style={{ width: 6, height: 6, borderRadius: '50%', background: 'var(--color-mustard)' }} />
                   <strong style={{ color: '#FAF8F2' }}>OYO ELECTION MONITOR</strong>
@@ -348,7 +348,7 @@ export function AdminPushDispatcher() {
               <div style={{ fontSize: '12px', color: '#ECE6DC', marginTop: 4, lineHeight: 1.4 }}>
                 {body || 'Notification message preview will appear here on subscriber devices.'}
               </div>
-              <div className="font-mono" style={{ fontSize: '10px', color: 'var(--color-muted-mustard)', marginTop: 8 }}>
+              <div className="font-mono" style={{ fontSize: '12px', color: 'var(--color-muted-mustard)', marginTop: 8 }}>
                 Tap to view {targetUrl} &rarr;
               </div>
             </div>
@@ -356,7 +356,7 @@ export function AdminPushDispatcher() {
 
           {/* Recent Broadcasts Ledger */}
           <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 12 }}>
               RECENT BROADCAST LEDGER
             </div>
 
@@ -381,7 +381,7 @@ export function AdminPushDispatcher() {
                   <div style={{ color: 'var(--text-secondary)', fontSize: '11.5px', lineHeight: 1.4 }}>
                     {log.body}
                   </div>
-                  <div className="flex items-center justify-between text-muted" style={{ fontSize: '10.5px', marginTop: 6, borderTop: '1px solid var(--border-subtle)', paddingTop: 6 }}>
+                  <div className="flex items-center justify-between text-muted" style={{ fontSize: '12px', marginTop: 6, borderTop: '1px solid var(--border-subtle)', paddingTop: 6 }}>
                     <span>Target: {log.target}</span>
                     <span>Delivered: ~{log.deliveredCount} devices • {log.timestamp}</span>
                   </div>

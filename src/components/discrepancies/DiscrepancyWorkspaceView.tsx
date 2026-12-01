@@ -169,7 +169,7 @@ export function DiscrepancyWorkspaceView() {
               borderRadius: 9999,
               backgroundColor: 'rgba(201, 154, 39, 0.1)',
               border: '1px solid rgba(201, 154, 39, 0.25)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -281,7 +281,7 @@ export function DiscrepancyWorkspaceView() {
       >
         {/* LEFT COLUMN: Discrepancy Selector List */}
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 12 }}>
+          <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-secondary)', marginBottom: 12 }}>
             DISCREPANCY QUEUE ({discrepancies.length})
           </div>
 
@@ -306,7 +306,7 @@ export function DiscrepancyWorkspaceView() {
                     <span
                       className="font-mono"
                       style={{
-                        fontSize: '10.5px',
+                        fontSize: '12px',
                         fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: 9999,
@@ -320,7 +320,7 @@ export function DiscrepancyWorkspaceView() {
                     <span
                       className="font-mono"
                       style={{
-                        fontSize: '10.5px',
+                        fontSize: '12px',
                         fontWeight: 600,
                         padding: '2px 8px',
                         borderRadius: 9999,
@@ -361,7 +361,7 @@ export function DiscrepancyWorkspaceView() {
             {/* Header of Selected PU */}
             <div className="flex items-start justify-between flex-wrap gap-3" style={{ paddingBottom: '16px', borderBottom: '1px solid #ECE6DC' }}>
               <div style={{ minWidth: 0, flex: 1 }}>
-                <span className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                   {selectedDisc.lgaName} &bull; {selectedDisc.wardName} &bull; {selectedDisc.puCode}
                 </span>
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 700, letterSpacing: '-0.025em', color: 'var(--text-primary)', margin: '4px 0 0 0', wordBreak: 'break-word' }}>
@@ -371,7 +371,7 @@ export function DiscrepancyWorkspaceView() {
               <span
                 className="font-mono"
                 style={{
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   padding: '4px 12px',
                   borderRadius: 9999,
@@ -407,14 +407,14 @@ export function DiscrepancyWorkspaceView() {
               <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px', minWidth: 0 }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
                       AGENT A SUBMISSION
                     </div>
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
                       {selectedDisc.agentA.name}
                     </div>
                   </div>
-                  <span className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                     {selectedDisc.agentA.submittedAt}
                   </span>
                 </div>
@@ -475,14 +475,14 @@ export function DiscrepancyWorkspaceView() {
               <div style={{ padding: '18px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '18px', minWidth: 0 }}>
                 <div className="flex items-center justify-between" style={{ marginBottom: 12 }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--color-chocolate, #5C3D2E)', letterSpacing: '0.04em' }}>
                       AGENT B SUBMISSION
                     </div>
                     <div style={{ fontSize: '13.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
                       {selectedDisc.agentB.name}
                     </div>
                   </div>
-                  <span className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+                  <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                     {selectedDisc.agentB.submittedAt}
                   </span>
                 </div>
@@ -506,7 +506,7 @@ export function DiscrepancyWorkspaceView() {
                             <td style={{ fontWeight: 600 }}>
                               {v.party}
                               {diff !== 0 && (
-                                <span className="badge badge-critical font-mono" style={{ fontSize: '9px', marginLeft: 6, borderRadius: 9999 }}>
+                                <span className="badge badge-critical font-mono" style={{ fontSize: '12px', marginLeft: 6, borderRadius: 9999 }}>
                                   {diff > 0 ? `+${diff}` : diff}
                                 </span>
                               )}

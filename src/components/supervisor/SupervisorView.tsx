@@ -362,7 +362,7 @@ export function SupervisorView() {
               borderRadius: 9999,
               backgroundColor: 'rgba(201, 154, 39, 0.1)',
               border: '1px solid rgba(201, 154, 39, 0.25)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -413,7 +413,7 @@ export function SupervisorView() {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <div className="purity-stat-card">
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Assigned Field Agents
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--text-primary)', letterSpacing: '-0.02em' }}>
@@ -428,7 +428,7 @@ export function SupervisorView() {
 
         <div className="purity-stat-card">
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Check-In Status
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--color-status-verified, #15803d)', letterSpacing: '-0.02em' }}>
@@ -443,7 +443,7 @@ export function SupervisorView() {
 
         <div className="purity-stat-card">
           <div>
-            <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+            <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
               Active Incidents
             </div>
             <div style={{ fontSize: '24px', fontWeight: 800, marginTop: 4, color: 'var(--color-status-review, #d97706)', letterSpacing: '-0.02em' }}>
@@ -485,7 +485,7 @@ export function SupervisorView() {
               <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
                 <IconUsers size={20} />
               </div>
-              <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+              <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                 4 Assigned
               </span>
             </div>
@@ -524,7 +524,7 @@ export function SupervisorView() {
               <div className="purity-icon-box" style={{ background: 'rgba(22, 163, 74, 0.1)', color: 'var(--color-status-verified)' }}>
                 <IconMessageSquare size={20} />
               </div>
-              <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+              <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                 Active Threads
               </span>
             </div>
@@ -563,7 +563,7 @@ export function SupervisorView() {
               <div style={{ width: 44, height: 44, borderRadius: 12, background: 'rgba(217, 119, 6, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-review)' }}>
                 <IconAlertTriangle size={22} />
               </div>
-              <span className="badge badge-review font-mono" style={{ fontSize: '11px' }}>
+              <span className="badge badge-review font-mono" style={{ fontSize: '12px' }}>
                 Ibadan North
               </span>
             </div>

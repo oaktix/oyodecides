@@ -220,35 +220,35 @@ export function PuMobileResultWizard({
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, fontSize: '13px' }}>
             <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Polling Unit</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Polling Unit</span>
               <strong style={{ color: 'var(--text-primary)' }}>{submittedReceipt.puName}</strong>
-              <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>
+              <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
                 {submittedReceipt.puCode}
               </div>
               {submittedReceipt.electionName && (
-                <div style={{ fontSize: '11px', fontWeight: 700, color: '#15803D', marginTop: 2 }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: '#15803D', marginTop: 2 }}>
                   {submittedReceipt.electionName}
                 </div>
               )}
             </div>
 
             <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Reference ID</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Reference ID</span>
               <strong className="font-mono" style={{ color: 'var(--text-primary)', fontSize: '12px' }}>
                 {submittedReceipt.id}
               </strong>
-              <div style={{ fontSize: '11px', color: 'var(--text-secondary)' }}>{submittedReceipt.timestamp}</div>
+              <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>{submittedReceipt.timestamp}</div>
             </div>
 
             <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>BVAS Accredited</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>BVAS Accredited</span>
               <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>
                 {submittedReceipt.accreditedVoters}
               </strong>
             </div>
 
             <div style={{ padding: '10px 12px', background: '#FAF8F2', borderRadius: 10, border: '1px solid #ECE6DC' }}>
-              <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Total Votes Cast</span>
+              <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Total Votes Cast</span>
               <strong className="font-mono" style={{ color: '#15803D' }}>
                 {submittedReceipt.totalVotesCast}
               </strong>
@@ -308,7 +308,7 @@ export function PuMobileResultWizard({
               borderRadius: 6,
               backgroundColor: 'var(--color-mustard, #C99A27)',
               color: '#2A1C16',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 800,
               letterSpacing: '0.04em',
             }}
@@ -348,7 +348,7 @@ export function PuMobileResultWizard({
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
@@ -370,7 +370,7 @@ export function PuMobileResultWizard({
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
@@ -392,7 +392,7 @@ export function PuMobileResultWizard({
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
@@ -414,7 +414,7 @@ export function PuMobileResultWizard({
               border: 'none',
               borderRadius: 8,
               padding: '6px 4px',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               cursor: 'pointer',
               display: 'flex',
@@ -465,7 +465,7 @@ export function PuMobileResultWizard({
               border: '1px solid #FDE68A',
             }}
           >
-            <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: '#92400E', marginBottom: 8 }}>
+            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#92400E', marginBottom: 8 }}>
               Select Election Type for This Upload
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
@@ -496,7 +496,7 @@ export function PuMobileResultWizard({
                       boxShadow: isSelected ? '0 2px 8px rgba(201, 154, 39, 0.18)' : 'none',
                     }}
                   >
-                    <div style={{ fontSize: '11px', fontWeight: 800, color: isSelected ? '#B45309' : 'var(--text-muted)', textTransform: 'uppercase' }}>
+                    <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#B45309' : 'var(--text-muted)', textTransform: 'uppercase' }}>
                       {typeLabel}
                     </div>
                     <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
@@ -515,7 +515,7 @@ export function PuMobileResultWizard({
         {currentStep === 1 && (
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div>
-              <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
+              <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
                 STEP 1 OF 4
               </span>
               <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 4px 0' }}>
@@ -698,7 +698,7 @@ export function PuMobileResultWizard({
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
                   STEP 2 OF 4
                 </span>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 4px 0' }}>
@@ -830,7 +830,7 @@ export function PuMobileResultWizard({
           <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
                   STEP 3 OF 4
                 </span>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 0 0' }}>
@@ -870,7 +870,7 @@ export function PuMobileResultWizard({
                 <label style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
                   1. Accredited Voters (BVAS Machine Total)
                 </label>
-                <span className="font-mono" style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   Reg: {activePu.registered_voters || 650}
                 </span>
               </div>
@@ -904,7 +904,7 @@ export function PuMobileResultWizard({
                 <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-primary)', letterSpacing: '0.04em' }}>
                   2. Major Political Parties (Oyo State)
                 </span>
-                <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   Large Dial Keypad
                 </span>
               </div>
@@ -1048,7 +1048,7 @@ export function PuMobileResultWizard({
                   <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary)' }}>
                     + Other 14 Minor Parties (LP, ADC, ADP, etc.)
                   </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                     Pre-filled with 0. Tap to edit only if votes were recorded.
                   </div>
                 </div>
@@ -1171,7 +1171,7 @@ export function PuMobileResultWizard({
           <form onSubmit={onSubmit} className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <div>
-                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard, #C99A27)' }}>
                   STEP 4 OF 4
                 </span>
                 <h3 style={{ fontSize: '18px', fontWeight: 800, color: 'var(--text-primary)', margin: '4px 0 0 0' }}>
@@ -1249,21 +1249,21 @@ export function PuMobileResultWizard({
 
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, fontSize: '13px' }}>
                 <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC' }}>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Form EC8A Sheet</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Form EC8A Sheet</span>
                   <strong style={{ color: ec8aPhotoUrl ? '#16A34A' : '#EF4444' }}>
                     {ec8aPhotoUrl ? '✓ Photo Attached' : '✕ Missing Photo'}
                   </strong>
                 </div>
 
                 <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC' }}>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>Agent Selfie</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Agent Selfie</span>
                   <strong style={{ color: submissionSelfieUrl ? '#16A34A' : '#EF4444' }}>
                     {submissionSelfieUrl ? '✓ Selfie Verified' : '✕ Missing Selfie'}
                   </strong>
                 </div>
 
                 <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC', gridColumn: '1 / -1' }}>
-                  <span style={{ color: 'var(--text-muted)', fontSize: '11px', display: 'block' }}>BVAS Accredited</span>
+                  <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>BVAS Accredited</span>
                   <strong style={{ color: 'var(--text-primary)' }}>{accreditedVoters} Voters</strong>
                 </div>
               </div>

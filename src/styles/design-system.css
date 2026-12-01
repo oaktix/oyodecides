@@ -1903,8 +1903,14 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
     font-size: 13px;
   }
   .btn {
+    min-height: 44px;
+    padding: 0 16px;
+    font-size: 14px;
+  }
+  .btn-sm {
+    min-height: 38px;
     padding: 0 12px;
-    font-size: 13.5px;
+    font-size: 13px;
   }
   .card,
   .donezo-card,
@@ -2104,13 +2110,13 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
     width: 100% !important;
   }
 
-  /* Unconstrain cards on mobile */
+  /* Comfortable card breathing room on mobile */
   .card,
   .donezo-card,
   .coinbase-card,
   .coinbase-card-dark {
-    padding: 14px 10px !important;
-    border-radius: 12px !important;
+    padding: 16px 14px !important;
+    border-radius: 16px !important;
     margin-left: 0 !important;
     margin-right: 0 !important;
     width: 100% !important;
@@ -2121,26 +2127,73 @@ html[data-text-size="xlarge"] body { font-size: 18.5px; }
   .table-container {
     width: 100% !important;
     max-width: 100% !important;
-    border-radius: 10px !important;
+    border-radius: 12px !important;
     overflow-x: auto !important;
     -webkit-overflow-scrolling: touch !important;
-    margin-bottom: 12px !important;
+    margin-bottom: 14px !important;
   }
 
-  /* Grids collapse cleanly into 1 column on mobile screens */
+  .content-area table th,
+  .content-area table td {
+    padding: 10px 12px !important;
+    font-size: 13px !important;
+    white-space: nowrap;
+  }
+
+  /* Grids collapse cleanly on mobile screens */
   .grid-cols-2,
   .grid-cols-3,
   .grid-cols-4,
   .grid-cols-5 {
     grid-template-columns: 1fr !important;
+    gap: 12px !important;
+  }
+
+  /* Collapse hardcoded inline multi-column & split grids inside dashboards */
+  .content-area div[style*="grid-template-columns: repeat(3"],
+  .content-area div[style*="grid-template-columns: repeat(4"],
+  .content-area div[style*="grid-template-columns: repeat(5"],
+  .content-area div[style*="grid-template-columns: repeat(6"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
     gap: 10px !important;
   }
 
-  /* Scrollable dropdown menus */
+  .content-area div[style*="grid-template-columns: 1fr 3"],
+  .content-area div[style*="grid-template-columns: 1fr 4"],
+  .content-area div[style*="grid-template-columns: 2fr 1fr"],
+  .content-area div[style*="grid-template-columns: 320px"],
+  .content-area div[style*="grid-template-columns: 340px"],
+  .content-area div[style*="grid-template-columns: 360px"] {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+
+  /* Tactile buttons & wrapped toolbars on mobile */
+  .content-area button:not([aria-label="Close"]):not([aria-label*="Close"]) {
+    min-height: 38px;
+  }
+
+  .content-area table {
+    min-width: 560px;
+  }
+
+  /* Tactile inputs & dropdowns (prevents iOS auto-zoom) */
   select,
-  .form-input {
-    font-size: 14px !important;
+  .form-input,
+  .content-area input:not([type="checkbox"]):not([type="radio"]),
+  .content-area textarea {
+    font-size: 15px !important;
+    min-height: 42px;
     max-width: 100% !important;
+  }
+}
+
+@media (max-width: 480px) {
+  .content-area div[style*="grid-template-columns: repeat(3"],
+  .content-area div[style*="grid-template-columns: repeat(4"],
+  .content-area div[style*="grid-template-columns: repeat(5"],
+  .content-area div[style*="grid-template-columns: repeat(6"] {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 

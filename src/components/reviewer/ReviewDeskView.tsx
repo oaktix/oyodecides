@@ -313,7 +313,7 @@ export function ReviewDeskView({
               borderRadius: 9999,
               backgroundColor: 'rgba(201, 154, 39, 0.12)',
               border: '1px solid rgba(201, 154, 39, 0.3)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 700,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -738,7 +738,7 @@ export function ReviewDeskView({
                               </span>
                             )}
                           </div>
-                          <div className="font-mono text-muted" style={{ fontSize: '11px' }}>
+                          <div className="font-mono text-muted" style={{ fontSize: '12px' }}>
                             {r.polling_unit?.delimitation_code || r.polling_unit?.code || '30/...'}
                           </div>
                         </td>

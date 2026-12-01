@@ -267,7 +267,7 @@ export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: I
                   borderRadius: 9999,
                   backgroundColor: 'rgba(201, 154, 39, 0.12)',
                   border: '1px solid rgba(201, 154, 39, 0.25)',
-                  fontSize: '11px',
+                  fontSize: '12px',
                   fontWeight: 700,
                   color: 'var(--color-chocolate, #5C3D2E)',
                 }}
@@ -339,7 +339,7 @@ export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: I
                     <span className={`badge ${inc.severity === 'CRITICAL' ? 'badge-critical' : (inc.severity === 'HIGH' ? 'badge-review' : 'badge-neutral')}`}>
                       {inc.severity} &bull; {inc.category.replace(/_/g, ' ')}
                     </span>
-                    <span className="font-mono text-muted" style={{ fontSize: '11px' }}>
+                    <span className="font-mono text-muted" style={{ fontSize: '12px' }}>
                       {new Date(inc.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </span>
                   </div>
@@ -369,7 +369,7 @@ export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: I
                       Resolve
                     </button>
                   ) : (
-                    <span className="badge badge-verified" style={{ fontSize: '11px', height: '22px' }}>
+                    <span className="badge badge-verified" style={{ fontSize: '12px', height: '22px' }}>
                       <IconCheck size={12} /> Resolved
                     </span>
                   )}

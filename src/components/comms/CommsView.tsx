@@ -287,7 +287,7 @@ export function CommsView({
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <span
             className="badge badge-verified"
-            style={{ fontSize: '11px', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            style={{ fontSize: '12px', padding: '4px 10px', display: 'inline-flex', alignItems: 'center', gap: 6 }}
           >
             <span style={{ width: 7, height: 7, borderRadius: '50%', background: '#05B169' }} />
             <span>Live</span>
@@ -355,7 +355,7 @@ export function CommsView({
                   onClick={() => setFilterType(f.id as any)}
                   style={{
                     padding: '4px 10px',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     fontWeight: 700,
                     borderRadius: 9999,
                     border: '1px solid',
@@ -378,7 +378,7 @@ export function CommsView({
               padding: '10px 14px',
               background: 'rgba(201, 154, 39, 0.08)',
               borderBottom: '1px solid rgba(201, 154, 39, 0.2)',
-              fontSize: '11px',
+              fontSize: '12px',
               color: 'var(--color-warm-brown)',
               lineHeight: 1.4,
               display: 'flex',
@@ -474,7 +474,7 @@ export function CommsView({
                         <div style={{ fontWeight: 800, fontSize: '13.5px', color: 'var(--text-primary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {conv.participant_name || conv.title}
                         </div>
-                        <span style={{ fontSize: '10.5px', color: 'var(--text-muted)', flexShrink: 0, marginLeft: 6 }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)', flexShrink: 0, marginLeft: 6 }}>
                           {conv.last_message_at
                             ? new Date(conv.last_message_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                             : ''}
@@ -484,23 +484,23 @@ export function CommsView({
                       {/* Role & Status Badge */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                         {isArchived ? (
-                          <span className="badge badge-neutral" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                          <span className="badge badge-neutral" style={{ fontSize: '12px', padding: '1px 6px' }}>
                             Archived • Reassigned
                           </span>
                         ) : conv.conversation_type === 'SUPERVISOR_ACTIVE' ? (
-                          <span className="badge badge-verified" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                          <span className="badge badge-verified" style={{ fontSize: '12px', padding: '1px 6px' }}>
                             Active Supervisor
                           </span>
                         ) : conv.conversation_type === 'SITUATION_ROOM' ? (
-                          <span className="badge badge-review" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                          <span className="badge badge-review" style={{ fontSize: '12px', padding: '1px 6px' }}>
                             Command Desk
                           </span>
                         ) : (
-                          <span className="badge badge-neutral" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                          <span className="badge badge-neutral" style={{ fontSize: '12px', padding: '1px 6px' }}>
                             Field Unit
                           </span>
                         )}
-                        <span style={{ fontSize: '11px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <span style={{ fontSize: '12px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                           {conv.participant_pu || conv.subtitle}
                         </span>
                       </div>
@@ -604,16 +604,16 @@ export function CommsView({
                         {activeConversation.participant_name || activeConversation.title}
                       </span>
                       {activeConversation.conversation_type === 'SUPERVISOR_ARCHIVED' ? (
-                        <span className="badge badge-neutral" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                        <span className="badge badge-neutral" style={{ fontSize: '12px', padding: '1px 6px' }}>
                           Archived (Reassigned)
                         </span>
                       ) : (
-                        <span className="badge badge-verified" style={{ fontSize: '9px', padding: '1px 6px' }}>
+                        <span className="badge badge-verified" style={{ fontSize: '12px', padding: '1px 6px' }}>
                           Active Channel
                         </span>
                       )}
                     </div>
-                    <div style={{ fontSize: '11px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {activeConversation.subtitle || activeConversation.participant_role}
                     </div>
                   </div>
@@ -697,7 +697,7 @@ export function CommsView({
                       border: '1px solid var(--border-default)',
                       borderRadius: 9999,
                       padding: '4px 12px',
-                      fontSize: '11px',
+                      fontSize: '12px',
                       fontWeight: 700,
                       color: 'var(--text-secondary)',
                     }}
@@ -746,7 +746,7 @@ export function CommsView({
                         >
                           <div
                             style={{
-                              fontSize: '11px',
+                              fontSize: '12px',
                               fontWeight: 800,
                               color: isMe ? 'var(--color-muted-mustard)' : 'var(--color-warm-brown)',
                               marginBottom: 4,
@@ -765,7 +765,7 @@ export function CommsView({
                                 padding: '6px 10px',
                                 background: isMe ? 'rgba(255, 255, 255, 0.12)' : 'var(--bg-canvas)',
                                 borderRadius: 8,
-                                fontSize: '11px',
+                                fontSize: '12px',
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 6,
@@ -779,7 +779,7 @@ export function CommsView({
                           {/* Timestamp and delivery ticks */}
                           <div
                             style={{
-                              fontSize: '10px',
+                              fontSize: '12px',
                               opacity: 0.8,
                               marginTop: 6,
                               textAlign: 'right',
@@ -841,7 +841,7 @@ export function CommsView({
                             borderRadius: 9999,
                             background: 'var(--bg-canvas)',
                             border: '1px solid var(--border-default)',
-                            fontSize: '11px',
+                            fontSize: '12px',
                             fontWeight: 600,
                             color: 'var(--text-secondary)',
                             cursor: 'pointer',

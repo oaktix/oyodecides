@@ -833,7 +833,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               borderRadius: 9999,
               backgroundColor: 'rgba(201, 154, 39, 0.1)',
               border: '1px solid rgba(201, 154, 39, 0.25)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -913,7 +913,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
                     <IconUsers size={20} />
                   </div>
-                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                     {activeCandidatesList.length} Candidates
                   </span>
                 </div>
@@ -952,7 +952,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(201, 154, 39, 0.1)', color: 'var(--color-mustard)' }}>
                     <IconClock size={20} />
                   </div>
-                  <span className="badge badge-mustard font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
                     {elections.length} Elections
                   </span>
                 </div>
@@ -991,7 +991,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(5, 177, 105, 0.1)', color: 'var(--color-status-verified)' }}>
                     <IconFileText size={20} />
                   </div>
-                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '12px' }}>
                     Live CMS
                   </span>
                 </div>
@@ -1030,7 +1030,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
                     <IconLayers size={20} />
                   </div>
-                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '12px' }}>
                     {parties.length} Parties
                   </span>
                 </div>
@@ -1069,7 +1069,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(5, 177, 105, 0.1)', color: 'var(--color-status-verified)' }}>
                     <IconBarChart2 size={20} />
                   </div>
-                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                     {results.length} Submissions
                   </span>
                 </div>
@@ -1108,7 +1108,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(201, 154, 39, 0.1)', color: 'var(--color-mustard)' }}>
                     <IconMapPin size={20} />
                   </div>
-                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '12px' }}>
                     33 LGAs
                   </span>
                 </div>
@@ -1147,7 +1147,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(42, 28, 22, 0.06)', color: 'var(--color-primary)' }}>
                     <IconShield size={20} />
                   </div>
-                  <span className="badge badge-neutral font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-neutral font-mono" style={{ fontSize: '12px' }}>
                     {users.length} Users
                   </span>
                 </div>
@@ -1186,7 +1186,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(217, 119, 6, 0.1)', color: 'var(--color-mustard)' }}>
                     <IconSend size={20} />
                   </div>
-                  <span className="badge badge-review font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-review font-mono" style={{ fontSize: '12px' }}>
                     Push Sentinel
                   </span>
                 </div>
@@ -1225,7 +1225,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="purity-icon-box" style={{ background: 'rgba(22, 163, 74, 0.1)', color: 'var(--color-status-verified)' }}>
                     <IconCheckCircle size={22} />
                   </div>
-                  <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                  <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                     {liveAuditLogs.length} Events Live
                   </span>
                 </div>
@@ -1341,7 +1341,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         {c.candidateName}
                       </div>
                       {c.runningMate && (
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                           Running Mate: <strong style={{ color: 'var(--text-secondary)' }}>{c.runningMate}</strong>
                         </div>
                       )}
@@ -1352,7 +1352,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         style={{
                           backgroundColor: c.partyAcronym === 'APM' ? '#1e40af' : c.partyAcronym === 'APC' ? '#0284c7' : c.partyAcronym === 'PDP' ? '#15803d' : '#d97706',
                           color: '#FFFFFF',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 800,
                         }}
                       >
@@ -1374,7 +1374,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       {c.percentageShare}%
                     </td>
                     <td>
-                      <span className={`badge ${c.verificationStatus.includes('WINNER') ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '10.5px' }}>
+                      <span className={`badge ${c.verificationStatus.includes('WINNER') ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '12px' }}>
                         {c.verificationStatus.replace(/_/g, ' ')}
                       </span>
                     </td>
@@ -1384,7 +1384,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => handleOpenEditCandidate(c)}
                           className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 8px', fontSize: '11px', gap: 4 }}
+                          style={{ padding: '4px 8px', fontSize: '12px', gap: 4 }}
                         >
                           <IconEdit size={12} />
                           <span>Edit</span>
@@ -1393,7 +1393,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => handleDeleteCandidate(c.id, c.candidateName)}
                           className="btn btn-ghost btn-sm text-critical"
-                          style={{ padding: '4px 8px', fontSize: '11px' }}
+                          style={{ padding: '4px 8px', fontSize: '12px' }}
                         >
                           <IconTrash size={12} />
                         </button>
@@ -1424,7 +1424,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       style={{
                         backgroundColor: c.partyAcronym === 'APM' ? '#1e40af' : c.partyAcronym === 'APC' ? '#0284c7' : c.partyAcronym === 'PDP' ? '#15803d' : '#d97706',
                         color: '#FFFFFF',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         fontWeight: 800,
                       }}
                     >
@@ -1435,7 +1435,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       {c.candidateName}
                     </span>
                   </div>
-                  <span className={`badge ${c.verificationStatus.includes('WINNER') ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '10px' }}>
+                  <span className={`badge ${c.verificationStatus.includes('WINNER') ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '12px' }}>
                     {c.verificationStatus.replace(/_/g, ' ')}
                   </span>
                 </div>
@@ -1448,20 +1448,20 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
 
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, padding: '8px 10px', background: '#FAF8F2', borderRadius: 6, fontSize: '12px', marginBottom: 10 }}>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Verified Votes</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Verified Votes</div>
                     <div className="font-mono" style={{ fontWeight: 800, color: 'var(--text-primary)' }}>{c.verifiedVotes.toLocaleString()}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Vote Share</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Vote Share</div>
                     <div className="font-mono" style={{ fontWeight: 700, color: 'var(--color-primary)' }}>{c.percentageShare}%</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Demographics</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Demographics</div>
                     <div>{c.age || 50} yrs &bull; {c.gender || 'M'}</div>
                   </div>
                   <div>
-                    <div style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>Qualifications</div>
-                    <div style={{ fontSize: '11px' }}>{c.qualifications || 'FSLC, SSCE'}</div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Qualifications</div>
+                    <div style={{ fontSize: '12px' }}>{c.qualifications || 'FSLC, SSCE'}</div>
                   </div>
                 </div>
 
@@ -1555,12 +1555,12 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <tr key={elec.id}>
                     <td>
                       <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>{elec.name}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                         {elec.constituencyCode || elec.id}
                       </div>
                     </td>
                     <td>
-                      <span className="badge badge-info" style={{ fontSize: '10.5px' }}>
+                      <span className="badge badge-info" style={{ fontSize: '12px' }}>
                         {elec.type}
                       </span>
                     </td>
@@ -1574,7 +1574,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       {elec.totalEligiblePUs.toLocaleString()}
                     </td>
                     <td>
-                      <span className={`badge ${elec.status === 'ACTIVE' ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '10.5px' }}>
+                      <span className={`badge ${elec.status === 'ACTIVE' ? 'badge-verified' : 'badge-neutral'}`} style={{ fontSize: '12px' }}>
                         {elec.status}
                       </span>
                     </td>
@@ -1593,7 +1593,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                             borderColor: elec.pusReporting >= elec.totalEligiblePUs ? '#BBF7D0' : '#DED8CE',
                             backgroundColor: elec.pusReporting >= elec.totalEligiblePUs ? '#F0FDF4' : 'var(--bg-surface-raised)',
                             color: elec.pusReporting >= elec.totalEligiblePUs ? '#15803D' : 'var(--text-secondary)',
-                            fontSize: '10.5px',
+                            fontSize: '12px',
                             fontWeight: 700,
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -1621,7 +1621,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                             borderColor: (elec as any).isDeclared ? '#86EFAC' : '#FCD34D',
                             backgroundColor: (elec as any).isDeclared ? '#DCFCE7' : '#FFFBEB',
                             color: (elec as any).isDeclared ? '#15803D' : '#B45309',
-                            fontSize: '10.5px',
+                            fontSize: '12px',
                             fontWeight: 700,
                             cursor: 'pointer',
                             display: 'inline-flex',
@@ -1639,7 +1639,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => handleOpenEditElection(elec)}
                           className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 8px', fontSize: '11px', gap: 4 }}
+                          style={{ padding: '4px 8px', fontSize: '12px', gap: 4 }}
                         >
                           <IconEdit size={12} />
                           <span>Edit</span>
@@ -1648,7 +1648,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => handleDeleteElection(elec.id, elec.name)}
                           className="btn btn-ghost btn-sm text-critical"
-                          style={{ padding: '4px 8px', fontSize: '11px' }}
+                          style={{ padding: '4px 8px', fontSize: '12px' }}
                         >
                           <IconTrash size={12} />
                         </button>
@@ -1724,7 +1724,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     0. Website Media, Logo &amp; Visual Brand Assets
                   </h3>
                 </div>
-                <span className="badge badge-verified" style={{ fontSize: '10.5px' }}>
+                <span className="badge badge-verified" style={{ fontSize: '12px' }}>
                   CLOUDINARY STORAGE SYNC
                 </span>
               </div>
@@ -1741,7 +1741,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 >
                   <label className="form-label" style={{ fontSize: '12.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span>Site Mission Logo</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Navbar &amp; Top Branding</span>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Navbar &amp; Top Branding</span>
                   </label>
                   <div className="flex items-center gap-3 mb-3">
                     <div
@@ -1807,7 +1807,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 >
                   <label className="form-label" style={{ fontSize: '12.5px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span>Hero Background &amp; Interactive Map Base</span>
-                    <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Default: /oyo-state-lg-map.png</span>
+                    <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Default: /oyo-state-lg-map.png</span>
                   </label>
                   <div className="flex items-center gap-3 mb-3">
                     <div
@@ -1866,7 +1866,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   border: '1px solid #ECE6DC',
                 }}
               >
-                <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--color-mustard)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
+                <div style={{ fontSize: '12px', fontWeight: 700, color: 'var(--color-mustard)', textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 8 }}>
                   Real-Time Visitor Preview Strip
                 </div>
                 <div
@@ -1908,10 +1908,10 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <span className="badge badge-verified" style={{ fontSize: '10px' }}>
+                    <span className="badge badge-verified" style={{ fontSize: '12px' }}>
                       AUDIT ACTIVE
                     </span>
-                    <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                    <span className="badge badge-neutral" style={{ fontSize: '12px' }}>
                       33 LGAS ONLINE
                     </span>
                   </div>
@@ -2189,14 +2189,14 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     <td>
                       <div className="flex items-center gap-2">
                         <span style={{ width: 16, height: 16, borderRadius: 4, backgroundColor: p.colour || '#64748b' }} />
-                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '11px' }}>{p.colour}</span>
+                        <span style={{ fontFamily: 'var(--font-mono)', fontSize: '12px' }}>{p.colour}</span>
                       </div>
                     </td>
                     <td>
                       <span className="font-mono text-muted">{p.colour}</span>
                     </td>
                     <td>
-                      <span className="badge badge-verified" style={{ fontSize: '10.5px' }}>
+                      <span className="badge badge-verified" style={{ fontSize: '12px' }}>
                         ACTIVE
                       </span>
                     </td>
@@ -2206,7 +2206,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => handleOpenEditParty(p)}
                           className="btn btn-secondary btn-sm"
-                          style={{ padding: '4px 8px', fontSize: '11px', gap: 4 }}
+                          style={{ padding: '4px 8px', fontSize: '12px', gap: 4 }}
                         >
                           <IconEdit size={12} />
                           <span>Edit</span>
@@ -2215,7 +2215,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           type="button"
                           onClick={() => deleteParty(p.id)}
                           className="btn btn-ghost btn-sm text-critical"
-                          style={{ padding: '4px 8px', fontSize: '11px' }}
+                          style={{ padding: '4px 8px', fontSize: '12px' }}
                         >
                           <IconTrash size={12} />
                         </button>
@@ -2294,7 +2294,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <tr key={r.id}>
                     <td>
                       <div style={{ fontWeight: 700 }}>{r.polling_unit?.name || 'Agodi PU'}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                         {r.polling_unit?.code || r.polling_unit_id}
                       </div>
                     </td>
@@ -2310,12 +2310,12 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       {r.total_votes_cast}
                     </td>
                     <td>
-                      <span className={`badge ${!r.has_mathematical_discrepancy ? 'badge-verified' : 'badge-critical'}`} style={{ fontSize: '10.5px' }}>
+                      <span className={`badge ${!r.has_mathematical_discrepancy ? 'badge-verified' : 'badge-critical'}`} style={{ fontSize: '12px' }}>
                         {!r.has_mathematical_discrepancy ? 'MATH BALANCED' : 'MISMATCH'}
                       </span>
                     </td>
                     <td>
-                      <span className="badge badge-neutral" style={{ fontSize: '10.5px' }}>
+                      <span className="badge badge-neutral" style={{ fontSize: '12px' }}>
                         {r.verification_level}
                       </span>
                     </td>
@@ -2324,7 +2324,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         type="button"
                         onClick={() => deleteResult(r.id)}
                         className="btn btn-ghost btn-sm text-critical"
-                        style={{ padding: '4px 8px', fontSize: '11px' }}
+                        style={{ padding: '4px 8px', fontSize: '12px' }}
                       >
                         <IconTrash size={12} />
                       </button>
@@ -2390,7 +2390,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <tr key={row.lga.id}>
                     <td>
                       <div style={{ fontWeight: 800 }}>{row.lga.name}</div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', fontFamily: 'var(--font-mono)' }}>
                         {row.lga.code}
                       </div>
                     </td>
@@ -2400,7 +2400,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         style={{
                           backgroundColor: row.leading_party === 'APM' ? '#1e40af' : row.leading_party === 'APC' ? '#0284c7' : '#15803d',
                           color: '#FFFFFF',
-                          fontSize: '11px',
+                          fontSize: '12px',
                           fontWeight: 800,
                         }}
                       >
@@ -2418,7 +2418,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     </td>
                     <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{row.turnout_rate}</td>
                     <td>
-                      <span className={`badge ${row.collation_status.includes('100%') ? 'badge-verified' : 'badge-warning'}`} style={{ fontSize: '10.5px' }}>
+                      <span className={`badge ${row.collation_status.includes('100%') ? 'badge-verified' : 'badge-warning'}`} style={{ fontSize: '12px' }}>
                         {row.collation_status.includes('100%') ? '100% CERTIFIED' : 'IN PROGRESS'}
                       </span>
                     </td>
@@ -2427,7 +2427,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         type="button"
                         onClick={() => handleOpenEditLga(row)}
                         className="btn btn-secondary btn-sm"
-                        style={{ padding: '4px 8px', fontSize: '11px', gap: 4 }}
+                        style={{ padding: '4px 8px', fontSize: '12px', gap: 4 }}
                       >
                         <IconEdit size={12} />
                         <span>Override</span>
@@ -2538,7 +2538,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       <tr key={u.id}>
                         <td>
                           <div style={{ fontWeight: 800, color: 'var(--text-primary)' }}>{u.name}</div>
-                          <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{u.title}</div>
+                          <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>{u.title}</div>
                         </td>
                         <td>
                           <span className="font-mono" style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
@@ -2549,7 +2549,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           <span
                             className="badge"
                             style={{
-                              fontSize: '10.5px',
+                              fontSize: '12px',
                               fontWeight: 700,
                               backgroundColor:
                                 u.role === 'SUPER_ADMIN'
@@ -2577,21 +2577,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           {u.role === 'FIELD_AGENT' ? (
                             <div>
                               <div className="flex items-center gap-1.5 flex-wrap">
-                                <span className="badge badge-neutral" style={{ fontSize: '11px', fontWeight: 700 }}>
+                                <span className="badge badge-neutral" style={{ fontSize: '12px', fontWeight: 700 }}>
                                   {assignedLga ? assignedLga.name : 'Ibadan North'}
                                 </span>
                                 {assignedWard && (
-                                  <span className="badge badge-review" style={{ fontSize: '10.5px' }}>
+                                  <span className="badge badge-review" style={{ fontSize: '12px' }}>
                                     {assignedWard.name}
                                   </span>
                                 )}
                               </div>
                               {assignedPU ? (
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 3 }}>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 3 }}>
                                   <span className="font-mono" style={{ color: 'var(--color-mustard)' }}>[{assignedPU.code}]</span> {assignedPU.name}
                                 </div>
                               ) : (
-                                <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                                <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
                                   PU Observation Agent
                                 </div>
                               )}
@@ -2600,7 +2600,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                             <span
                               className="badge badge-mustard"
                               style={{
-                                fontSize: '11px',
+                                fontSize: '12px',
                                 fontWeight: 700,
                                 display: 'inline-flex',
                                 alignItems: 'center',
@@ -2614,7 +2614,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                               <span
                                 className="badge badge-verified"
                                 style={{
-                                  fontSize: '11px',
+                                  fontSize: '12px',
                                   fontWeight: 700,
                                   display: 'inline-flex',
                                   alignItems: 'center',
@@ -2633,7 +2633,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         </td>
                         <td>
                           {(!u.assigned_election_ids || u.assigned_election_ids.includes('all') || u.assigned_election_ids.length === 0) ? (
-                            <span className="badge badge-neutral" style={{ fontSize: '10.5px', fontWeight: 600 }}>
+                            <span className="badge badge-neutral" style={{ fontSize: '12px', fontWeight: 600 }}>
                               All Elections
                             </span>
                           ) : (
@@ -2641,13 +2641,13 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                               {u.assigned_election_ids.slice(0, 2).map((eid) => {
                                 const el = elections.find((e) => e.id === eid);
                                 return (
-                                  <span key={eid} className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                                  <span key={eid} className="badge badge-neutral" style={{ fontSize: '12px' }}>
                                     {el ? el.name.split(' ')[0] : eid}
                                   </span>
                                 );
                               })}
                               {u.assigned_election_ids.length > 2 && (
-                                <span className="badge badge-neutral" style={{ fontSize: '10px' }}>
+                                <span className="badge badge-neutral" style={{ fontSize: '12px' }}>
                                   +{u.assigned_election_ids.length - 2} more
                                 </span>
                               )}
@@ -2655,7 +2655,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           )}
                         </td>
                         <td>
-                          <span className="font-mono text-muted" style={{ fontSize: '11px' }}>
+                          <span className="font-mono text-muted" style={{ fontSize: '12px' }}>
                             {u.password}
                           </span>
                         </td>
@@ -2665,7 +2665,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                               type="button"
                               onClick={() => handleOpenEditUser(u)}
                               className="btn btn-secondary btn-sm"
-                              style={{ padding: '4px 10px', fontSize: '11px', gap: 4 }}
+                              style={{ padding: '4px 10px', fontSize: '12px', gap: 4 }}
                               title="Edit user and assigned LGA"
                             >
                               <IconEdit size={12} />
@@ -2675,7 +2675,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                               type="button"
                               onClick={() => handleDeleteUser(u.id, u.name)}
                               className="btn btn-ghost btn-sm text-critical"
-                              style={{ padding: '4px 8px', fontSize: '11px' }}
+                              style={{ padding: '4px 8px', fontSize: '12px' }}
                               title="Delete user account"
                             >
                               <IconTrash size={12} />
@@ -2714,7 +2714,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
             <div>
               <div className="flex items-center gap-3">
                 <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>System Audit Logs</h2>
-                <span className="badge badge-verified font-mono" style={{ fontSize: '11px' }}>
+                <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                   <span className="status-dot status-dot-live" style={{ marginRight: 5 }} />
                   {liveAuditLogs.length} Events Live
                 </span>
@@ -2781,7 +2781,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   style={{
                     height: 28,
                     padding: '0 10px',
-                    fontSize: '11px',
+                    fontSize: '12px',
                     borderRadius: 9999,
                     fontWeight: 700,
                   }}
@@ -2835,7 +2835,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           alignItems: 'center',
                           padding: '2px 8px',
                           borderRadius: 6,
-                          fontSize: '10px',
+                          fontSize: '12px',
                           fontWeight: 800,
                           letterSpacing: '0.04em',
                           backgroundColor: categoryColor.bg,
@@ -2851,13 +2851,13 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         <div style={{ fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
                           {log.action}
                         </div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
                           Triggered by: <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{log.user}</span>
                         </div>
                       </div>
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
-                      <span className="font-mono" style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                      <span className="font-mono" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
                         {log.time}
                       </span>
                       <span className="font-mono text-muted" style={{ fontSize: '9.5px', opacity: 0.7 }}>
@@ -3008,7 +3008,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               >
                 <label className="form-label" style={{ fontSize: '12px', fontWeight: 700, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                   <span>Candidate Official Photograph</span>
-                  <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>Cloudinary Media Upload</span>
+                  <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Cloudinary Media Upload</span>
                 </label>
                 <div className="flex items-center gap-3 mb-2">
                   <div
@@ -3346,7 +3346,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700 }}>APM Votes</label>
+                    <label style={{ fontSize: '12px', fontWeight: 700 }}>APM Votes</label>
                     <input
                       type="number"
                       className="form-input"
@@ -3355,7 +3355,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700 }}>APC Votes</label>
+                    <label style={{ fontSize: '12px', fontWeight: 700 }}>APC Votes</label>
                     <input
                       type="number"
                       className="form-input"
@@ -3364,7 +3364,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700 }}>PDP Votes</label>
+                    <label style={{ fontSize: '12px', fontWeight: 700 }}>PDP Votes</label>
                     <input
                       type="number"
                       className="form-input"
@@ -3373,7 +3373,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     />
                   </div>
                   <div>
-                    <label style={{ fontSize: '11px', fontWeight: 700 }}>Rejected Ballots</label>
+                    <label style={{ fontSize: '12px', fontWeight: 700 }}>Rejected Ballots</label>
                     <input
                       type="number"
                       className="form-input"
@@ -3402,7 +3402,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   </span>
                   <span
                     className={`badge ${isMathBalanced ? 'badge-verified' : 'badge-critical'}`}
-                    style={{ fontSize: '10px' }}
+                    style={{ fontSize: '12px' }}
                   >
                     {isMathBalanced ? 'MATH BALANCED' : 'EXCEEDS ACCREDITED'}
                   </span>
@@ -3608,7 +3608,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       }
                     }}
                     className="btn btn-ghost btn-sm"
-                    style={{ fontSize: '11px', padding: '2px 8px', color: 'var(--color-mustard)' }}
+                    style={{ fontSize: '12px', padding: '2px 8px', color: 'var(--color-mustard)' }}
                   >
                     {userForm.assigned_election_ids.includes('all') ? 'Customize Elections' : 'Select All Elections (Statewide)'}
                   </button>
@@ -3629,7 +3629,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     }}
                   >
                     <span>🌟 <strong>All Elections Attached:</strong> Gubernatorial, 3 Senatorial Districts &amp; 14 Reps Constituencies</span>
-                    <span className="badge badge-mustard" style={{ fontSize: '10px' }}>18 Elections</span>
+                    <span className="badge badge-mustard" style={{ fontSize: '12px' }}>18 Elections</span>
                   </div>
                 ) : (
                   <div
@@ -3692,7 +3692,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 <div className="form-group mt-3">
                   <label className="form-label" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                     <span>Assigned Supervisory Jurisdiction *</span>
-                    <span style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
+                    <span style={{ fontSize: '12px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
                       All LGAs or Specific LGA
                     </span>
                   </label>
@@ -3735,7 +3735,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         borderRadius: 8,
                         backgroundColor: 'rgba(201, 154, 39, 0.1)',
                         border: '1px solid rgba(201, 154, 39, 0.25)',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         color: 'var(--text-primary)',
                       }}
                     >
@@ -3749,7 +3749,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         borderRadius: 8,
                         backgroundColor: 'rgba(5, 177, 105, 0.1)',
                         border: '1px solid rgba(5, 177, 105, 0.25)',
-                        fontSize: '11px',
+                        fontSize: '12px',
                         color: 'var(--color-status-verified)',
                       }}
                     >
@@ -3834,7 +3834,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <div className="form-group">
                     <label className="form-label" style={{ fontSize: '11.5px', display: 'flex', justifyContent: 'space-between' }}>
                       <span>3. Assigned Polling Unit *</span>
-                      <span style={{ fontSize: '10.5px', color: 'var(--text-muted)' }}>
+                      <span style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                         {pollingUnits.filter((pu) => pu.ward_id === userForm.assigned_ward_id).length} PUs available in Ward
                       </span>
                     </label>
@@ -3866,7 +3866,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           borderRadius: 8,
                           backgroundColor: 'rgba(201, 154, 39, 0.08)',
                           border: '1px solid rgba(201, 154, 39, 0.2)',
-                          fontSize: '11px',
+                          fontSize: '12px',
                         }}
                       >
                         <div className="flex items-center justify-between">

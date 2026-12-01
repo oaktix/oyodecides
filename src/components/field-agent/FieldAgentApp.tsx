@@ -664,7 +664,7 @@ export function FieldAgentApp({
           <div className="flex items-center justify-between flex-wrap gap-4">
             <div style={{ minWidth: 0, flex: '1 1 280px' }}>
               <div className="flex items-center gap-2">
-                <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+                <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
                   PU AGENT CONSOLE
                 </span>
               </div>
@@ -773,7 +773,7 @@ export function FieldAgentApp({
             {/* PU Verification Box */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
               <div className="flex items-center justify-between">
-                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
                   STATION DELIMITATION
                 </span>
                 <span className="badge badge-verified">
@@ -804,7 +804,7 @@ export function FieldAgentApp({
                   <>
                     <div>
                       <span style={{ color: 'var(--text-muted)' }}>GPS Target:</span>
-                      <div className="font-mono" style={{ fontSize: '11px', color: 'var(--text-primary)' }}>{puLatitude}, {puLongitude}</div>
+                      <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{puLatitude}, {puLongitude}</div>
                     </div>
                     <div>
                       <span style={{ color: 'var(--text-muted)' }}>Proximity Check:</span>
@@ -825,7 +825,7 @@ export function FieldAgentApp({
             {/* Morning Attendance Biometric Selfie Card (Strictly Sealed & Immutable) */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
               <div className="flex items-center justify-between">
-                <span style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
                   MORNING ATTENDANCE SELFIE
                 </span>
                 <span className={morningSelfieTaken ? 'badge badge-verified' : 'badge badge-critical'}>
@@ -848,7 +848,7 @@ export function FieldAgentApp({
                       Attendance Verified
                     </div>
                   </div>
-                  <span className="badge badge-verified" style={{ fontSize: '11px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                  <span className="badge badge-verified" style={{ fontSize: '12px', display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                     <IconLock size={12} /> Sealed
                   </span>
                 </div>
@@ -869,7 +869,7 @@ export function FieldAgentApp({
 
             {/* Assigned Supervisor Card */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-              <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
                 LGA SUPERVISOR
               </div>
               <div className="flex items-center gap-3">
@@ -925,7 +925,7 @@ export function FieldAgentApp({
                 </div>
                 <span
                   className={`badge font-mono ${pendingCount === 0 ? 'badge-verified' : 'badge-mustard'}`}
-                  style={{ fontSize: '10.5px' }}
+                  style={{ fontSize: '12px' }}
                 >
                   {pendingCount === 0 ? '0 Queued' : `${pendingCount} Queued`}
                 </span>
@@ -966,7 +966,7 @@ export function FieldAgentApp({
                 >
                   <span>&larr; Back to Station Workspace</span>
                 </button>
-                <span className="badge badge-mustard font-mono" style={{ fontSize: '10px' }}>
+                <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
                   {activeTab === 'results' ? 'FORM EC8A' : activeTab === 'messages' ? 'SUPERVISOR COMMS' : 'AUDIT LEDGER'}
                 </span>
               </div>
@@ -979,7 +979,7 @@ export function FieldAgentApp({
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <div>
-                      <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard)', letterSpacing: '0.06em' }}>
+                      <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard)', letterSpacing: '0.06em' }}>
                         LIVE POLLING STATUS
                       </div>
                       <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
@@ -1185,13 +1185,13 @@ export function FieldAgentApp({
                       <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
                         STATION READINESS CHECKLIST
                       </div>
-                      <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 2 }}>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
                         Tap any item to toggle verified state in real time
                       </div>
                     </div>
                     <span
                       className={`badge ${readinessChecklist.filter(c => c.ok).length === readinessChecklist.length ? 'badge-verified' : 'badge-mustard'}`}
-                      style={{ fontSize: '11px', fontWeight: 700 }}
+                      style={{ fontSize: '12px', fontWeight: 700 }}
                     >
                       {readinessChecklist.filter(c => c.ok).length} of {readinessChecklist.length} Verified
                     </span>
@@ -1243,7 +1243,7 @@ export function FieldAgentApp({
                           <span
                             className="badge"
                             style={{
-                              fontSize: '10px',
+                              fontSize: '12px',
                               padding: '2px 8px',
                               borderRadius: 9999,
                               backgroundColor: chk.ok ? 'rgba(5, 177, 105, 0.15)' : 'rgba(217, 119, 6, 0.15)',
@@ -1273,13 +1273,13 @@ export function FieldAgentApp({
                     <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-primary, #2A1C16)', letterSpacing: '0.05em' }}>
                       🎯 Training Station Selection
                     </span>
-                    <span className="badge badge-verified font-mono" style={{ fontSize: '10.5px' }}>
+                    <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
                       INEC 2023 Authentic Delimitation
                     </span>
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                         Local Government Area
                       </label>
                       <select
@@ -1295,7 +1295,7 @@ export function FieldAgentApp({
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                         Ward ({availableWards.length} Wards)
                       </label>
                       <select
@@ -1311,7 +1311,7 @@ export function FieldAgentApp({
                     </div>
 
                     <div>
-                      <label style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
+                      <label style={{ fontSize: '12px', fontWeight: 700, color: 'var(--text-secondary)', display: 'block', marginBottom: 4 }}>
                         Polling Unit ({availablePUs.length} PUs)
                       </label>
                       <select
@@ -1405,7 +1405,7 @@ export function FieldAgentApp({
                         <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
                           {sub.payload}
                         </div>
-                        <div className="font-mono text-muted" style={{ fontSize: '11px', marginTop: 4 }}>
+                        <div className="font-mono text-muted" style={{ fontSize: '12px', marginTop: 4 }}>
                           Logged: {sub.time}
                         </div>
                       </div>
@@ -1499,7 +1499,7 @@ export function FieldAgentApp({
                     <span
                       className="font-mono"
                       style={{
-                        fontSize: '10.5px',
+                        fontSize: '12px',
                         fontWeight: 700,
                         padding: '2px 8px',
                         borderRadius: 9999,
@@ -1863,7 +1863,7 @@ export function FieldAgentApp({
                   }}
                 >
                   <div>
-                    <span className="badge badge-mustard font-mono" style={{ fontSize: '10.5px' }}>
+                    <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
                       BIOMETRIC CHECK-IN
                     </span>
                     <h3 style={{ fontSize: '1.2rem', fontWeight: 700, color: 'var(--text-primary)', margin: '4px 0 0' }}>

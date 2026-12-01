@@ -143,7 +143,7 @@ export function LGADesksView({
           </div>
           <span
             className="badge badge-mustard"
-            style={{ fontSize: '11px', padding: '4px 12px', fontWeight: 700 }}
+            style={{ fontSize: '12px', padding: '4px 12px', fontWeight: 700 }}
           >
             STATEWIDE SUPERVISOR ACTIVE
           </span>
@@ -192,7 +192,7 @@ export function LGADesksView({
           </div>
           <span
             className="badge badge-verified"
-            style={{ fontSize: '11px', padding: '4px 12px', fontWeight: 700 }}
+            style={{ fontSize: '12px', padding: '4px 12px', fontWeight: 700 }}
           >
             LGA ISOLATION ENFORCED
           </span>
@@ -210,7 +210,7 @@ export function LGADesksView({
               borderRadius: 9999,
               backgroundColor: 'rgba(201, 154, 39, 0.1)',
               border: '1px solid rgba(201, 154, 39, 0.25)',
-              fontSize: '11px',
+              fontSize: '12px',
               fontWeight: 600,
               letterSpacing: '0.06em',
               textTransform: 'uppercase',
@@ -419,21 +419,21 @@ export function LGADesksView({
                   >
                     <td>
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>{row.lga.name}</div>
-                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{row.lga.code}</div>
+                      <div className="font-mono text-muted" style={{ fontSize: '12px' }}>{row.lga.code}</div>
                     </td>
                     <td style={{ color: 'var(--text-secondary)' }}>
                       {district?.name.replace('Oyo ', '') || 'Oyo'}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="font-mono" style={{ fontWeight: 600 }}>{coveragePct}%</div>
-                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>{row.covered_pus}/{row.total_pus}</div>
+                      <div className="font-mono text-muted" style={{ fontSize: '12px' }}>{row.covered_pus}/{row.total_pus}</div>
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono font-bold">
                       {row.active_agents}
                     </td>
                     <td style={{ textAlign: 'right' }}>
                       <div className="font-mono">{row.verified_results} PUs</div>
-                      <div className="font-mono text-muted" style={{ fontSize: '11px' }}>of {row.results_received} received</div>
+                      <div className="font-mono text-muted" style={{ fontSize: '12px' }}>of {row.results_received} received</div>
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono">
                       {row.turnout_rate}
@@ -497,7 +497,7 @@ export function LGADesksView({
                     <span style={{ fontSize: '15px', fontWeight: 700, color: 'var(--text-primary)' }}>
                       {row.lga.name}
                     </span>
-                    <span className="font-mono text-muted" style={{ fontSize: '11px' }}>
+                    <span className="font-mono text-muted" style={{ fontSize: '12px' }}>
                       {row.lga.code}
                     </span>
                   </div>
@@ -515,7 +515,7 @@ export function LGADesksView({
                         ? 'badge-review'
                         : 'badge-verified'
                     }`}
-                    style={{ borderRadius: 9999, fontSize: '10.5px' }}
+                    style={{ borderRadius: 9999, fontSize: '12px' }}
                   >
                     {row.status === 'CRITICAL' ? '● SOS' : (row.status === 'ATTENTION' ? '● Review' : '● Operational')}
                   </span>
@@ -608,7 +608,7 @@ export function LGADesksView({
                     borderRadius: 9999,
                     backgroundColor: 'rgba(201, 154, 39, 0.1)',
                     border: '1px solid rgba(201, 154, 39, 0.25)',
-                    fontSize: '10.5px',
+                    fontSize: '12px',
                     fontWeight: 600,
                     letterSpacing: '0.06em',
                     textTransform: 'uppercase',
@@ -649,19 +649,19 @@ export function LGADesksView({
             <div style={{ padding: '24px', display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
                 <div style={{ padding: '14px 16px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '16px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Total Polling Units</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Total Polling Units</div>
                   <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.total_pus}</div>
                 </div>
                 <div style={{ padding: '14px 16px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '16px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Active Agents On-Field</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Active Agents On-Field</div>
                   <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, color: 'var(--color-status-verified)', marginTop: 4 }}>{selectedLgaDetail.active_agents}</div>
                 </div>
                 <div style={{ padding: '14px 16px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '16px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Form EC8A Received</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Form EC8A Received</div>
                   <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.results_received}</div>
                 </div>
                 <div style={{ padding: '14px 16px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '16px' }}>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Estimated Turnout</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Estimated Turnout</div>
                   <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.turnout_rate}</div>
                 </div>
               </div>
