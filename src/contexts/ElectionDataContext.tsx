@@ -339,31 +339,41 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
     initServerSentEvents();
 
-    // Fast reactive polling fallback (every 3 seconds) ensuring no event is ever missed
-    fallbackInterval = setInterval(async () => {
+    // Fast reactive polling fallback (every 4 seconds) bypassing browser/device cache via /api/results/store
+    const syncFreshResults = async () => {
       if (!sseActive) return;
       try {
-        const res = await fetch(`/api/results/live-feed?since=${lastKnownTimestamp}`, {
-          cache: 'no-store',
-          headers: { 'Cache-Control': 'no-cache' },
-        });
-        if (res.ok) {
-          const body = await res.json();
-          if (body.updated && Array.isArray(body.results) && body.results.length > 0) {
-            setResults(body.results);
-            saveToStorage(STORAGE_KEYS.RESULTS, body.results);
-            lastKnownTimestamp = body.timestamp || Date.now();
-          }
+        const fresh = await SupabaseDataService.fetchResults();
+        if (Array.isArray(fresh)) {
+          setResults((prev) => {
+            const prevSig = `${prev.length}:${prev[0]?.id || ''}:${prev[0]?.updated_at || ''}`;
+            const nextSig = `${fresh.length}:${fresh[0]?.id || ''}:${fresh[0]?.updated_at || ''}`;
+            if (prevSig === nextSig) return prev;
+            saveToStorage(STORAGE_KEYS.RESULTS, fresh);
+            return fresh;
+          });
+          lastKnownTimestamp = Date.now();
         }
-      } catch (e) {
+      } catch {
         // Silent network retry
       }
-    }, 3000);
+    };
+
+    fallbackInterval = setInterval(syncFreshResults, 4000);
+    const handleVisibilityOrFocus = () => {
+      if (document.visibilityState === 'visible') {
+        syncFreshResults();
+      }
+    };
+    window.addEventListener('focus', syncFreshResults);
+    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
       sseActive = false;
       if (eventSource) eventSource.close();
       if (fallbackInterval) clearInterval(fallbackInterval);
+      window.removeEventListener('focus', syncFreshResults);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
       unsubscribe();
     };
   }, []);

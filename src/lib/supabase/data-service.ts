@@ -638,7 +638,13 @@ export const SupabaseDataService = {
   async fetchResults(): Promise<Result[]> {
     if (typeof window !== 'undefined') {
       try {
-        const res = await fetch('/api/results/store', { cache: 'no-store' });
+        const res = await fetch(`/api/results/store?_t=${Date.now()}`, {
+          cache: 'no-store',
+          headers: {
+            'Cache-Control': 'no-cache, no-store, must-revalidate',
+            Pragma: 'no-cache',
+          },
+        });
         if (res.ok) {
           const json = await res.json();
           if (Array.isArray(json?.results)) {

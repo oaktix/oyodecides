@@ -24,12 +24,12 @@ interface ReadinessItem {
 }
 
 const DEFAULT_READINESS_CHECKLIST: ReadinessItem[] = [
-  { id: 'bvas', item: 'BVAS Machine', statusReady: 'Working & Authenticated (100% Batt)', statusPending: 'Pending Power-On / Configuration', ok: true },
-  { id: 'ballot_box', item: 'Ballot Box', statusReady: 'Sealed & Empty Before Voting', statusPending: 'Unsealed / Awaiting Inspection', ok: true },
-  { id: 'voter_register', item: 'Voter Register', statusReady: '742 Registered Voters Present', statusPending: 'Register Sheets Pending Verification', ok: true },
-  { id: 'inec_staff', item: 'INEC Ad-hoc Staff', statusReady: '4 Staff Members On-site & Sworn', statusPending: 'Awaiting Presiding Officer Arrival', ok: true },
-  { id: 'security', item: 'Security Presence', statusReady: 'Police Personnel Present', statusPending: 'Security Detail Not Stationed', ok: true },
-  { id: 'ec8a_sheet', item: 'Form EC8A Sheet', statusReady: 'Official Serialized Sheet Intact', statusPending: 'EC8A Sheet Pending Inspection', ok: true },
+  { id: 'bvas', item: 'BVAS Machine', statusReady: 'Working & Authenticated (100% Batt)', statusPending: 'Pending Power-On / Configuration', ok: false },
+  { id: 'ballot_box', item: 'Ballot Box', statusReady: 'Sealed & Empty Before Voting', statusPending: 'Unsealed / Awaiting Inspection', ok: false },
+  { id: 'voter_register', item: 'Voter Register', statusReady: 'Voter Register Present & Verified', statusPending: 'Register Sheets Pending Verification', ok: false },
+  { id: 'inec_staff', item: 'INEC Ad-hoc Staff', statusReady: 'Staff Members On-site & Sworn', statusPending: 'Awaiting Presiding Officer Arrival', ok: false },
+  { id: 'security', item: 'Security Presence', statusReady: 'Security Personnel Present', statusPending: 'Security Detail Not Stationed', ok: false },
+  { id: 'ec8a_sheet', item: 'Form EC8A Sheet', statusReady: 'Official Serialized Sheet Intact', statusPending: 'EC8A Sheet Pending Inspection', ok: false },
 ];
 import {
   IconCheck,
@@ -161,11 +161,12 @@ export function FieldAgentApp({
     }
   };
 
-  // Interactive Station Readiness Checklist state (persisted instantly to localStorage and broadcasted)
+  // Interactive Station Readiness Checklist state (unchecked by default; persisted per agent)
+  const checklistStorageKey = `oyo_readiness_checklist_v2_${currentAgent?.id || 'default'}`;
   const [readinessChecklist, setReadinessChecklist] = useState<ReadinessItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('oyo_pu001_readiness_checklist');
+        const saved = localStorage.getItem(checklistStorageKey);
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -177,6 +178,8 @@ export function FieldAgentApp({
     return DEFAULT_READINESS_CHECKLIST;
   });
 
+  const isChecklistComplete = readinessChecklist.every((c) => c.ok);
+
   const toggleChecklistItem = (id: string) => {
     setReadinessChecklist((prev) => {
       const updated = prev.map((item) =>
@@ -184,7 +187,7 @@ export function FieldAgentApp({
       );
       if (typeof window !== 'undefined') {
         try {
-          localStorage.setItem('oyo_pu001_readiness_checklist', JSON.stringify(updated));
+          localStorage.setItem(checklistStorageKey, JSON.stringify(updated));
         } catch (e) {
           console.warn('Could not save readiness checklist', e);
         }
@@ -286,9 +289,26 @@ export function FieldAgentApp({
   }, []);
 
   // Dual-Selfie State (Task 18) - Clean initial uncaptured state
+  const morningStorageKey = `oyo_morning_selfie_${currentAgent?.id || 'default'}_${new Date().toISOString().slice(0, 10)}`;
   const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(null);
   const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(false);
   const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    try {
+      const savedUrl = localStorage.getItem(morningStorageKey);
+      if (savedUrl) {
+        setMorningSelfieUrl(savedUrl);
+        setMorningSelfieTaken(true);
+        setShowMorningSelfieModal(false);
+      } else {
+        setShowMorningSelfieModal(true);
+      }
+    } catch {
+      setShowMorningSelfieModal(true);
+    }
+  }, [morningStorageKey]);
 
   // Live submission selfie for Form EC8A
   const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(null);
@@ -1079,10 +1099,94 @@ export function FieldAgentApp({
                   </button>
                 </div>
 
-                {/* Structured Action Triggers without explanatory subtext */}
+                {/* Pre-election & Material Readiness Status Grid (Must be checked first before uploads) */}
+                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)', border: isChecklistComplete ? '1.5px solid #16A34A' : '1.5px solid #C99A27' }}>
+                  <div className="flex items-center justify-between flex-wrap gap-2" style={{ marginBottom: 14 }}>
+                    <div>
+                      <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
+                        STEP 1: STATION READINESS CHECKLIST (REQUIRED BEFORE UPLOADS)
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
+                        Check off every item on-site before unlocking Form EC8A result upload
+                      </div>
+                    </div>
+                    <span
+                      className={`badge ${isChecklistComplete ? 'badge-verified' : 'badge-mustard'}`}
+                      style={{ fontSize: '12px', fontWeight: 700 }}
+                    >
+                      {readinessChecklist.filter(c => c.ok).length} of {readinessChecklist.length} Verified
+                    </span>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
+                    {readinessChecklist.map((chk) => (
+                      <button
+                        key={chk.id}
+                        type="button"
+                        onClick={() => toggleChecklistItem(chk.id)}
+                        role="checkbox"
+                        aria-checked={chk.ok}
+                        style={{
+                          textAlign: 'left',
+                          padding: '14px',
+                          background: chk.ok ? 'var(--color-status-verified-bg, #F0FDF4)' : 'var(--bg-canvas, #FAF8F2)',
+                          border: `1.5px solid ${chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--border-subtle, #ECE6DC)'}`,
+                          borderRadius: 'var(--radius-sm, 10px)',
+                          cursor: 'pointer',
+                          transition: 'all 0.15s ease',
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 6,
+                          width: '100%',
+                          outline: 'none',
+                        }}
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-2" style={{ color: chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--text-primary)', fontWeight: 800, fontSize: '13px' }}>
+                            <div
+                              style={{
+                                width: 20,
+                                height: 20,
+                                borderRadius: '50%',
+                                background: chk.ok ? 'var(--color-status-verified, #16A34A)' : '#E5E7EB',
+                                color: '#FFFFFF',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                transition: 'all 0.15s ease',
+                              }}
+                            >
+                              {chk.ok ? <IconCheck size={13} /> : <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#9CA3AF' }} />}
+                            </div>
+                            <span>{chk.item}</span>
+                          </div>
+                          <span
+                            className="badge"
+                            style={{
+                              fontSize: '12px',
+                              padding: '2px 8px',
+                              borderRadius: 9999,
+                              backgroundColor: chk.ok ? 'rgba(5, 177, 105, 0.15)' : 'rgba(217, 119, 6, 0.15)',
+                              color: chk.ok ? 'var(--color-status-verified)' : 'var(--color-status-review)',
+                              fontWeight: 700,
+                            }}
+                          >
+                            {chk.ok ? 'Verified' : 'Pending'}
+                          </span>
+                        </div>
+                        <div style={{ color: chk.ok ? '#15803D' : 'var(--text-secondary)', fontSize: '11.5px', paddingLeft: 28, lineHeight: 1.3 }}>
+                          {chk.ok ? chk.statusReady : chk.statusPending}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Structured Action Triggers */}
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 14 }}>
-                    OBSERVATION REPORTS
+                    OBSERVATION REPORTS &amp; RESULT UPLOAD
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
@@ -1155,11 +1259,15 @@ export function FieldAgentApp({
                       <IconAlertTriangle size={16} style={{ color: 'var(--color-status-critical)' }} />
                     </button>
 
-                    {/* Action 4: Submit Final Results */}
+                    {/* Action 4: Submit Final Results (gated until checklist is complete) */}
                     <button
                       type="button"
-                      onClick={() => setActiveTab('results')}
+                      disabled={!isChecklistComplete}
+                      onClick={() => {
+                        if (isChecklistComplete) setActiveTab('results');
+                      }}
                       className="btn btn-primary"
+                      title={isChecklistComplete ? 'Proceed to Form EC8A Upload' : 'Complete Station Readiness Checklist above first'}
                       style={{
                         padding: '14px 16px',
                         height: 'auto',
@@ -1168,97 +1276,15 @@ export function FieldAgentApp({
                         justifyContent: 'space-between',
                         textAlign: 'left',
                         borderRadius: 'var(--radius-md)',
+                        opacity: isChecklistComplete ? 1 : 0.55,
+                        cursor: isChecklistComplete ? 'pointer' : 'not-allowed',
                       }}
                     >
                       <span style={{ fontSize: '13.5px', fontWeight: 800 }}>
-                        Submit Final Form EC8A
+                        {isChecklistComplete ? 'Submit Final Form EC8A' : 'Complete Checklist to Upload'}
                       </span>
-                      <IconChevronRight size={16} />
+                      {isChecklistComplete ? <IconChevronRight size={16} /> : <IconLock size={16} />}
                     </button>
-                  </div>
-                </div>
-
-                {/* Pre-election & Material Readiness Status Grid (Interactive Live Effect) */}
-                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-                  <div className="flex items-center justify-between flex-wrap gap-2" style={{ marginBottom: 14 }}>
-                    <div>
-                      <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
-                        STATION READINESS CHECKLIST
-                      </div>
-                      <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
-                        Tap any item to toggle verified state in real time
-                      </div>
-                    </div>
-                    <span
-                      className={`badge ${readinessChecklist.filter(c => c.ok).length === readinessChecklist.length ? 'badge-verified' : 'badge-mustard'}`}
-                      style={{ fontSize: '12px', fontWeight: 700 }}
-                    >
-                      {readinessChecklist.filter(c => c.ok).length} of {readinessChecklist.length} Verified
-                    </span>
-                  </div>
-
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12 }}>
-                    {readinessChecklist.map((chk) => (
-                      <button
-                        key={chk.id}
-                        type="button"
-                        onClick={() => toggleChecklistItem(chk.id)}
-                        role="checkbox"
-                        aria-checked={chk.ok}
-                        style={{
-                          textAlign: 'left',
-                          padding: '14px',
-                          background: chk.ok ? 'var(--color-status-verified-bg, #F0FDF4)' : 'var(--bg-canvas, #FAF8F2)',
-                          border: `1.5px solid ${chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--border-subtle, #ECE6DC)'}`,
-                          borderRadius: 'var(--radius-sm, 10px)',
-                          cursor: 'pointer',
-                          transition: 'all 0.15s ease',
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 6,
-                          width: '100%',
-                          outline: 'none',
-                        }}
-                      >
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2" style={{ color: chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--text-primary)', fontWeight: 800, fontSize: '13px' }}>
-                            <div
-                              style={{
-                                width: 20,
-                                height: 20,
-                                borderRadius: '50%',
-                                background: chk.ok ? 'var(--color-status-verified, #16A34A)' : '#E5E7EB',
-                                color: '#FFFFFF',
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                flexShrink: 0,
-                                transition: 'all 0.15s ease',
-                              }}
-                            >
-                              {chk.ok ? <IconCheck size={13} /> : <span style={{ width: 6, height: 6, borderRadius: '50%', background: '#9CA3AF' }} />}
-                            </div>
-                            <span>{chk.item}</span>
-                          </div>
-                          <span
-                            className="badge"
-                            style={{
-                              fontSize: '12px',
-                              padding: '2px 8px',
-                              borderRadius: 9999,
-                              backgroundColor: chk.ok ? 'rgba(5, 177, 105, 0.15)' : 'rgba(217, 119, 6, 0.15)',
-                              color: chk.ok ? 'var(--color-status-verified)' : 'var(--color-status-review)',
-                              fontWeight: 700,
-                            }}
-                          >
-                            {chk.ok ? 'Verified' : 'Pending'}
-                          </span>
-                        </div>
-                        <div style={{ color: chk.ok ? '#15803D' : 'var(--text-secondary)', fontSize: '11.5px', paddingLeft: 28, lineHeight: 1.3 }}>
-                          {chk.ok ? chk.statusReady : chk.statusPending}
-                        </div>
-                      </button>
-                    ))}
                   </div>
                 </div>
               </div>
@@ -1267,7 +1293,25 @@ export function FieldAgentApp({
             {/* VIEW 2: GUIDED MOBILE RESULT WIZARD (FORM EC8A) */}
             {activeTab === 'results' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {/* Mobile Result Submission Wizard */}
+                {!isChecklistComplete ? (
+                  <div className="card" style={{ padding: '24px 20px', textAlign: 'center', background: '#FFFBEB', border: '1.5px solid #FDE68A' }}>
+                    <IconLock size={28} style={{ color: '#B45309', margin: '0 auto 10px' }} />
+                    <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: '#92400E' }}>
+                      Complete Station Readiness Checklist First
+                    </h3>
+                    <p style={{ margin: '0 0 16px', fontSize: '13.5px', color: '#78350F' }}>
+                      You must verify all {readinessChecklist.length} readiness items on your workspace before uploading Form EC8A results.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('workspace')}
+                      className="btn btn-primary"
+                      style={{ margin: '0 auto' }}
+                    >
+                      Go to Readiness Checklist
+                    </button>
+                  </div>
+                ) : (
                 <PuMobileResultWizard
                   activePu={activePu}
                   activeWard={activeWard}
@@ -1295,6 +1339,7 @@ export function FieldAgentApp({
                   onCancel={() => setActiveTab('workspace')}
                   rejectionNotice={rejectionNotice}
                 />
+                )}
               </div>
             )}
 
@@ -1743,10 +1788,12 @@ export function FieldAgentApp({
               pointerEvents: 'auto',
             }}
           >
-            {/* Layer 1: Backdrop Overlay */}
+            {/* Layer 1: Backdrop Overlay (non-dismissible until morning selfie is completed) */}
             <div
               role="presentation"
-              onClick={() => setShowMorningSelfieModal(false)}
+              onClick={() => {
+                if (morningSelfieTaken) setShowMorningSelfieModal(false);
+              }}
               style={{
                 position: 'fixed',
                 top: 0,
@@ -1809,28 +1856,30 @@ export function FieldAgentApp({
                     Morning Attendance Check-In
                   </h3>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setShowMorningSelfieModal(false)}
-                  aria-label="Back and Cancel"
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 4,
-                    height: 36,
-                    padding: '0 12px',
-                    borderRadius: 9999,
-                    border: '1px solid var(--border-subtle, #ECE6DC)',
-                    background: 'var(--bg-surface-raised, #FAF8F2)',
-                    color: 'var(--text-primary)',
-                    fontWeight: 600,
-                    fontSize: '12px',
-                    cursor: 'pointer',
-                  }}
-                >
-                  <span>&larr;</span>
-                  <span>Back</span>
-                </button>
+                {morningSelfieTaken && (
+                  <button
+                    type="button"
+                    onClick={() => setShowMorningSelfieModal(false)}
+                    aria-label="Back and Cancel"
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 4,
+                      height: 36,
+                      padding: '0 12px',
+                      borderRadius: 9999,
+                      border: '1px solid var(--border-subtle, #ECE6DC)',
+                      background: 'var(--bg-surface-raised, #FAF8F2)',
+                      color: 'var(--text-primary)',
+                      fontWeight: 600,
+                      fontSize: '12px',
+                      cursor: 'pointer',
+                    }}
+                  >
+                    <span>&larr;</span>
+                    <span>Back</span>
+                  </button>
+                )}
               </div>
 
               {/* Body (Scrollable inside card if needed) */}
@@ -1846,8 +1895,10 @@ export function FieldAgentApp({
                 }}
               >
                 <CameraUpload
-                  label="Live Face Capture"
-                  helperText="Position your face inside the camera frame."
+                  liveCameraOnly={true}
+                  defaultFacingMode="user"
+                  label="Mandatory Morning Check-In Selfie"
+                  helperText="You must complete your live morning attendance selfie before accessing your polling unit workspace."
                   initialImageUrl={morningSelfieUrl || undefined}
                   folder="oyo_agent_selfies"
                   required
@@ -1855,6 +1906,7 @@ export function FieldAgentApp({
                     setMorningSelfieUrl(url);
                     setMorningSelfieTaken(true);
                     setShowMorningSelfieModal(false);
+                    try { localStorage.setItem(morningStorageKey, url); } catch { }
                   }}
                 />
               </div>

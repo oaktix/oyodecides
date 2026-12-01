@@ -4,13 +4,16 @@
  * Rimbra fires this endpoint when an agent sends a WhatsApp message to the
  * platform's linked number.
  *
- * 3-Step Sequential Verification Flow:
- *   Step 1 — Results First (Text): Agent sends RESULTS + PU code + BVAS + Party votes + REJECTED.
+ * 5-Step Sequential Verification Flow (mirrors PU Agent Web Portal):
+ *   Step 1 — Morning Attendance Selfie (Image): Agent must send live morning selfie first.
+ *   Step 2 — Station Readiness Checklist (Text): Agent confirms BVAS, Ballot Box, Voter Register,
+ *            INEC Staff, Security, and Form EC8A by replying READY.
+ *   Step 3 — Results First (Text): Agent sends RESULTS + PU code + BVAS + Party votes + REJECTED.
  *            System validates PU code and math accuracy; asks agent to resubmit if math fails.
- *   Step 2 — Form EC8A Photo (Image): System prompts for clear Form EC8A photograph.
- *   Step 3 — Dual Selfie Verification (Image): System prompts for live agent selfie.
- *            Once received, result is persisted, routed to the PU's LGA Reviewer Desk,
- *            and the WhatsApp session is LOCKED (communication line cut).
+ *   Step 4 — Form EC8A Photo (Image): System prompts for clear Form EC8A photograph.
+ *   Step 5 — Dual Selfie Verification (Image): System prompts for closing agent selfie.
+ *            Once received, result is persisted with morning_selfie_url + result_sheet_url + selfie_url,
+ *            routed to the PU's LGA Reviewer Desk, and the WhatsApp session is LOCKED (line cut).
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -43,26 +46,45 @@ const supabaseAdmin = createClient(
 const SESSIONS_KEY = 'whatsapp_submission_sessions';
 const RESULTS_KEY = 'live_submitted_results';
 
-type WhatsAppStep = 'AWAITING_EC8A' | 'AWAITING_SELFIE' | 'LOCKED';
+type WhatsAppStep =
+  | 'AWAITING_MORNING_SELFIE'
+  | 'AWAITING_CHECKLIST'
+  | 'AWAITING_RESULTS'
+  | 'AWAITING_EC8A'
+  | 'AWAITING_SELFIE'
+  | 'LOCKED';
 
 interface WhatsAppSession {
   phone: string;
   step: WhatsAppStep;
-  puId: string;
-  puName: string;
-  puCode: string;
-  lgaId: string;
-  lgaName: string;
-  bvas: number;
-  validVotes: number;
-  invalidVotes: number;
-  totalVotesCast: number;
-  votes: Array<{ party: string; votes: number }>;
+  morningSelfieUrl?: string;
+  checklistConfirmedAt?: string;
+  puId?: string;
+  puName?: string;
+  puCode?: string;
+  lgaId?: string;
+  lgaName?: string;
+  bvas?: number;
+  validVotes?: number;
+  invalidVotes?: number;
+  totalVotesCast?: number;
+  votes?: Array<{ party: string; votes: number }>;
   ec8aUrl?: string;
   selfieUrl?: string;
   resultId?: string;
   updatedAt: string;
 }
+
+const CHECKLIST_TEXT =
+  `📋 *Step 2 — Station Readiness Checklist*\n\n` +
+  `Please verify ALL 6 items at your Polling Unit:\n` +
+  `1. BVAS Machine (Working & charged)\n` +
+  `2. Ballot Box (Sealed & empty before voting)\n` +
+  `3. Voter Register (Present & verified)\n` +
+  `4. INEC Ad-hoc Staff (On-site & sworn)\n` +
+  `5. Security Presence (Stationed)\n` +
+  `6. Form EC8A Sheet (Official serialized sheet intact)\n\n` +
+  `Reply *READY* once all 6 items are confirmed to unlock result submission.`;
 
 // ─── Webhook Signature Verification ───────────────────────────────────────────
 
@@ -132,7 +154,7 @@ async function saveSession(phoneKey: string, session: WhatsAppSession): Promise<
     {
       key: SESSIONS_KEY,
       value: sessions,
-      description: 'WhatsApp 3-step result submission session states',
+      description: 'WhatsApp sequential verification & result submission session states',
       updated_at: new Date().toISOString(),
     },
     { onConflict: 'key' },
@@ -195,6 +217,22 @@ function parseSubmissionText(text: string): ParsedSubmission {
   return { puCode, bvas, declaredValid, declaredTotal, votes, rejectedVotes };
 }
 
+async function sendResultsInstructionsAndTemplate(senderPhone: string) {
+  await sendWhatsApp(
+    senderPhone,
+    `✅ *Checklist Confirmed — Ready for Result Submission*\n\n` +
+    `When polls close, submit in *3 steps*:\n` +
+    `*Step 3:* Copy the template below, fill in your PU code, BVAS count, party votes & rejected votes, and send *numbers only* first.\n` +
+    `*Step 4:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
+    `*Step 5:* Finally, send your *closing verification selfie* to lock and submit.`,
+  );
+
+  await sendWhatsApp(
+    senderPhone,
+    `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
+  );
+}
+
 // ─── Main Webhook Handler ──────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
@@ -248,12 +286,63 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'locked_rejected' });
   }
 
-  // ── STEP 2: AWAITING FORM EC8A PHOTO ─────────────────────────────────────────
-  if (existingSession?.step === 'AWAITING_EC8A') {
+  // ── STEP 1: NO SESSION OR AWAITING MORNING ATTENDANCE SELFIE ────────────────
+  if (!existingSession || existingSession.step === 'AWAITING_MORNING_SELFIE') {
+    if (mediaUrl) {
+      await saveSession(phoneKey, {
+        phone: senderPhone,
+        step: 'AWAITING_CHECKLIST',
+        morningSelfieUrl: mediaUrl,
+        updatedAt: new Date().toISOString(),
+      });
+
+      await sendWhatsApp(
+        senderPhone,
+        `✅ *Morning Attendance Selfie Verified*\n\n${CHECKLIST_TEXT}`,
+      );
+      return NextResponse.json({ received: true, action: 'morning_selfie_verified' });
+    }
+
+    await saveSession(phoneKey, {
+      phone: senderPhone,
+      step: 'AWAITING_MORNING_SELFIE',
+      updatedAt: new Date().toISOString(),
+    });
+
+    await sendWhatsApp(
+      senderPhone,
+      `👋 *Welcome to OYO DECIDES Field Agent Portal*\n\n` +
+      `🤳 *Step 1 — Mandatory Morning Attendance Selfie:*\n` +
+      `Before you can check in or submit any results today, please take and send a clear *live morning selfie* at your Polling Unit.`,
+    );
+    return NextResponse.json({ received: true, action: 'awaiting_morning_selfie' });
+  }
+
+  // ── STEP 2: AWAITING STATION READINESS CHECKLIST ─────────────────────────────
+  if (existingSession.step === 'AWAITING_CHECKLIST') {
+    const isConfirmed = /\b(ready|checklist|ok|yes|done|confirmed|verified)\b/i.test(messageText);
+    if (!isConfirmed) {
+      await sendWhatsApp(senderPhone, CHECKLIST_TEXT);
+      return NextResponse.json({ received: true, action: 'awaiting_checklist_reminder' });
+    }
+
+    await saveSession(phoneKey, {
+      ...existingSession,
+      step: 'AWAITING_RESULTS',
+      checklistConfirmedAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    });
+
+    await sendResultsInstructionsAndTemplate(senderPhone);
+    return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
+  }
+
+  // ── STEP 4: AWAITING FORM EC8A PHOTO ─────────────────────────────────────────
+  if (existingSession.step === 'AWAITING_EC8A') {
     if (!mediaUrl) {
       await sendWhatsApp(
         senderPhone,
-        `📸 *Step 2 of 3 — Form EC8A Photo Required*\n\n` +
+        `📸 *Step 4 — Form EC8A Photo Required*\n\n` +
         `Your vote tallies for *${existingSession.puName}* (${existingSession.puCode}) are saved.\n` +
         `Please attach and send a clear *photo of your stamped Form EC8A* now.`,
       );
@@ -270,19 +359,19 @@ export async function POST(req: NextRequest) {
     await sendWhatsApp(
       senderPhone,
       `✅ *Form EC8A Photo Received* for *${existingSession.puName}* (${existingSession.puCode}).\n\n` +
-      `🤳 *Step 3 of 3 — Dual Selfie Verification:*\n` +
-      `Please take and send a clear *live selfie* of yourself at the Polling Unit now to complete and lock your submission.`,
+      `🤳 *Step 5 — Dual Selfie Verification:*\n` +
+      `Please take and send a clear *closing live selfie* of yourself at the Polling Unit now to complete and lock your submission.`,
     );
 
     return NextResponse.json({ received: true, action: 'ec8a_received_awaiting_selfie' });
   }
 
-  // ── STEP 3: AWAITING VERIFICATION SELFIE ─────────────────────────────────────
-  if (existingSession?.step === 'AWAITING_SELFIE') {
+  // ── STEP 5: AWAITING CLOSING VERIFICATION SELFIE ─────────────────────────────
+  if (existingSession.step === 'AWAITING_SELFIE') {
     if (!mediaUrl) {
       await sendWhatsApp(
         senderPhone,
-        `🤳 *Step 3 of 3 — Verification Selfie Required*\n\n` +
+        `🤳 *Step 5 — Closing Verification Selfie Required*\n\n` +
         `Your Form EC8A photo for *${existingSession.puName}* is saved.\n` +
         `Please take and send a *live selfie* of yourself now to finalize and lock your submission.`,
       );
@@ -313,8 +402,13 @@ export async function POST(req: NextRequest) {
 
     const authoritativeCandidates = getCandidatesForElectionType('GOVERNORSHIP');
     const resultId = uuidv4();
+    const sessionVotes = existingSession.votes || [];
+    const bvas = existingSession.bvas || 0;
+    const validVotes = existingSession.validVotes || 0;
+    const invalidVotes = existingSession.invalidVotes || 0;
+    const totalVotesCast = existingSession.totalVotesCast || 0;
 
-    const entries: ResultEntry[] = existingSession.votes.map((v) => {
+    const entries: ResultEntry[] = sessionVotes.map((v) => {
       const partyAbbr = v.party.toUpperCase();
       const partyMatch = MOCK_PARTIES.find(
         (p) => p.abbreviation?.toUpperCase() === partyAbbr || p.name?.toUpperCase() === partyAbbr,
@@ -365,16 +459,18 @@ export async function POST(req: NextRequest) {
       idempotency_key: idempotencyKey,
       agent_id: agentId,
       election_id: 'elec-oyo-gov-2027',
-      polling_unit_id: existingSession.puId,
+      polling_unit_id: existingSession.puId || '',
       assignment_id: `whatsapp-assignment-${existingSession.puId}`,
       source: 'WHATSAPP' as ResultSource,
       agent_phone: senderPhone,
-      accredited_voters: existingSession.bvas,
-      total_votes_cast: existingSession.totalVotesCast,
-      valid_votes: existingSession.validVotes,
-      invalid_votes: existingSession.invalidVotes,
+      accredited_voters: bvas,
+      total_votes_cast: totalVotesCast,
+      valid_votes: validVotes,
+      invalid_votes: invalidVotes,
       selfie_url: mediaUrl,
       selfie_cloudinary_id: null,
+      morning_selfie_url: existingSession.morningSelfieUrl ?? null,
+      morning_selfie_cloudinary_id: null,
       result_sheet_url: existingSession.ec8aUrl ?? null,
       result_sheet_cloudinary_id: null,
       latitude: null,
@@ -388,10 +484,10 @@ export async function POST(req: NextRequest) {
       discrepancy_explanation: null,
       is_consistent_with_other_agents: null,
       ai_analysis: {
-        source_platform: 'WhatsApp (via Rimbra 3-Step)',
+        source_platform: 'WhatsApp (via Rimbra 5-Step)',
         message_id: messageId,
-        bvas_accredited_check: `PASS: ${existingSession.bvas} accredited voters`,
-        math_audit: `${existingSession.validVotes} valid + ${existingSession.invalidVotes} invalid = ${existingSession.totalVotesCast} total`,
+        bvas_accredited_check: `PASS: ${bvas} accredited voters`,
+        math_audit: `${validVotes} valid + ${invalidVotes} invalid = ${totalVotesCast} total`,
         agent_name: agentProfile?.full_name ?? null,
         routed_lga: existingSession.lgaName,
       },
@@ -456,8 +552,8 @@ export async function POST(req: NextRequest) {
       `*Polling Unit:* ${existingSession.puName} (${existingSession.puCode})\n` +
       `*Routed LGA Desk:* ${existingSession.lgaName}\n` +
       `*Reference ID:* \`${resultId}\`\n` +
-      `*Total Votes:* ${existingSession.totalVotesCast} (BVAS: ${existingSession.bvas})\n\n` +
-      `Your Results, Form EC8A photo, and Verification Selfie have been received and routed to your LGA Reviewer.\n\n` +
+      `*Total Votes:* ${totalVotesCast} (BVAS: ${bvas})\n\n` +
+      `Your Morning Selfie, Checklist, Results, Form EC8A photo, and Closing Verification Selfie have been received and routed to your LGA Reviewer.\n\n` +
       `🔒 *This communication line is now cut.* You can no longer message this number to change results.`,
     );
 
@@ -470,25 +566,11 @@ export async function POST(req: NextRequest) {
     });
   }
 
-  // ── STEP 1: NO ACTIVE SESSION — RESULTS FIRST ────────────────────────────────
+  // ── STEP 3: AWAITING RESULTS FIRST ───────────────────────────────────────────
   const isResultSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
 
   if (!isResultSubmission) {
-    await sendWhatsApp(
-      senderPhone,
-      `👋 *Welcome to OYO DECIDES Result Submission*\n\n` +
-      `Submissions happen in *3 quick steps*:\n` +
-      `*Step 1:* Copy the template below, fill in your PU code, BVAS count, party votes & rejected votes, and send *numbers only* first.\n` +
-      `*Step 2:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
-      `*Step 3:* Finally, send a *live selfie* to lock and submit your return.\n\n` +
-      `_Oyo State Governorship Election_`,
-    );
-
-    await sendWhatsApp(
-      senderPhone,
-      `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
-    );
-
+    await sendResultsInstructionsAndTemplate(senderPhone);
     return NextResponse.json({ received: true, action: 'template_sent' });
   }
 
@@ -569,9 +651,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'math_check_failed', errors: mathErrors });
   }
 
-  // Math passed! Save Step 1 session and request Form EC8A photo
+  // Math passed! Save Step 3 results and request Form EC8A photo
   await saveSession(phoneKey, {
-    phone: senderPhone,
+    ...existingSession,
     step: 'AWAITING_EC8A',
     puId: matchedPu.id,
     puName: matchedPu.name,
@@ -588,18 +670,18 @@ export async function POST(req: NextRequest) {
 
   await sendWhatsApp(
     senderPhone,
-    `✅ *Step 1 Verified (Math Accurate)*\n\n` +
+    `✅ *Results Verified (Math Accurate)*\n\n` +
     `*Polling Unit:* ${matchedPu.name} (${matchedPu.delimitation_code || matchedPu.code})\n` +
     `*Routed LGA:* ${matchedLga?.name || 'Oyo State'}\n` +
     `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
     `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
-    `📸 *Step 2 of 3 — Send Form EC8A Photo:*\n` +
+    `📸 *Step 4 — Send Form EC8A Photo:*\n` +
     `Please reply now with a clear *photo of your stamped Form EC8A* sheet.`,
   );
 
   return NextResponse.json({
     received: true,
-    action: 'step1_verified_awaiting_ec8a',
+    action: 'step3_verified_awaiting_ec8a',
     polling_unit: matchedPu.name,
     lga: matchedLga?.name,
   });
@@ -610,13 +692,15 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({
     endpoint: '/api/whatsapp/webhook',
-    description: 'Rimbra WhatsApp inbound webhook — 3-step sequential PU result submission.',
+    description: 'Rimbra WhatsApp inbound webhook — 5-step sequential PU verification & result submission.',
     status: 'active',
     expected_event: 'message.received',
     steps: [
-      '1. Send RESULTS text (PU code, BVAS, party votes, REJECTED) — verified for math accuracy',
-      '2. Send Form EC8A photograph',
-      '3. Send live verification selfie — locks submission and closes WhatsApp line',
+      '1. Send live morning attendance selfie',
+      '2. Confirm 6-item Station Readiness Checklist (reply READY)',
+      '3. Send RESULTS text (PU code, BVAS, party votes, REJECTED) — verified for math accuracy',
+      '4. Send Form EC8A photograph',
+      '5. Send live closing verification selfie — locks submission and closes WhatsApp line',
     ],
   });
 }

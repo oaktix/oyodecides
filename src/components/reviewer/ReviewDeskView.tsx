@@ -222,20 +222,25 @@ export function ReviewDeskView({
     reader.readAsDataURL(file);
   };
 
-  // Counts for tabs and 4-stat metric strip
-  const pendingCount = results.filter(
+  // Restrict counts & list to assigned LGA when logged in as an LGA Reviewer
+  const scopedResults = isLgaLockedReviewer && assignedLgaId
+    ? results.filter((r) => resolveResultLgaId(r) === assignedLgaId)
+    : results;
+
+  // Counts for tabs and 4-stat metric strip (scoped to Reviewer's LGA)
+  const pendingCount = scopedResults.filter(
     (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !r.has_mathematical_discrepancy
   ).length;
-  const certifiedCount = results.filter(
+  const certifiedCount = scopedResults.filter(
     (r) => r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED'
   ).length;
-  const discrepancyCount = results.filter(
+  const discrepancyCount = scopedResults.filter(
     (r) => r.has_mathematical_discrepancy && r.status !== 'REJECTED'
   ).length;
-  const rejectedCount = results.filter((r) => r.status === 'REJECTED').length;
+  const rejectedCount = scopedResults.filter((r) => r.status === 'REJECTED').length;
 
   // Filtered list
-  const filteredResults = results.filter((r) => {
+  const filteredResults = scopedResults.filter((r) => {
     // Tab filter
     if (activeTab === 'PENDING') {
       if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || r.has_mathematical_discrepancy) {
