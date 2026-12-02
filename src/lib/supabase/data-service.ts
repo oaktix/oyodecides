@@ -733,7 +733,20 @@ export const SupabaseDataService = {
     agent_phone?: string | null;
   }): Promise<any> {
     const resultId = resultData.id || `res-${Date.now()}-${resultData.polling_unit_id}`;
-    const newResult: Result = {
+      const hasMathMismatch =
+        resultData.accredited_voters <= 0 ||
+        resultData.total_votes_cast !== resultData.accredited_voters ||
+        resultData.valid_votes + resultData.invalid_votes !== resultData.total_votes_cast;
+      const discrepancyExplanation =
+        resultData.total_votes_cast > resultData.accredited_voters
+          ? `Over-voting: Total votes cast (${resultData.total_votes_cast}) exceeds BVAS accredited voters (${resultData.accredited_voters}).`
+          : resultData.total_votes_cast < resultData.accredited_voters
+            ? `Arithmetic mismatch: Total votes cast (${resultData.total_votes_cast}) does not equal BVAS accredited voters (${resultData.accredited_voters}).`
+            : resultData.accredited_voters <= 0
+              ? 'BVAS accredited voters count is 0 or missing.'
+              : null;
+
+      const newResult: Result = {
       id: resultId,
       idempotency_key: `idem-${resultId}`,
       agent_id: resultData.agent_id,
@@ -757,15 +770,15 @@ export const SupabaseDataService = {
       location_available: false,
       device_timestamp: new Date().toISOString(),
       server_received_at: new Date().toISOString(),
-      status: 'SUBMITTED',
+      status: hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED',
       verification_level: 'AGENT_REPORTED',
-      has_mathematical_discrepancy: false,
-      discrepancy_explanation: null,
+      has_mathematical_discrepancy: hasMathMismatch,
+      discrepancy_explanation: discrepancyExplanation,
       is_consistent_with_other_agents: true,
       ai_analysis: {
         ocr_match: true,
-        math_audit: `PASS: ${resultData.valid_votes} valid + ${resultData.invalid_votes} rejected = ${resultData.total_votes_cast} total cast`,
-        bvas_accredited_check: `PASS (${resultData.accredited_voters} accredited)`,
+        math_audit: `${hasMathMismatch ? 'FAIL' : 'PASS'}: ${resultData.valid_votes} valid + ${resultData.invalid_votes} rejected = ${resultData.total_votes_cast} total cast`,
+        bvas_accredited_check: `${hasMathMismatch ? 'FAIL' : 'PASS'} (${resultData.accredited_voters} accredited)`,
       },
       entries: Object.entries(resultData.party_votes).map(([partyId, votes], idx) => ({
         id: `entry-${resultId}-${idx}`,

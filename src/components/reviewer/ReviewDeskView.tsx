@@ -43,6 +43,16 @@ function resolveResultLgaId(r: Result): string | undefined {
   return matched?.lga_id;
 }
 
+function hasMathMismatch(r: Result): boolean {
+  if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED') return false;
+  if (r.has_mathematical_discrepancy) return true;
+  const accredited = r.accredited_voters || 0;
+  const totalCast = r.total_votes_cast || 0;
+  const valid = r.valid_votes || 0;
+  const invalid = r.invalid_votes || 0;
+  return accredited <= 0 || totalCast !== accredited || valid + invalid !== totalCast;
+}
+
 export function ReviewDeskView({
   assignedLgaId,
   currentRole,
@@ -229,13 +239,13 @@ export function ReviewDeskView({
 
   // Counts for tabs and 4-stat metric strip (scoped to Reviewer's LGA)
   const pendingCount = scopedResults.filter(
-    (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !r.has_mathematical_discrepancy
+    (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !hasMathMismatch(r)
   ).length;
   const certifiedCount = scopedResults.filter(
     (r) => r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED'
   ).length;
   const discrepancyCount = scopedResults.filter(
-    (r) => r.has_mathematical_discrepancy && r.status !== 'REJECTED'
+    (r) => hasMathMismatch(r) && r.status !== 'REJECTED'
   ).length;
   const rejectedCount = scopedResults.filter((r) => r.status === 'REJECTED').length;
 
@@ -243,13 +253,13 @@ export function ReviewDeskView({
   const filteredResults = scopedResults.filter((r) => {
     // Tab filter
     if (activeTab === 'PENDING') {
-      if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || r.has_mathematical_discrepancy) {
+      if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || hasMathMismatch(r)) {
         return false;
       }
     } else if (activeTab === 'CERTIFIED') {
       if (r.verification_level !== 'PUBLISHED' && r.status !== 'PUBLISHED') return false;
     } else if (activeTab === 'DISCREPANCY') {
-      if (!r.has_mathematical_discrepancy || r.status === 'REJECTED') return false;
+      if (!hasMathMismatch(r) || r.status === 'REJECTED') return false;
     } else if (activeTab === 'REJECTED') {
       if (r.status !== 'REJECTED') return false;
     }
@@ -654,7 +664,7 @@ export function ReviewDeskView({
                     const ward = OYO_WARDS.find((w) => w.id === r.polling_unit?.ward_id)?.name || 'Ward 01';
                     const isPublished = r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED';
                     const isRejected = r.status === 'REJECTED';
-                    const hasDiscrepancy = r.has_mathematical_discrepancy && !isRejected;
+                    const hasDiscrepancy = hasMathMismatch(r) && !isRejected;
                     const hasImage = Boolean(r.result_sheet_url);
 
                     // Find lead entry
@@ -1074,7 +1084,7 @@ export function ReviewDeskView({
           style={{
             position: 'fixed',
             inset: 0,
-            zIndex: 10000,
+            zIndex: 10020,
             backgroundColor: 'rgba(0,0,0,0.65)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
@@ -1468,14 +1478,14 @@ export function ReviewDeskView({
             <div
               style={{
                 borderRadius: 16,
-                backgroundColor: inspectedResult.has_mathematical_discrepancy ? '#FEF2F2' : '#F0FDF4',
-                border: `1px solid ${inspectedResult.has_mathematical_discrepancy ? '#FECACA' : '#BBF7D0'}`,
+                backgroundColor: hasMathMismatch(inspectedResult) ? '#FEF2F2' : '#F0FDF4',
+                border: `2px solid ${hasMathMismatch(inspectedResult) ? '#DC2626' : '#BBF7D0'}`,
                 padding: 16,
                 marginBottom: 20,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                {inspectedResult.has_mathematical_discrepancy ? (
+                {hasMathMismatch(inspectedResult) ? (
                   <IconAlertTriangle size={18} style={{ color: '#DC2626' }} />
                 ) : (
                   <IconCheckCircle size={18} style={{ color: '#16A34A' }} />
@@ -1483,11 +1493,11 @@ export function ReviewDeskView({
                 <span
                   style={{
                     fontSize: 13,
-                    fontWeight: 700,
-                    color: inspectedResult.has_mathematical_discrepancy ? '#991B1B' : '#166534',
+                    fontWeight: 800,
+                    color: hasMathMismatch(inspectedResult) ? '#991B1B' : '#166534',
                   }}
                 >
-                  {inspectedResult.has_mathematical_discrepancy
+                  {hasMathMismatch(inspectedResult)
                     ? 'Arithmetic Mismatch Detected'
                     : 'BVAS & Arithmetic Reconciled'}
                 </span>

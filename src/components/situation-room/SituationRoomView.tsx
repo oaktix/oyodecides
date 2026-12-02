@@ -132,7 +132,7 @@ export function SituationRoomView({
   };
 
   // Determine scoped election parameters
-  let electionId = 'elec-oyo-2027';
+  let electionId = 'elec-oyo-gov-2027';
   let electionName = 'Oyo State Governorship Election 2027';
   let candidatePool: CandidateStanding[] = GUBERNATORIAL_CANDIDATES;
   let scopedLgas = OYO_LGAS;

@@ -1203,32 +1203,34 @@ export function PuMobileResultWizard({
               style={{
                 padding: '18px 20px',
                 borderRadius: 16,
-                backgroundColor: isBalanced ? '#F0FDF4' : isOverAccredited ? '#FEF2F2' : '#FFFBEB',
-                border: `2px solid ${isBalanced ? '#16A34A' : isOverAccredited ? '#EF4444' : '#F59E0B'}`,
+                backgroundColor: isBalanced ? '#F0FDF4' : '#FEF2F2',
+                border: `2px solid ${isBalanced ? '#16A34A' : '#DC2626'}`,
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                 {isBalanced ? (
                   <IconCheckCircle size={24} style={{ color: '#16A34A', flexShrink: 0 }} />
                 ) : (
-                  <IconAlertTriangle size={24} style={{ color: isOverAccredited ? '#EF4444' : '#F59E0B', flexShrink: 0 }} />
+                  <IconAlertTriangle size={24} style={{ color: '#DC2626', flexShrink: 0 }} />
                 )}
                 <div>
                   <div
                     style={{
                       fontSize: '15px',
                       fontWeight: 800,
-                      color: isBalanced ? '#15803D' : isOverAccredited ? '#B91C1C' : '#B45309',
+                      color: isBalanced ? '#15803D' : '#B91C1C',
                     }}
                   >
                     {isBalanced
-                      ? 'âœ“ PERFECT BALANCE: All Numbers Reconcile!'
+                      ? '✓ PERFECT BALANCE: All Numbers Reconcile!'
                       : isOverAccredited
-                        ? `âš ï¸ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
-                        : 'âš ï¸ Attention: BVAS Count Not Reached'}
+                        ? `⚠️ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
+                        : accreditedVoters <= 0
+                          ? '⚠️ ARITHMETIC MISMATCH: BVAS Count Required'
+                          : `⚠️ ARITHMETIC MISMATCH (${discrepancy} Votes Short of BVAS)`}
                   </div>
-                  <div style={{ fontSize: '12.5px', color: 'var(--text-primary)', marginTop: 4 }}>
-                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) â€¢ BVAS Machine: <strong>{accreditedVoters}</strong>
+                  <div style={{ fontSize: '12.5px', color: isBalanced ? 'var(--text-primary)' : '#991B1B', marginTop: 4 }}>
+                    Valid Votes (<strong>{totalValidVotes}</strong>) + Rejected (<strong>{invalidVotes}</strong>) = Total Cast (<strong>{totalVotesCast}</strong>) • BVAS Machine: <strong>{accreditedVoters}</strong>
                   </div>
                 </div>
               </div>

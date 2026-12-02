@@ -116,10 +116,11 @@ export function calculatePuVotes(
   savedResults?: Result[]
 ): PuVoteBreakdown {
   // Check if there is a real saved certified or submitted result for this polling unit from database/storage!
+  const isGovElection = electionId === 'elec-oyo-2027' || electionId.includes('gov');
   const saved = savedResults?.find(
     (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-           (!r.election_id || r.election_id === electionId || electionId.includes('gov')) &&
-           (r.status !== 'REJECTED')
+      (!r.election_id || r.election_id === electionId || (isGovElection && (r.election_id === 'elec-oyo-gov-2027' || r.election_id === 'elec-oyo-2027' || r.election_id.includes('gov')))) &&
+      (r.status !== 'REJECTED')
   );
 
   if (saved && saved.entries && saved.entries.length > 0) {
@@ -470,7 +471,7 @@ export function getPuResultForInspection(
   // If a real saved result exists in database or state, prioritize it!
   const saved = savedResults?.find(
     (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-           (!r.election_id || r.election_id === election.id || election.id.includes('gov'))
+      (!r.election_id || r.election_id === election.id || election.id.includes('gov'))
   );
 
   const puVotes = calculatePuVotes(pu, election.id, candidatesList, savedResults);
@@ -479,8 +480,8 @@ export function getPuResultForInspection(
     election.type === 'SENATORIAL'
       ? 'Senator'
       : election.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-      ? 'Member House of Representatives'
-      : 'Governor';
+        ? 'Member House of Representatives'
+        : 'Governor';
 
   if (saved) {
     return {

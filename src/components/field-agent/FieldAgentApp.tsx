@@ -514,6 +514,19 @@ export function FieldAgentApp({
       ...prev,
     ]);
 
+    const hasMathMismatch =
+      accreditedVoters <= 0 ||
+      totalVotesCast !== accreditedVoters ||
+      totalValidVotes + invalidVotes !== totalVotesCast;
+    const mismatchMsg =
+      totalVotesCast > accreditedVoters
+        ? `Over-voting: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`
+        : totalVotesCast < accreditedVoters
+          ? `Arithmetic mismatch: Total votes cast (${totalVotesCast}) does not equal BVAS accredited voters (${accreditedVoters}).`
+          : accreditedVoters <= 0
+            ? 'BVAS accredited voters count is 0 or missing.'
+            : null;
+
     const submittedResult: Result = {
       id: key,
       idempotency_key: `idem-${key}`,
@@ -528,10 +541,10 @@ export function FieldAgentApp({
       result_sheet_url: ec8aPhotoUrl || null,
       selfie_url: submissionSelfieUrl || null,
       morning_selfie_url: morningSelfieUrl || null,
-      status: 'SUBMITTED',
+      status: hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED',
       verification_level: 'AGENT_REPORTED',
-      has_mathematical_discrepancy: false,
-      discrepancy_explanation: null,
+      has_mathematical_discrepancy: hasMathMismatch,
+      discrepancy_explanation: mismatchMsg,
       is_consistent_with_other_agents: true,
       agent: {
         id: currentAgent?.id || DEMO_AGENT_ASSIGNMENT.agent_id,
