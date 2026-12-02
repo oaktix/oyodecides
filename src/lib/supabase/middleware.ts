@@ -49,6 +49,7 @@ export async function updateSession(request: NextRequest) {
     '/transparency',
     '/lga-desks',
     '/incidents',
+    '/allocation',
     '/verification',
     '/evidence',
     '/supervisors',
