@@ -21,6 +21,7 @@ import {
   IconShield,
   IconLock,
   IconMessageSquare,
+  IconCamera,
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
 
@@ -1208,6 +1209,60 @@ export function ReviewDeskView({
                 />
               </div>
             </div>
+
+            {/* PU Agent Dual Selfie Verification */}
+            { (viewImageResult.selfie_url || viewImageResult.morning_selfie_url) && (
+              <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 16, marginTop: 14 }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 10, display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <IconCamera size={14} />
+                  <span style={{ color: '#1A1A1A' }}>PU Agent Dual Selfie Verification</span>
+                </div>
+                <div style={{ display: 'flex', gap: 12 }}>
+                  {viewImageResult.selfie_url && (
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        Check-in Selfie
+                      </div>
+                      <div style={{ position: 'relative', borderRadius: 8, border: '1px solid #ECE6DC', overflow: 'hidden', backgroundColor: '#F8FAFC', minHeight: 200, aspectRatio: '3/4' }}>
+                        <img
+                          src={viewImageResult.selfie_url}
+                          alt="Agent Check-in Selfie"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (viewImageResult.selfie_url) window.open(viewImageResult.selfie_url, '_blank');
+                          }}
+                        />
+                        <div style={{ position: 'absolute', bottom: 6, left: 6, right: 6, display: 'flex', justifyContent: 'space-between', pointerEvents: 'none' }}>
+                          <span style={{ backgroundColor: 'rgba(0,0,0,0.6)', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 10 }}>Check-in</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {viewImageResult.morning_selfie_url && (
+                    <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#6B7280', textTransform: 'uppercase', letterSpacing: '0.5px' }}>
+                        Morning Selfie
+                      </div>
+                      <div style={{ position: 'relative', borderRadius: 8, border: '1px solid #ECE6DC', overflow: 'hidden', backgroundColor: '#F8FAFC', minHeight: 200, aspectRatio: '3/4' }}>
+                        <img
+                          src={viewImageResult.morning_selfie_url}
+                          alt="Agent Morning Selfie"
+                          style={{ width: '100%', height: '100%', objectFit: 'cover', cursor: 'pointer' }}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (viewImageResult.morning_selfie_url) window.open(viewImageResult.morning_selfie_url, '_blank');
+                          }}
+                        />
+                        <div style={{ position: 'absolute', bottom: 6, left: 6, right: 6, display: 'flex', justifyContent: 'space-between', pointerEvents: 'none' }}>
+                          <span style={{ backgroundColor: 'rgba(0,0,0,0.6)', color: '#fff', padding: '2px 8px', borderRadius: 4, fontSize: 10 }}>Morning</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
 
             {/* Re-upload / Enhance scan section */}
             <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 14, marginTop: 10 }}>
