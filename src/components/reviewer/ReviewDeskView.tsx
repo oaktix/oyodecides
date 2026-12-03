@@ -1587,7 +1587,7 @@ export function ReviewDeskView({
                 </span>
               </div>
 
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 10 }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 10 }}>
                 <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Accredited (BVAS)</div>
                   <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
@@ -1598,6 +1598,12 @@ export function ReviewDeskView({
                   <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Valid Votes</div>
                   <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
                     {inspectedResult.valid_votes || '—'}
+                  </div>
+                </div>
+                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Invalid Votes</div>
+                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                    {inspectedResult.invalid_votes || '—'}
                   </div>
                 </div>
                 <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
