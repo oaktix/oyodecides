@@ -2,7 +2,8 @@
 
 import React, { useState, useMemo } from 'react';
 import { DemoAccount, UserRole } from '@/types';
-import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
   IconUsers,
   IconSearch,
@@ -24,9 +25,9 @@ function wardNameForId(wardId?: string | null): string {
   return OYO_WARDS.find((w) => w.id === wardId)?.name || 'Unknown Ward';
 }
 
-function pollingUnitForId(puId?: string | null) {
+function pollingUnitForId(puId?: string | null, pollingUnits: { id: string; name: string; code: string | null; delimitation_code: string | null; lga_id?: string | null }[] = []) {
   if (!puId) return null;
-  return OYO_POLLING_UNITS.find((p) => p.id === puId) || null;
+  return pollingUnits.find((p) => p.id === puId) || null;
 }
 
 function batteryColor(level?: number | null) {
@@ -55,12 +56,18 @@ export function ReviewerAgentManagementView({
   assignedLgaName,
 }: ReviewerAgentManagementViewProps = {}) {
   const [searchTerm, setSearchTerm] = useState('');
+  const { users, pollingUnits } = useElectionData();
 
   const resolvedLgaName = assignedLgaName || lgaNameForId(assignedLgaId);
 
+  // Live agent roster sourced from ElectionDataContext users (Supabase + live SSE sync)
+  const allAgents = useMemo(() => {
+    return (users || []).filter((a) => a.role === 'FIELD_AGENT');
+  }, [users]);
+
   const agents = useMemo(() => {
-    return ([] as DemoAccount[]).filter((a) => a.role === 'FIELD_AGENT' && agentBelongsToLga(a, assignedLgaId));
-  }, [assignedLgaId]);
+    return allAgents.filter((a) => agentBelongsToLga(a, assignedLgaId));
+  }, [allAgents, assignedLgaId]);
 
   const filteredAgents = useMemo(() => {
     if (!searchTerm.trim()) return agents;
@@ -68,12 +75,12 @@ export function ReviewerAgentManagementView({
     return agents.filter((a) => {
       const name = (a.full_name || a.name || '').toLowerCase();
       const phone = (a.phone || '').toLowerCase();
-      const pu = pollingUnitForId(a.assigned_polling_unit_id);
+      const pu = pollingUnitForId(a.assigned_polling_unit_id, pollingUnits || []);
       const puName = pu?.name?.toLowerCase() || '';
       const puCode = (pu?.delimitation_code || pu?.code || '').toLowerCase();
       return name.includes(q) || phone.includes(q) || puName.includes(q) || puCode.includes(q);
     });
-  }, [agents, searchTerm]);
+  }, [agents, searchTerm, pollingUnits]);
 
   const totalAgents = agents.length;
   const onlineCount = agents.filter((a) => a.is_online).length;
@@ -134,6 +141,7 @@ export function ReviewerAgentManagementView({
           <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: 740, lineHeight: 1.5 }}>
             Full polling unit agent oversight for the reviewer&rsquo;s assigned LGA. Review battery telemetry,
             phone contact, assigned PU, morning attendance selfie, and station-readiness checklist for every field agent.
+            Data loads live from Supabase and syncs without refresh.
           </p>
         </div>
 
@@ -342,7 +350,7 @@ export function ReviewerAgentManagementView({
           </thead>
           <tbody>
             {filteredAgents.map((agent) => {
-              const pu = pollingUnitForId(agent.assigned_polling_unit_id);
+              const pu = pollingUnitForId(agent.assigned_polling_unit_id, pollingUnits || []);
               const ward = wardNameForId(agent.assigned_ward_id);
               const battery = agent.battery_percentage;
               const hasBattery = battery != null;

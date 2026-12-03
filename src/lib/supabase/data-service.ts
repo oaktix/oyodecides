@@ -733,18 +733,36 @@ export const SupabaseDataService = {
     agent_phone?: string | null;
   }): Promise<any> {
     const resultId = resultData.id || `res-${Date.now()}-${resultData.polling_unit_id}`;
-      const hasMathMismatch =
-        resultData.accredited_voters <= 0 ||
-        resultData.total_votes_cast !== resultData.accredited_voters ||
-        resultData.valid_votes + resultData.invalid_votes !== resultData.total_votes_cast;
-      const discrepancyExplanation =
-        resultData.total_votes_cast > resultData.accredited_voters
-          ? `Over-voting: Total votes cast (${resultData.total_votes_cast}) exceeds BVAS accredited voters (${resultData.accredited_voters}).`
-          : resultData.total_votes_cast < resultData.accredited_voters
-            ? `Arithmetic mismatch: Total votes cast (${resultData.total_votes_cast}) does not equal BVAS accredited voters (${resultData.accredited_voters}).`
-            : resultData.accredited_voters <= 0
-              ? 'BVAS accredited voters count is 0 or missing.'
-              : null;
+    const registeredVoters = resultData.polling_unit?.registered_voters ?? null;
+    const accredited = resultData.accredited_voters ?? 0;
+    const valid = resultData.valid_votes ?? 0;
+    const invalid = resultData.invalid_votes ?? 0;
+    const totalCast = resultData.total_votes_cast ?? 0;
+
+    const accreditedExceedsRegistered = registeredVoters != null && accredited > registeredVoters;
+    const votesExceedAccredited = valid + invalid > accredited;
+    const totalCastExceedsAccredited = totalCast > accredited;
+    const totalCastNotEqualAccredited = totalCast !== accredited && totalCast > 0;
+
+    const hasMathMismatch =
+      accredited <= 0 ||
+      accreditedExceedsRegistered ||
+      votesExceedAccredited ||
+      totalCastExceedsAccredited ||
+      totalCastNotEqualAccredited;
+
+    const discrepancyExplanation =
+      accreditedExceedsRegistered
+        ? `Accredited voters (${accredited}) exceed registered voters for this polling unit (${registeredVoters}).`
+        : votesExceedAccredited
+          ? `Valid votes (${valid}) plus rejected/invalid votes (${invalid}) = ${valid + invalid}, which exceeds BVAS accredited voters (${accredited}).`
+          : totalCastExceedsAccredited
+            ? `Over-voting: Total votes cast (${totalCast}) exceeds BVAS accredited voters (${accredited}).`
+            : totalCastNotEqualAccredited
+              ? `Arithmetic mismatch: Total votes cast (${totalCast}) does not equal BVAS accredited voters (${accredited}).`
+              : accredited <= 0
+                ? 'BVAS accredited voters count is 0 or missing.'
+                : null;
 
       const newResult: Result = {
       id: resultId,

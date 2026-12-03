@@ -514,18 +514,28 @@ export function FieldAgentApp({
       ...prev,
     ]);
 
+    const registeredVoters = activePu.registered_voters ?? 0;
+    const accreditedExceedsRegistered = accreditedVoters > 0 && registeredVoters > 0 && accreditedVoters > registeredVoters;
+    const votesExceedAccredited = totalValidVotes + invalidVotes > accreditedVoters;
+
     const hasMathMismatch =
       accreditedVoters <= 0 ||
+      accreditedExceedsRegistered ||
+      votesExceedAccredited ||
       totalVotesCast !== accreditedVoters ||
       totalValidVotes + invalidVotes !== totalVotesCast;
     const mismatchMsg =
-      totalVotesCast > accreditedVoters
-        ? `Over-voting: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`
-        : totalVotesCast < accreditedVoters
-          ? `Arithmetic mismatch: Total votes cast (${totalVotesCast}) does not equal BVAS accredited voters (${accreditedVoters}).`
-          : accreditedVoters <= 0
-            ? 'BVAS accredited voters count is 0 or missing.'
-            : null;
+      accreditedExceedsRegistered
+        ? `Accredited voters (${accreditedVoters}) exceed registered voters for this polling unit (${registeredVoters}).`
+        : votesExceedAccredited
+          ? `Valid votes (${totalValidVotes}) plus rejected/invalid votes (${invalidVotes}) = ${totalValidVotes + invalidVotes}, which exceeds BVAS accredited voters (${accreditedVoters}).`
+          : totalVotesCast > accreditedVoters
+            ? `Over-voting: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`
+            : totalVotesCast < accreditedVoters
+              ? `Arithmetic mismatch: Total votes cast (${totalVotesCast}) does not equal BVAS accredited voters (${accreditedVoters}).`
+              : accreditedVoters <= 0
+                ? 'BVAS accredited voters count is 0 or missing.'
+                : null;
 
     const submittedResult: Result = {
       id: key,
