@@ -44,6 +44,7 @@ export type MainTab =
   | 'messages'
   | 'analytics'
   | 'audit'
+  | 'agent-management'
   | 'settings'
   | 'admin'
   | 'supervisor'
@@ -150,6 +151,7 @@ export function Sidebar({
               { id: 'discrepancies', label: 'Discrepancy Workspace', icon: IconAlertTriangle, badge: '2', badgeType: 'critical' },
               { id: 'lga-desks', label: `Assigned LGA Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
               { id: 'evidence', label: 'Certified Returns', icon: IconFileText },
+              { id: 'agent-management', label: 'Agent Management', icon: IconUsers, badge: 'Full PU', badgeType: 'verified' },
               { id: 'situation-room', label: 'Command Matrix', icon: IconBarChart2 },
             ],
           },

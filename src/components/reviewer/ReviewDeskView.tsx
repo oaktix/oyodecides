@@ -250,6 +250,11 @@ export function ReviewDeskView({
   ).length;
   const rejectedCount = scopedResults.filter((r) => r.status === 'REJECTED').length;
 
+  // PU coverage: how many PUs in the reviewer's LGA have at least one return
+  const totalPUsInLga = OYO_POLLING_UNITS.filter((pu) => pu.lga_id === assignedLgaId).length;
+  const returnedPUs = new Set(scopedResults.map((r) => r.polling_unit_id).filter(Boolean)).size;
+  const coveragePercent = totalPUsInLga > 0 ? Math.round((returnedPUs / totalPUsInLga) * 100) : 0;
+
   // Filtered list
   const filteredResults = scopedResults.filter((r) => {
     // Tab filter
@@ -492,6 +497,30 @@ export function ReviewDeskView({
             }}
           >
             <IconRefresh size={20} />
+          </div>
+        </div>
+
+        {/* Card 5: PU Returns Coverage */}
+        <div className="purity-stat-card">
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
+              PUs Returned
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: 'var(--color-primary, #2A1C16)', marginTop: 4, letterSpacing: '-0.02em' }}>
+              {returnedPUs} / {totalPUsInLga}
+            </div>
+            <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
+              {coveragePercent}% LGA coverage
+            </div>
+          </div>
+          <div
+            className="purity-icon-box"
+            style={{
+              backgroundColor: 'rgba(42, 28, 22, 0.1)',
+              color: 'var(--color-primary, #2A1C16)',
+            }}
+          >
+            <IconEye size={20} />
           </div>
         </div>
       </div>

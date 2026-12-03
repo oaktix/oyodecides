@@ -39,6 +39,14 @@ export interface DemoAccount {
   created_at?: string;
   updated_at?: string;
   is_online?: boolean;
+  // PU Agent telemetry exposed to reviewers on the agent management page
+  battery_percentage?: number | null;
+  battery_last_updated?: string | null;
+  morning_selfie_taken?: boolean;
+  morning_selfie_url?: string | null;
+  morning_selfie_taken_at?: string | null;
+  checklist_verified_count?: number;
+  checklist_total_count?: number;
 }
 
 export type AccountStatus = 
