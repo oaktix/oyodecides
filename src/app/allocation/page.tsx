@@ -127,7 +127,7 @@ export default function LgaAllocationRoulettePage() {
   };
 
   const handleReset = async () => {
-    if (!window.confirm('Reset all 14 LGA allocations and restore every LGA to the wheel?')) return;
+    if (!window.confirm(`Reset all ${totalCount} LGA allocations and restore every LGA to the wheel?`)) return;
     setIsResetting(true);
     try {
       const res = await fetch('/api/allocation', { method: 'DELETE' });
@@ -144,7 +144,7 @@ export default function LgaAllocationRoulettePage() {
     }
   };
 
-  const totalCount = 14;
+  const totalCount = allocations.length + remaining.length;
   const assignedCount = allocations.length;
   const wheelCount = remaining.length;
 
@@ -326,7 +326,7 @@ export default function LgaAllocationRoulettePage() {
                 >
                   <IconCheckCircle size={40} style={{ color: '#15803D' }} />
                   <div style={{ fontSize: '18px', fontWeight: 700, color: '#1D1D1F' }}>
-                    All 14 LGAs Allocated
+                    All {totalCount} LGAs Allocated
                   </div>
                   <div style={{ fontSize: '13px', color: '#6E6E73' }}>
                     Every Local Government on this wheel has been assigned.
@@ -514,7 +514,7 @@ export default function LgaAllocationRoulettePage() {
                 {isSpinning
                   ? 'Spinning the Wheel...'
                   : wheelCount === 0
-                  ? 'All 14 LGAs Assigned'
+                  ? `All ${totalCount} LGAs Assigned`
                   : 'Spin the Wheel'}
               </button>
             </form>
@@ -542,7 +542,7 @@ export default function LgaAllocationRoulettePage() {
               </div>
               {wheelCount === 0 ? (
                 <div style={{ fontSize: '13.5px', color: '#15803D', fontWeight: 600 }}>
-                  All 14 LGAs have been drawn.
+                  All {totalCount} LGAs have been drawn.
                 </div>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>

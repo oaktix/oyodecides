@@ -12,6 +12,7 @@ const supabaseAdmin = createClient(
 const SETTINGS_KEY = 'lga_wheel_allocations';
 
 export const ALLOCATION_LGAS = [
+  // Initial 14 (kept — existing allocations preserved)
   'Ibadan North',
   'Ibadan South-West',
   'Ibadan South-East',
@@ -26,6 +27,26 @@ export const ALLOCATION_LGAS = [
   'Ido',
   'Ogbomoso North',
   'Ogbomoso South',
+  // Remaining 19 LGAs added to the wheel (existing allocations untouched)
+  'Ibarapa Central',
+  'Ibarapa East',
+  'Ibarapa North',
+  'Afijio',
+  'Atiba',
+  'Ogo Oluwa',
+  'Ona Ara',
+  'Oyo East',
+  'Oyo West',
+  'Surulere',
+  'Atisbo',
+  'Irepo',
+  'Itesiwaju',
+  'Iwajowa',
+  'Kajola',
+  'Olorunsogo',
+  'Oorelope',
+  'Oriire',
+  'Saki East',
 ] as const;
 
 export interface LgaAllocation {
@@ -110,7 +131,9 @@ export async function POST(request: NextRequest) {
     const remaining = getRemaining(allocations);
     if (remaining.length === 0) {
       return NextResponse.json(
-        { error: 'All 14 Local Governments have already been allocated.' },
+        {
+          error: `All ${ALLOCATION_LGAS.length} Local Governments have already been allocated.`,
+        },
         { status: 409 },
       );
     }
