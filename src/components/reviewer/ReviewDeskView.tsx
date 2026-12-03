@@ -70,10 +70,24 @@ export function ReviewDeskView({
   // Lookup helpers for party/candidate names on result entries (joined fields are
   // not always populated on stored results, so resolve from context data)
   const electionCandidates = React.useMemo(() => candidatesMap[selectedElectionId] || [], [candidatesMap, selectedElectionId]);
-  const findParty = (partyId?: string | null) =>
-    partyId ? parties.find((p) => p.id === partyId) : undefined;
-  const findCandidate = (candidateId?: string | null) =>
-    candidateId ? electionCandidates.find((c) => c.id === candidateId) : undefined;
+  const findParty = (partyId?: string | null) => {
+    if (!partyId) return undefined;
+    return (
+      parties.find((p) => p.id === partyId) ||
+      parties.find((p) => p.abbreviation?.toLowerCase() === partyId.toLowerCase().replace('party-', ''))
+    );
+  };
+  const findCandidate = (candidateId?: string | null, partyAbbreviation?: string | null) => {
+    if (candidateId) {
+      const byId = electionCandidates.find((c) => c.id === candidateId);
+      if (byId) return byId;
+    }
+    if (partyAbbreviation) {
+      // Each party has exactly one candidate in the gubernatorial race; match by acronym
+      return electionCandidates.find((c) => c.partyAcronym?.toLowerCase() === partyAbbreviation.toLowerCase());
+    }
+    return undefined;
+  };
 
   // Tab State
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CLARIFICATION' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
@@ -1679,7 +1693,7 @@ export function ReviewDeskView({
                   <tbody>
                     {(inspectedResult.entries || []).map((e) => {
                       const party = findParty(e.party_id);
-                      const candidate = findCandidate(e.candidate_id);
+                      const candidate = findCandidate(e.candidate_id, party?.abbreviation);
                       return (
                         <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                           <td style={{ padding: '8px 12px', fontWeight: 700 }}>
