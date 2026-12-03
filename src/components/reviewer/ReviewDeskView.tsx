@@ -62,10 +62,18 @@ export function ReviewDeskView({
   assignedLgaId?: string;
   currentRole?: UserRole;
 } = {}) {
-  const { results, updateResult } = useElectionData();
+  const { results, updateResult, parties, candidatesMap, selectedElectionId } = useElectionData();
   const fileInputId = useId();
   const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
+
+  // Lookup helpers for party/candidate names on result entries (joined fields are
+  // not always populated on stored results, so resolve from context data)
+  const electionCandidates = React.useMemo(() => candidatesMap[selectedElectionId] || [], [candidatesMap, selectedElectionId]);
+  const findParty = (partyId?: string | null) =>
+    partyId ? parties.find((p) => p.id === partyId) : undefined;
+  const findCandidate = (candidateId?: string | null) =>
+    candidateId ? electionCandidates.find((c) => c.id === candidateId) : undefined;
 
   // Tab State
   const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CLARIFICATION' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
@@ -1669,27 +1677,33 @@ export function ReviewDeskView({
                     </tr>
                   </thead>
                   <tbody>
-                    {(inspectedResult.entries || []).map((e) => (
-                      <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                        <td style={{ padding: '8px 12px', fontWeight: 700 }}>
-                          <span
-                            style={{
-                              padding: '2px 6px',
-                              borderRadius: 4,
-                              backgroundColor: e.party?.colour || '#1e40af',
-                              color: '#FFFFFF',
-                              fontSize: 10,
-                            }}
-                          >
-                            {e.party?.abbreviation || 'PARTY'}
-                          </span>
-                        </td>
-                        <td style={{ padding: '8px 12px' }}>{e.candidate?.full_name || 'Flagbearer'}</td>
-                        <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }} className="font-mono">
-                          {e.votes.toLocaleString()}
-                        </td>
-                      </tr>
-                    ))}
+                    {(inspectedResult.entries || []).map((e) => {
+                      const party = findParty(e.party_id);
+                      const candidate = findCandidate(e.candidate_id);
+                      return (
+                        <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                          <td style={{ padding: '8px 12px', fontWeight: 700 }}>
+                            <span
+                              style={{
+                                padding: '2px 6px',
+                                borderRadius: 4,
+                                backgroundColor: party?.colour || '#1e40af',
+                                color: '#FFFFFF',
+                                fontSize: 10,
+                              }}
+                            >
+                              {party?.abbreviation || 'PARTY'}
+                            </span>
+                          </td>
+                          <td style={{ padding: '8px 12px' }}>
+                            {candidate?.candidateName || 'Flagbearer'}
+                          </td>
+                          <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }} className="font-mono">
+                            {e.votes.toLocaleString()}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
