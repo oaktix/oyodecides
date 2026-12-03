@@ -1332,26 +1332,6 @@ export function ReviewDeskView({
                 </div>
                 </div>
               )}
-              {inspectedResult && inspectedResult.status === 'PUBLISHED' && (
-                <button
-                  type="button"
-                  onClick={() => handleRescindApproval(inspectedResult!.id)}
-                  style={{
-                    flex: 1,
-                    height: 42,
-                    borderRadius: 9999,
-                    backgroundColor: '#FEF2F2',
-                    border: '1px solid #FECACA',
-                    color: '#DC2626',
-                    fontSize: 13,
-                    fontWeight: 600,
-                    cursor: 'pointer',
-                  }}
-                >
-                  ↩ Rescind Approval
-                </button>
-              )}
-
             {/* Re-upload / Enhance scan section */}
             <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 14, marginTop: 10 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
@@ -1833,6 +1813,25 @@ export function ReviewDeskView({
                   <IconCheckCircle size={16} />
                   <span>Certified on {new Date(inspectedResult.published_at || inspectedResult.updated_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
                 </div>
+              )}
+              {inspectedResult.status === 'PUBLISHED' && (
+                <button
+                  type="button"
+                  onClick={() => handleRescindApproval(inspectedResult.id)}
+                  style={{
+                    flex: 1,
+                    height: 42,
+                    borderRadius: 9999,
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#DC2626',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ↩ Rescind Approval
+                </button>
               )}
 
               <button
