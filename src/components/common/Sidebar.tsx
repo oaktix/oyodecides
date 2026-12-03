@@ -46,6 +46,7 @@ export type MainTab =
   | 'audit'
   | 'agent-management'
   | 'settings'
+  | 'corrections'
   | 'admin'
   | 'supervisor'
   | 'evidence'
@@ -147,12 +148,8 @@ export function Sidebar({
             title: `AUDIT & VERIFICATION (${activeLgaName.toUpperCase()})`,
             items: [
               { id: 'reviewer-desk', label: `Audit Queue (${activeLgaName})`, icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
-              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
-              { id: 'discrepancies', label: 'Discrepancy Workspace', icon: IconAlertTriangle, badge: '2', badgeType: 'critical' },
-              { id: 'lga-desks', label: `Assigned LGA Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
-              { id: 'evidence', label: 'Certified Returns', icon: IconFileText },
+              { id: 'corrections', label: 'Result Corrections', icon: IconFileText, badge: 'Review', badgeType: 'review' },
               { id: 'agent-management', label: 'Agent Management', icon: IconUsers, badge: 'Full PU', badgeType: 'verified' },
-              { id: 'situation-room', label: 'Command Matrix', icon: IconBarChart2 },
             ],
           },
         ];

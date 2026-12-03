@@ -159,6 +159,38 @@ export function ReviewDeskView({
     }
   };
 
+  // Rescind / Undo Approval — reopen a certified result for correction
+  const handleRescindApproval = (resultId: string) => {
+    const target = results.find((r) => r.id === resultId);
+    if (!target) return;
+
+    updateResult(resultId, {
+      verification_level: 'AGENT_REPORTED',
+      status: 'SUBMITTED',
+      has_mathematical_discrepancy: hasMathMismatch(target),
+      published_at: null,
+      published_by: null,
+      reviewer_notes: (target.reviewer_notes || '') + ' [Rescinded by Review Desk for correction]',
+      updated_at: new Date().toISOString(),
+    });
+
+    broadcastLiveEvent('AUDIT_RESCINDED', {
+      resultId,
+      timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    });
+    broadcastLiveEvent('RESULTS_UPDATED', results);
+
+    showToast(`↩ Approval rescinded: ${target.polling_unit?.name || 'PU Result'} returned to awaiting audit.`);
+
+    if (inspectedResult?.id === resultId) {
+      setInspectedResult((prev) =>
+        prev
+          ? ({ ...prev, verification_level: 'AGENT_REPORTED', status: 'SUBMITTED', has_mathematical_discrepancy: hasMathMismatch(target), published_at: null, published_by: null } as Result)
+          : null
+      );
+    }
+  };
+
   // 2. Request Clarification / Reject Result
   const handleConfirmRejection = async () => {
     if (!rejectionModalResult) return;
@@ -1298,8 +1330,27 @@ export function ReviewDeskView({
                     </div>
                   )}
                 </div>
-              </div>
-            )}
+                </div>
+              )}
+              {inspectedResult && inspectedResult.status === 'PUBLISHED' && (
+                <button
+                  type="button"
+                  onClick={() => handleRescindApproval(inspectedResult!.id)}
+                  style={{
+                    flex: 1,
+                    height: 42,
+                    borderRadius: 9999,
+                    backgroundColor: '#FEF2F2',
+                    border: '1px solid #FECACA',
+                    color: '#DC2626',
+                    fontSize: 13,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  ↩ Rescind Approval
+                </button>
+              )}
 
             {/* Re-upload / Enhance scan section */}
             <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 14, marginTop: 10 }}>

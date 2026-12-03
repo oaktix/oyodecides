@@ -12,6 +12,7 @@ import { SituationRoomView } from '@/components/situation-room/SituationRoomView
 import { LGADesksView } from '@/components/lga/LGADesksView';
 import { ReviewDeskView } from '@/components/reviewer/ReviewDeskView';
 import { ReviewerAgentManagementView } from '@/components/reviewer/ReviewerAgentManagementView';
+import { ReviewerCorrectionsView } from '@/components/reviewer/ReviewerCorrectionsView';
 import { DiscrepancyWorkspaceView } from '@/components/discrepancies/DiscrepancyWorkspaceView';
 import { SupervisorView } from '@/components/supervisor/SupervisorView';
 import { AdminView } from '@/components/admin/AdminView';
@@ -130,6 +131,8 @@ export default function SituationRoomPortal() {
         return 'Certified Returns';
       case 'agent-management':
         return 'Agent Management';
+      case 'corrections':
+        return 'Result Corrections';
       case 'admin':
         return 'Master Data & Governance';
       default:
@@ -294,6 +297,14 @@ export default function SituationRoomPortal() {
         case 'agent-management':
           return (
             <ReviewerAgentManagementView
+              currentRole={currentRole}
+              assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
+              assignedLgaName={currentDemoAccount?.jurisdiction?.split('•')[0]?.trim() || undefined}
+            />
+          );
+        case 'corrections':
+          return (
+            <ReviewerCorrectionsView
               currentRole={currentRole}
               assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
               assignedLgaName={currentDemoAccount?.jurisdiction?.split('•')[0]?.trim() || undefined}
