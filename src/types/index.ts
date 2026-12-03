@@ -578,6 +578,13 @@ export interface Result {
   revision_number: number;
   is_latest_revision: boolean;
   previous_revision_id: string | null;
+  // Clarification workflow fields
+  clarification_requested_at?: string | null;
+  clarification_requested_by?: string | null;
+  clarification_response?: string | null;
+  clarification_responded_at?: string | null;
+  clarification_escalated_at?: string | null;
+  clarification_escalated_to?: string | null;
   sync_status: SyncStatus;
   created_at: string;
   updated_at: string;

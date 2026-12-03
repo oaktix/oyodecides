@@ -435,20 +435,24 @@ export function PuMobileResultWizard({
             background: '#FEF2F2',
             borderBottom: '2px solid #EF4444',
             padding: '14px 20px',
+            marginBottom: 16,
           }}
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#B91C1C', fontWeight: 800, fontSize: '13.5px' }}>
             <IconAlertOctagon size={18} />
-            <span>REVISION REQUIRED BY REVIEW DESK</span>
+            <span>CLARIFICATION REQUIRED BY REVIEW DESK</span>
           </div>
           <div style={{ fontSize: '12.5px', color: '#7F1D1D', marginTop: 4 }}>
             <strong>Reason:</strong> {rejectionNotice.reason}
           </div>
           {rejectionNotice.notes && (
             <div style={{ fontSize: '12px', color: '#991B1B', marginTop: 4, background: '#FEE2E2', padding: '6px 10px', borderRadius: 6 }}>
-              {rejectionNotice.notes}
+              <strong>Reviewer Notes:</strong> {rejectionNotice.notes}
             </div>
           )}
+          <div style={{ marginTop: 10, fontSize: '11.5px', color: '#7F1D1D', background: '#FFF1F2', padding: '6px 10px', borderRadius: 6 }}>
+            <strong>Action:</strong> Correct the figures above and resubmit. Your return will be sent back to the Review Desk as a linked revision.
+          </div>
         </div>
       )}
 

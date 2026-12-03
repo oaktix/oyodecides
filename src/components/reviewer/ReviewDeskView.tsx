@@ -4,6 +4,7 @@ import React, { useState, useId } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
   IconEye,
@@ -67,7 +68,7 @@ export function ReviewDeskView({
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CLARIFICATION' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLgaFilter, setSelectedLgaFilter] = useState('ALL');
   const [expandedResultId, setExpandedResultId] = useState<string | null>(null);
@@ -137,49 +138,30 @@ export function ReviewDeskView({
   };
 
   // 2. Request Clarification / Reject Result
-  const handleConfirmRejection = () => {
+  const handleConfirmRejection = async () => {
     if (!rejectionModalResult) return;
     const resultId = rejectionModalResult.id;
     const finalReason = rejectionReason.trim() || 'Arithmetic discrepancy or unclear Form EC8A photograph';
 
-    updateResult(resultId, {
-      status: 'REJECTED',
-      has_mathematical_discrepancy: true,
-      discrepancy_explanation: finalReason,
-      reviewer_notes: rejectionNotes.trim() || null,
-      reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
-      reviewed_at: new Date().toISOString(),
-    });
-
-    broadcastLiveEvent('SUBMISSION_REJECTED', {
+    await SupabaseDataService.requestClarification({
       resultId,
       reason: finalReason,
-      notes: rejectionNotes.trim() || undefined,
+      notes: rejectionNotes.trim() || null,
+      requestedBy: 'Dr. Kehinde Ojo (Verification Lead)',
+      agentPhone: rejectionModalResult.agent_phone ?? undefined,
+      puName: rejectionModalResult.polling_unit?.name || 'Polling Unit',
     });
+
     broadcastLiveEvent('RESULTS_UPDATED', results);
 
-    // If this submission came via WhatsApp, notify the agent via Rimbra
-    if (rejectionModalResult.source === 'WHATSAPP' && rejectionModalResult.agent_phone) {
-      fetch('/api/whatsapp/notify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: rejectionModalResult.agent_phone,
-          puName: rejectionModalResult.polling_unit?.name || 'Polling Unit',
-          reason: finalReason,
-          reviewerNotes: rejectionNotes.trim() || null,
-        }),
-      }).catch((err) => console.warn('[ReviewDesk] WhatsApp notify failed:', err));
-    }
-
-    showToast(`⚠ Clarification requested: Field agent notified of discrepancy.`);
+    showToast(`⚠ Clarification requested: Field agent notified. Status: Clarification Required.`);
 
     if (inspectedResult?.id === resultId) {
       setInspectedResult((prev) =>
         prev
           ? {
             ...prev,
-            status: 'REJECTED',
+            status: 'CLARIFICATION_REQUIRED',
             has_mathematical_discrepancy: true,
             discrepancy_explanation: finalReason,
             reviewer_notes: rejectionNotes.trim() || null,
@@ -238,17 +220,18 @@ export function ReviewDeskView({
     ? results.filter((r) => resolveResultLgaId(r) === assignedLgaId)
     : results;
 
-  // Counts for tabs and 4-stat metric strip (scoped to Reviewer's LGA)
+  // Counts for tabs and stat metric strip (scoped to Reviewer's LGA)
   const pendingCount = scopedResults.filter(
-    (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !hasMathMismatch(r)
+    (r) => r.verification_level === 'AGENT_REPORTED' && r.status !== 'REJECTED' && !hasMathMismatch(r) && r.status !== 'CLARIFICATION_REQUIRED'
   ).length;
   const certifiedCount = scopedResults.filter(
     (r) => r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED'
   ).length;
   const discrepancyCount = scopedResults.filter(
-    (r) => hasMathMismatch(r) && r.status !== 'REJECTED'
+    (r) => hasMathMismatch(r) && r.status !== 'REJECTED' && r.status !== 'CLARIFICATION_REQUIRED'
   ).length;
   const rejectedCount = scopedResults.filter((r) => r.status === 'REJECTED').length;
+  const clarificationCount = scopedResults.filter((r) => r.status === 'CLARIFICATION_REQUIRED').length;
 
   // PU coverage: how many PUs in the reviewer's LGA have at least one return
   const totalPUsInLga = OYO_POLLING_UNITS.filter((pu) => pu.lga_id === assignedLgaId).length;
@@ -259,13 +242,15 @@ export function ReviewDeskView({
   const filteredResults = scopedResults.filter((r) => {
     // Tab filter
     if (activeTab === 'PENDING') {
-      if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || hasMathMismatch(r)) {
+      if (r.verification_level === 'PUBLISHED' || r.status === 'PUBLISHED' || r.status === 'REJECTED' || hasMathMismatch(r) || r.status === 'CLARIFICATION_REQUIRED') {
         return false;
       }
+    } else if (activeTab === 'CLARIFICATION') {
+      if (r.status !== 'CLARIFICATION_REQUIRED') return false;
     } else if (activeTab === 'CERTIFIED') {
       if (r.verification_level !== 'PUBLISHED' && r.status !== 'PUBLISHED') return false;
     } else if (activeTab === 'DISCREPANCY') {
-      if (!hasMathMismatch(r) || r.status === 'REJECTED') return false;
+      if (!hasMathMismatch(r) || r.status === 'REJECTED' || r.status === 'CLARIFICATION_REQUIRED') return false;
     } else if (activeTab === 'REJECTED') {
       if (r.status !== 'REJECTED') return false;
     }
@@ -483,7 +468,7 @@ export function ReviewDeskView({
               Clarification Sent
             </div>
             <div style={{ fontSize: 24, fontWeight: 800, color: '#B45309', marginTop: 4, letterSpacing: '-0.02em' }}>
-              {rejectedCount}
+              {clarificationCount}
             </div>
             <div style={{ fontSize: 11.5, color: 'var(--text-secondary)', marginTop: 2 }}>
               Awaiting agent re-submission
@@ -538,8 +523,9 @@ export function ReviewDeskView({
         {[
           { id: 'ALL', label: `All Submissions (${results.length})` },
           { id: 'PENDING', label: `Awaiting Audit (${pendingCount})` },
+          { id: 'CLARIFICATION', label: `Clarification Sent (${clarificationCount})` },
           { id: 'DISCREPANCY', label: `Math Discrepancies (${discrepancyCount})` },
-          { id: 'REJECTED', label: `Clarification Sent (${rejectedCount})` },
+          { id: 'REJECTED', label: `Rejected (${rejectedCount})` },
           { id: 'CERTIFIED', label: `Certified & Published (${certifiedCount})` },
         ].map((tab) => {
           const isActive = activeTab === tab.id;
@@ -1485,6 +1471,53 @@ export function ReviewDeskView({
                 {inspectedResult.device_timestamp
                   ? new Date(inspectedResult.device_timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
                   : 'On-site'}
+              </div>
+            </div>
+
+            {/* Revision & Clarification History */}
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>
+                Revision &amp; Clarification Trail
+              </div>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, backgroundColor: '#FAF8F2', borderRadius: 8, padding: 12, border: '1px solid #ECE6DC' }}>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Revision</div>
+                  <div style={{ fontSize: 14, fontWeight: 800, fontFamily: "'JetBrains Mono', monospace" }}>{inspectedResult.revision_number}</div>
+                </div>
+                <div>
+                  <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Status</div>
+                  <div style={{ fontSize: 13, fontWeight: 700, color: inspectedResult.status === 'CLARIFICATION_REQUIRED' ? '#B45309' : 'var(--text-primary)' }}>{inspectedResult.status}</div>
+                </div>
+                {inspectedResult.previous_revision_id && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Previous Revision</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace", color: 'var(--text-muted)' }}>{inspectedResult.previous_revision_id}</div>
+                  </div>
+                )}
+                {inspectedResult.clarification_requested_at && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Clarification Requested</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#B45309' }}>{new Date(inspectedResult.clarification_requested_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  </div>
+                )}
+                {inspectedResult.clarification_requested_by && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Requested By</div>
+                    <div style={{ fontSize: 12, fontWeight: 700 }}>{inspectedResult.clarification_requested_by}</div>
+                  </div>
+                )}
+                {inspectedResult.clarification_response && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Agent Response</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, color: '#15803D' }}>{inspectedResult.clarification_response}</div>
+                  </div>
+                )}
+                {inspectedResult.clarification_responded_at && (
+                  <div>
+                    <div style={{ fontSize: 10, color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.05em' }}>Responded At</div>
+                    <div style={{ fontSize: 12, fontWeight: 700, fontFamily: "'JetBrains Mono', monospace" }}>{new Date(inspectedResult.clarification_responded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</div>
+                  </div>
+                )}
               </div>
             </div>
 

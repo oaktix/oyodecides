@@ -731,6 +731,9 @@ export const SupabaseDataService = {
     agent?: any;
     source?: 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
     agent_phone?: string | null;
+    previous_revision_id?: string | null;
+    revision_number?: number;
+    clarification_response?: string | null;
   }): Promise<any> {
     const resultId = resultData.id || `res-${Date.now()}-${resultData.polling_unit_id}`;
     const registeredVoters = resultData.polling_unit?.registered_voters ?? null;
@@ -738,6 +741,10 @@ export const SupabaseDataService = {
     const valid = resultData.valid_votes ?? 0;
     const invalid = resultData.invalid_votes ?? 0;
     const totalCast = resultData.total_votes_cast ?? 0;
+
+    const isClarificationResubmit = Boolean(resultData.previous_revision_id);
+    const previousRevision = resultData.previous_revision_id || null;
+    const nextRevisionNumber = (resultData.revision_number || 1);
 
     const accreditedExceedsRegistered = registeredVoters != null && accredited > registeredVoters;
     const votesExceedAccredited = valid + invalid > accredited;
@@ -764,7 +771,7 @@ export const SupabaseDataService = {
                 ? 'BVAS accredited voters count is 0 or missing.'
                 : null;
 
-      const newResult: Result = {
+    const newResult: Result = {
       id: resultId,
       idempotency_key: `idem-${resultId}`,
       agent_id: resultData.agent_id,
@@ -788,10 +795,10 @@ export const SupabaseDataService = {
       location_available: false,
       device_timestamp: new Date().toISOString(),
       server_received_at: new Date().toISOString(),
-      status: hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED',
+      status: isClarificationResubmit ? 'SUBMITTED' : (hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED'),
       verification_level: 'AGENT_REPORTED',
       has_mathematical_discrepancy: hasMathMismatch,
-      discrepancy_explanation: discrepancyExplanation,
+      discrepancy_explanation: isClarificationResubmit ? null : discrepancyExplanation,
       is_consistent_with_other_agents: true,
       ai_analysis: {
         ocr_match: true,
@@ -811,9 +818,11 @@ export const SupabaseDataService = {
       reviewed_at: null,
       published_at: null,
       published_by: null,
-      revision_number: 1,
+      revision_number: nextRevisionNumber,
       is_latest_revision: true,
-      previous_revision_id: null,
+      previous_revision_id: previousRevision,
+      clarification_response: resultData.clarification_response ?? null,
+      clarification_responded_at: isClarificationResubmit ? new Date().toISOString() : null,
       sync_status: 'SYNCED',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
@@ -848,5 +857,138 @@ export const SupabaseDataService = {
       }
     }
     return newResult;
+  },
+
+  // ============================================================
+  // CLARIFICATION WORKFLOW
+  // ============================================================
+  async requestClarification(params: {
+    resultId: string;
+    reason: string;
+    notes?: string | null;
+    requestedBy?: string | null;
+    agentPhone?: string | null;
+    puName?: string | null;
+  }): Promise<any> {
+    const now = new Date().toISOString();
+    try {
+      const { data, error } = await supabase
+        .from('results')
+        .update({
+          status: 'CLARIFICATION_REQUIRED',
+          has_mathematical_discrepancy: true,
+          discrepancy_explanation: params.reason,
+          reviewer_notes: params.notes ?? null,
+          clarification_requested_at: now,
+          clarification_requested_by: params.requestedBy ?? null,
+          updated_at: now,
+        })
+        .eq('id', params.resultId)
+        .select()
+        .single();
+
+      if (!error && data) {
+        // Mark older revisions of this PU as not latest
+        try {
+          await supabase
+            .from('results')
+            .update({ is_latest_revision: false, updated_at: now })
+            .eq('polling_unit_id', (data as any).polling_unit_id)
+            .neq('id', params.resultId);
+        } catch { }
+      }
+
+      // Always notify the agent regardless of submission source
+      if (params.agentPhone) {
+        try {
+          await fetch('/api/whatsapp/notify', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              phone: params.agentPhone,
+              puName: params.puName || 'Polling Unit',
+              reason: params.reason,
+              reviewerNotes: params.notes ?? null,
+            }),
+          }).catch((err) => console.warn('[requestClarification] WhatsApp notify failed:', err));
+        } catch { }
+      }
+
+      // Broadcast live event so online agents receive it regardless of source
+      try {
+        if (typeof window !== 'undefined') {
+          fetch('/api/results/live-feed', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              action: 'CLARIFICATION_REQUESTED',
+              resultId: params.resultId,
+              reason: params.reason,
+              notes: params.notes ?? null,
+              timestamp: now,
+            }),
+          }).catch(() => {});
+        }
+      } catch { }
+
+      // Auto-escalate after 10 minutes if the agent has not responded
+      try {
+        setTimeout(async () => {
+          try {
+            const stored = localStorage.getItem('oyo_election_monitor_results_v4');
+            if (stored) {
+              const list: Result[] = JSON.parse(stored);
+              const result = list.find((r) => r.id === params.resultId);
+              if (result && result.status === 'CLARIFICATION_REQUIRED' && !result.clarification_escalated_at) {
+                const escalatedAt = new Date().toISOString();
+                const updated = list.map((r) =>
+                  r.id === params.resultId
+                    ? {
+                      ...r,
+                      clarification_escalated_at: escalatedAt,
+                      clarification_escalated_to: 'supervisor',
+                      updated_at: escalatedAt,
+                    }
+                    : r
+                );
+                localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updated));
+
+                // Sync escalation to server
+                try {
+                  await supabase
+                    .from('results')
+                    .update({
+                      clarification_escalated_at: escalatedAt,
+                      clarification_escalated_to: 'supervisor',
+                      updated_at: escalatedAt,
+                    })
+                    .eq('id', params.resultId);
+                } catch { }
+
+                // Broadcast escalation event
+                if (typeof window !== 'undefined') {
+                  fetch('/api/results/live-feed', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      action: 'CLARIFICATION_ESCALATED',
+                      resultId: params.resultId,
+                      reason: params.reason,
+                      escalatedAt,
+                      escalatedTo: 'supervisor',
+                    }),
+                  }).catch(() => {});
+                }
+              }
+            }
+          } catch { }
+        }, 10 * 60 * 1000);
+      } catch { }
+
+      if (!error && data) return data;
+    } catch (err) {
+      console.warn('Supabase requestClarification error:', err);
+    }
+    return null;
   },
 };

@@ -71,7 +71,7 @@ export function FieldAgentApp({
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
-  const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string } | null>(null);
+  const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string; resultId?: string; revisionNumber?: number } | null>(null);
 
   // Assigned elections for this PU agent (selector only shown if 2+ election types are assigned)
   const assignedElections = React.useMemo(() => {
@@ -275,11 +275,13 @@ export function FieldAgentApp({
 
   useEffect(() => {
     const unsub = subscribeToLiveEvents((event) => {
-      if (event.type === 'SUBMISSION_REJECTED') {
+      if (event.type === 'SUBMISSION_REJECTED' || event.type === 'CLARIFICATION_REQUESTED') {
         const payload = event.payload || {};
         setRejectionNotice({
           reason: payload.reason || 'Rejection reported by Review Desk',
           notes: payload.notes,
+          resultId: payload.resultId,
+          revisionNumber: payload.revisionNumber,
         });
         setActiveTab('results');
         // EC8A photographic record is sealed and immutable to avoid fraud; agent can only revise tallies
@@ -475,7 +477,7 @@ export function FieldAgentApp({
     e.preventDefault();
     setIsSubmitting(true);
     const key = `agent-res-${Date.now()}`;
-    const payload = {
+    const payload: any = {
       agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
       polling_unit_id: activePu.id,
       accredited_voters: accreditedVoters,
@@ -490,6 +492,12 @@ export function FieldAgentApp({
       submission_selfie_url: submissionSelfieUrl,
       device_timestamp: new Date().toISOString(),
     };
+
+    // When resubmitting after a clarification request, chain the revision
+    if (rejectionNotice?.resultId) {
+      payload.previous_revision_id = rejectionNotice.resultId;
+      payload.revision_number = (rejectionNotice.revisionNumber || 1) + 1;
+    }
 
     if (!isOnline) {
       await enqueueSubmission({
@@ -577,6 +585,9 @@ export function FieldAgentApp({
     } as any as Result;
 
     addResult(submittedResult);
+
+    // Clear clarification notice once the agent has resubmitted
+    setRejectionNotice(null);
 
     setIsSubmitting(false);
     setSubmittedReceipt({
