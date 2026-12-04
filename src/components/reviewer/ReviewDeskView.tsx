@@ -1435,23 +1435,22 @@ export function ReviewDeskView({
             backgroundColor: 'rgba(0,0,0,0.55)',
             backdropFilter: 'blur(4px)',
             display: 'flex',
-            alignItems: 'center',
+            alignItems: 'flex-start',
             justifyContent: 'center',
-            padding: 16,
+            padding: 0,
           }}
           onClick={() => setInspectedResult(null)}
         >
           <div
             style={{
               backgroundColor: '#FFFFFF',
-              width: '100%',
-              maxWidth: 760,
-              maxHeight: '90dvh',
+              width: '100vw',
+              maxHeight: '100dvh',
               overflowY: 'auto',
-              padding: '24px clamp(16px, 4vw, 28px)',
-              borderRadius: 22,
-              border: '1px solid #ECE6DC',
-              boxShadow: '0 24px 60px rgba(0,0,0,0.22)',
+              padding: '16px clamp(8px, 3vw, 20px)',
+              borderRadius: 0,
+              border: 'none',
+              boxShadow: 'none',
               display: 'flex',
               flexDirection: 'column',
             }}

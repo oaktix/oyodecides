@@ -291,7 +291,21 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     const unsubscribe = subscribeToLiveEvents((event: LiveSyncEvent) => {
       switch (event.type) {
         case 'RESULTS_UPDATED':
-          if (event.payload) setResults(event.payload);
+          if (Array.isArray(event.payload)) {
+            setResults((prev) => {
+              const next = [...prev];
+              for (const inc of event.payload) {
+                const idx = next.findIndex((r) => r.id === inc.id);
+                if (idx === -1) {
+                  next.unshift(inc);
+                } else {
+                  next[idx] = { ...next[idx], ...inc, updated_at: inc.updated_at || next[idx].updated_at };
+                }
+              }
+              saveToStorage(STORAGE_KEYS.RESULTS, next);
+              return next;
+            });
+          }
           break;
         case 'ELECTIONS_UPDATED':
           if (event.payload) setElections(event.payload);
@@ -363,10 +377,18 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
     function applyDeltaResults(incoming: Result[] | null) {
       if (!Array.isArray(incoming) || incoming.length === 0) return;
-      setResults(() => {
-        const result = [...incoming];
-        saveToStorage(STORAGE_KEYS.RESULTS, result);
-        return result;
+      setResults((prev) => {
+        const next = [...prev];
+        for (const inc of incoming) {
+          const idx = next.findIndex((r) => r.id === inc.id);
+          if (idx === -1) {
+            next.unshift(inc);
+          } else {
+            next[idx] = { ...next[idx], ...inc, updated_at: inc.updated_at || next[idx].updated_at };
+          }
+        }
+        saveToStorage(STORAGE_KEYS.RESULTS, next);
+        return next;
       });
     }
 
