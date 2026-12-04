@@ -106,6 +106,36 @@ export async function POST(req: NextRequest) {
       });
     }
 
+    if (body.action === 'CLARIFICATION_REQUESTED' && body.resultId) {
+      const updated = updateServerResult(body.resultId, {
+        status: 'CLARIFICATION_REQUIRED',
+        has_mathematical_discrepancy: true,
+        discrepancy_explanation: body.reason ?? null,
+        reviewer_notes: body.notes ?? null,
+        clarification_requested_at: body.timestamp,
+        clarification_requested_by: body.requestedBy ?? null,
+        updated_at: body.timestamp,
+      });
+      return NextResponse.json({
+        success: true,
+        updated,
+        timestamp: getLastUpdateTimestamp(),
+      });
+    }
+
+    if (body.action === 'CLARIFICATION_ESCALATED' && body.resultId) {
+      const updated = updateServerResult(body.resultId, {
+        clarification_escalated_at: body.escalatedAt,
+        clarification_escalated_to: body.escalatedTo ?? 'supervisor',
+        updated_at: body.escalatedAt,
+      });
+      return NextResponse.json({
+        success: true,
+        updated,
+        timestamp: getLastUpdateTimestamp(),
+      });
+    }
+
     return NextResponse.json({ error: 'Invalid action or payload' }, { status: 400 });
   } catch (err) {
     const details = err instanceof Error ? err.message : 'Unknown error';

@@ -311,6 +311,42 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         case 'LGA_STATUS_UPDATED':
           if (event.payload) setLgaStatuses(event.payload);
           break;
+        case 'CLARIFICATION_REQUESTED':
+          if (event.payload && event.payload.resultId) {
+            setResults((prev) =>
+              prev.map((r) =>
+                r.id === event.payload.resultId
+                  ? {
+                      ...r,
+                      status: 'CLARIFICATION_REQUIRED',
+                      has_mathematical_discrepancy: true,
+                      discrepancy_explanation: event.payload.reason ?? null,
+                      reviewer_notes: event.payload.notes ?? null,
+                      clarification_requested_at: event.payload.timestamp,
+                      clarification_requested_by: event.payload.requestedBy ?? null,
+                      updated_at: event.payload.timestamp,
+                    }
+                  : r
+              )
+            );
+          }
+          break;
+        case 'CLARIFICATION_ESCALATED':
+          if (event.payload && event.payload.resultId) {
+            setResults((prev) =>
+              prev.map((r) =>
+                r.id === event.payload.resultId
+                  ? {
+                      ...r,
+                      clarification_escalated_at: event.payload.escalatedAt,
+                      clarification_escalated_to: event.payload.escalatedTo ?? 'supervisor',
+                      updated_at: event.payload.escalatedAt,
+                    }
+                  : r
+              )
+            );
+          }
+          break;
       }
     });
 

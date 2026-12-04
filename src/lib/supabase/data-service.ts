@@ -896,6 +896,32 @@ export const SupabaseDataService = {
             .eq('polling_unit_id', (data as any).polling_unit_id)
             .neq('id', params.resultId);
         } catch { }
+
+        // Update localStorage cache for immediate consistency so the result
+        // appears in the Clarification Sent filter without a page reload
+        if (typeof window !== 'undefined') {
+          try {
+            const stored = localStorage.getItem('oyo_election_monitor_results_v4');
+            if (stored) {
+              const list: Result[] = JSON.parse(stored);
+              const updated = list.map((r) =>
+                r.id === params.resultId
+                  ? {
+                      ...r,
+                      status: 'CLARIFICATION_REQUIRED',
+                      has_mathematical_discrepancy: true,
+                      discrepancy_explanation: params.reason,
+                      reviewer_notes: params.notes ?? null,
+                      clarification_requested_at: now,
+                      clarification_requested_by: params.requestedBy ?? null,
+                      updated_at: now,
+                    }
+                  : r
+              );
+              localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updated));
+            }
+          } catch { }
+        }
       }
 
       // Always notify the agent regardless of submission source
