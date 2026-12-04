@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
+import type { Result, ReportStatus } from '@/types';
 import {
   getAllResults,
   getLastUpdateTimestamp,
@@ -8,6 +10,43 @@ import {
 } from '@/lib/results/server-store';
 
 export const dynamic = 'force-dynamic';
+
+const supabaseAdmin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL!,
+  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+);
+
+const SETTINGS_KEY = 'live_submitted_results';
+
+async function readStoredResults(): Promise<Result[]> {
+  const { data, error } = await supabaseAdmin
+    .from('system_settings')
+    .select('value')
+    .eq('key', SETTINGS_KEY)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return Array.isArray(data?.value) ? (data.value as Result[]) : [];
+}
+
+async function writeStoredResults(results: Result[]): Promise<void> {
+  const { error } = await supabaseAdmin.from('system_settings').upsert(
+    {
+      key: SETTINGS_KEY,
+      value: results,
+      description: 'Live Form EC8A results submitted by Polling Unit Agents',
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'key' },
+  );
+
+  if (error) {
+    throw error;
+  }
+}
 
 export async function GET(req: NextRequest) {
   const url = new URL(req.url);
@@ -107,7 +146,7 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'CLARIFICATION_REQUESTED' && body.resultId) {
-      const updated = updateServerResult(body.resultId, {
+      let updated = updateServerResult(body.resultId, {
         status: 'CLARIFICATION_REQUIRED',
         has_mathematical_discrepancy: true,
         discrepancy_explanation: body.reason ?? null,
@@ -116,6 +155,34 @@ export async function POST(req: NextRequest) {
         clarification_requested_by: body.requestedBy ?? null,
         updated_at: body.timestamp,
       });
+
+      // Fallback: if result not in server-store memory, sync from persistent store
+      if (!updated) {
+        try {
+          const stored = await readStoredResults();
+          const idx = stored.findIndex((r) => r.id === body.resultId);
+          if (idx !== -1) {
+            const patched = {
+              ...stored[idx],
+              status: 'CLARIFICATION_REQUIRED' as ReportStatus,
+              has_mathematical_discrepancy: true,
+              discrepancy_explanation: body.reason ?? null,
+              reviewer_notes: body.notes ?? null,
+              clarification_requested_at: body.timestamp,
+              clarification_requested_by: body.requestedBy ?? null,
+              updated_at: body.timestamp,
+            };
+            const next = [...stored];
+            next[idx] = patched;
+            await writeStoredResults(next);
+            addIncomingResults([patched]);
+            updated = patched;
+          }
+        } catch {
+          // Silent fallback failure
+        }
+      }
+
       return NextResponse.json({
         success: true,
         updated,
@@ -124,11 +191,35 @@ export async function POST(req: NextRequest) {
     }
 
     if (body.action === 'CLARIFICATION_ESCALATED' && body.resultId) {
-      const updated = updateServerResult(body.resultId, {
+      let updated = updateServerResult(body.resultId, {
         clarification_escalated_at: body.escalatedAt,
         clarification_escalated_to: body.escalatedTo ?? 'supervisor',
         updated_at: body.escalatedAt,
       });
+
+      // Fallback: sync escalation to persistent store
+      if (!updated) {
+        try {
+          const stored = await readStoredResults();
+          const idx = stored.findIndex((r) => r.id === body.resultId);
+          if (idx !== -1) {
+            const patched = {
+              ...stored[idx],
+              clarification_escalated_at: body.escalatedAt,
+              clarification_escalated_to: body.escalatedTo ?? 'supervisor',
+              updated_at: body.escalatedAt,
+            };
+            const next = [...stored];
+            next[idx] = patched;
+            await writeStoredResults(next);
+            addIncomingResults([patched]);
+            updated = patched;
+          }
+        } catch {
+          // Silent fallback failure
+        }
+      }
+
       return NextResponse.json({
         success: true,
         updated,

@@ -31,7 +31,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4134,
@@ -134,7 +134,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3897,
@@ -237,7 +237,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4365,
@@ -340,7 +340,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3863,
@@ -443,7 +443,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3713,
@@ -546,7 +546,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4001,
@@ -649,7 +649,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4333,
@@ -752,7 +752,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4108,
@@ -855,7 +855,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3955,
@@ -958,7 +958,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3542,
@@ -1061,7 +1061,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3911,
@@ -1164,7 +1164,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3671,
@@ -1267,7 +1267,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3396,
@@ -1370,7 +1370,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3726,
@@ -1473,7 +1473,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3453,
@@ -1576,7 +1576,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5329,
@@ -1679,7 +1679,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4873,
@@ -1782,7 +1782,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5203,
@@ -1885,7 +1885,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4538,
@@ -1988,7 +1988,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4904,
@@ -2091,7 +2091,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4664,
@@ -2194,7 +2194,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5063,
@@ -2297,7 +2297,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5294,
@@ -2400,7 +2400,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5039,
@@ -2503,7 +2503,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5919,
@@ -2606,7 +2606,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5775,
@@ -2709,7 +2709,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.6036,
@@ -2812,7 +2812,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8174,
@@ -2915,7 +2915,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.7715,
@@ -3018,7 +3018,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8054,
@@ -3121,7 +3121,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5447,
@@ -3224,7 +3224,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5081,
@@ -3327,7 +3327,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.5306,
@@ -3430,7 +3430,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8333,
@@ -3533,7 +3533,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8708,
@@ -3636,7 +3636,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8471,
@@ -3739,7 +3739,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3623,
@@ -3842,7 +3842,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3935,
@@ -3945,7 +3945,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3587,
@@ -4048,7 +4048,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4862,
@@ -4151,7 +4151,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4442,
@@ -4254,7 +4254,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.4877,
@@ -4357,7 +4357,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0914,
@@ -4460,7 +4460,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0584,
@@ -4563,7 +4563,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0938,
@@ -4666,7 +4666,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.1885,
@@ -4769,7 +4769,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.2347,
@@ -4872,7 +4872,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.202,
@@ -4975,7 +4975,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3116,
@@ -5078,7 +5078,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.2879,
@@ -5181,7 +5181,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.3245,
@@ -5284,7 +5284,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8482,
@@ -5387,7 +5387,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8731,
@@ -5490,7 +5490,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8377,
@@ -5593,7 +5593,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8225,
@@ -5696,7 +5696,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8387,
@@ -5799,7 +5799,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.8033,
@@ -5902,7 +5902,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1552,
@@ -6005,7 +6005,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1273,
@@ -6108,7 +6108,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.142,
@@ -6211,7 +6211,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.5782,
@@ -6314,7 +6314,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.562,
@@ -6417,7 +6417,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.5902,
@@ -6520,7 +6520,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.9317,
@@ -6623,7 +6623,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.9068,
@@ -6726,7 +6726,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.9443,
@@ -6829,7 +6829,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.9499,
@@ -6932,7 +6932,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.9781,
@@ -7035,7 +7035,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 7.9712,
@@ -7138,7 +7138,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1835,
@@ -7241,7 +7241,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1601,
@@ -7344,7 +7344,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1883,
@@ -7447,7 +7447,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0083,
@@ -7550,7 +7550,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0428,
@@ -7653,7 +7653,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0197,
@@ -7756,7 +7756,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0612,
@@ -7859,7 +7859,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0378,
@@ -7962,7 +7962,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.0213,
@@ -8065,7 +8065,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1612,
@@ -8168,7 +8168,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1243,
@@ -8271,7 +8271,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1198,
@@ -8374,7 +8374,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1131,
@@ -8477,7 +8477,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1392,
@@ -8580,7 +8580,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.1164,
@@ -8683,7 +8683,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.8464,
@@ -8786,7 +8786,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.8107,
@@ -8889,7 +8889,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.8347,
@@ -8992,7 +8992,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.7554,
@@ -9095,7 +9095,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.7311,
@@ -9198,7 +9198,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.7674,
@@ -9301,7 +9301,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.3577,
@@ -9404,7 +9404,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.3937,
@@ -9507,7 +9507,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.361,
@@ -9610,7 +9610,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.6661,
@@ -9713,7 +9713,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.6421,
@@ -9816,7 +9816,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.6781,
@@ -9919,7 +9919,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.6742,
@@ -10022,7 +10022,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.661,
@@ -10125,7 +10125,7 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     selfie_cloudinary_id: null,
     morning_selfie_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-agent-selfie.jpg',
     morning_selfie_cloudinary_id: null,
-    result_sheet_url: 'https://res.cloudinary.com/oyodecides/image/upload/v1/review/sample-form-ec8a.jpg',
+    result_sheet_url: '/form ec8a.jpg',
     result_sheet_cloudinary_id: null,
 
     latitude: 8.6886,
@@ -10210,3 +10210,4 @@ export const REVIEW_SEED_RESULTS: Result[] = [  {
     },
   },
 ];
+

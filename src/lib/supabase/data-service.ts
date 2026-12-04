@@ -921,6 +921,28 @@ export const SupabaseDataService = {
               localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updated));
             }
           } catch { }
+
+          // Also update system_settings.live_submitted_results so fetchResults()
+          // returns the clarified status on the next load (reviewer dashboard)
+          try {
+            await fetch('/api/results/store', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                action: 'update',
+                id: params.resultId,
+                updates: {
+                  status: 'CLARIFICATION_REQUIRED',
+                  has_mathematical_discrepancy: true,
+                  discrepancy_explanation: params.reason,
+                  reviewer_notes: params.notes ?? null,
+                  clarification_requested_at: now,
+                  clarification_requested_by: params.requestedBy ?? null,
+                  updated_at: now,
+                },
+              }),
+            }).catch((err) => console.warn('[requestClarification] store update failed:', err));
+          } catch { }
         }
       }
 

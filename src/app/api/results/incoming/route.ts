@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createClient } from '@supabase/supabase-js';
 import { Result, ResultEntry, ElectionType, ReportStatus, VerificationLevel, PollingUnit, Candidate, Party } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES, MOCK_CANDIDATES } from '@/data/oyo-data';
 import { getCandidatesForElectionType, resolvePartyAndCandidate } from '@/data/authoritative-candidates';
-import { createClient } from '@/lib/supabase/server';
+import { createClient as createServerClient } from '@/lib/supabase/server';
 import { addIncomingResults } from '@/lib/results/server-store';
 
 export interface IncomingPUResultPayload {
@@ -214,7 +215,7 @@ export async function POST(req: NextRequest) {
 
       // 5. If Supabase is active, persist to database
       try {
-        const supabase = await createClient();
+        const supabase = await createServerClient();
         if (supabase) {
           await supabase.from('results').insert({
             id: resultRecord.id,
@@ -255,6 +256,27 @@ export async function POST(req: NextRequest) {
     // Broadcast newly ingested results to all live clients across the website in real time
     if (processedResults.length > 0) {
       addIncomingResults(processedResults);
+    }
+
+    // Also persist to system_settings.live_submitted_results so fetchResults() can read them
+    try {
+      const supabaseAdmin = createClient(
+        process.env.NEXT_PUBLIC_SUPABASE_URL!,
+        process.env.SUPABASE_SERVICE_ROLE_KEY!,
+      );
+      const { data: existing } = await supabaseAdmin
+        .from('system_settings')
+        .select('value')
+        .eq('key', 'live_submitted_results')
+        .maybeSingle();
+      const current: Result[] = Array.isArray(existing?.value) ? existing.value : [];
+      const next = [...processedResults, ...current];
+      await supabaseAdmin.from('system_settings').upsert(
+        { key: 'live_submitted_results', value: next, updated_at: new Date().toISOString() },
+        { onConflict: 'key' },
+      );
+    } catch (err) {
+      console.warn('[incoming] failed to persist to system_settings:', err);
     }
 
     return NextResponse.json({

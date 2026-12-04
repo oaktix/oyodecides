@@ -14,7 +14,7 @@
 import type { Result } from '@/types';
 
 const SAMPLE_EC8A_URL =
-  'https://res.cloudinary.com/oyodecides/image/upload/v1/training/sample-form-ec8a.jpg';
+  '/form ec8a.jpg';
 
 const SAMPLE_SELFIE_URL =
   'https://res.cloudinary.com/oyodecides/image/upload/v1/training/sample-agent-selfie.jpg';
@@ -330,3 +330,4 @@ export const TRAINING_RESULTS: Result[] = [
     1020, 951,
   ),
 ];
+

@@ -426,7 +426,10 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
               const updated = (payload as { new: Result | null }).new;
               if (!updated) return;
               setResults((prev) => {
-                const result = prev.map((r) => (r.id === updated.id ? { ...r, ...updated, updated_at: new Date().toISOString() } : r));
+                const idx = prev.findIndex((r) => r.id === updated.id);
+                const result = idx === -1
+                  ? [updated, ...prev]
+                  : prev.map((r) => (r.id === updated.id ? { ...r, ...updated, updated_at: new Date().toISOString() } : r));
                 saveToStorage(STORAGE_KEYS.RESULTS, result);
                 return result;
               });
