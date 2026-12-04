@@ -1,7 +1,5 @@
 'use client';
 
-export const revalidate = 60;
-
 import React from 'react';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public/PublicHeader';
