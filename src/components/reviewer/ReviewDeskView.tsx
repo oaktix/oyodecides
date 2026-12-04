@@ -1574,183 +1574,193 @@ export function ReviewDeskView({
               </div>
             </div>
 
-            {/* Form EC8A Photo Section in Drawer */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <span>Physical Form EC8A Photographic Evidence</span>
-                {inspectedResult.result_sheet_url && (
-                  <button
-                    type="button"
+            {/* Side-by-Side: Form EC8A Photo | Results & Arithmetic */}
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20, marginBottom: 20 }}>
+              {/* Left Column: Physical Form EC8A Photographic Evidence */}
+              <div className="flex flex-col gap-12">
+                <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span>Physical Form EC8A Photographic Evidence</span>
+                  {inspectedResult.result_sheet_url && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setViewImageResult(inspectedResult);
+                        setImageZoom(1);
+                      }}
+                      style={{
+                        border: 'none',
+                        background: 'none',
+                        color: 'var(--color-mustard, #C99A27)',
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      Open Full Zoom ↗
+                    </button>
+                  )}
+                </div>
+
+                {inspectedResult.result_sheet_url ? (
+                  <div
+                    style={{
+                      borderRadius: 12,
+                      border: '1px solid #ECE6DC',
+                      overflow: 'hidden',
+                      minHeight: 260,
+                      backgroundColor: '#F8FAFC',
+                      textAlign: 'center',
+                      cursor: 'pointer',
+                    }}
                     onClick={() => {
                       setViewImageResult(inspectedResult);
                       setImageZoom(1);
                     }}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={inspectedResult.result_sheet_url}
+                      alt="Form EC8A Preview"
+                      style={{
+                        maxHeight: 'none',
+                        width: '100%',
+                        maxWidth: '100%',
+                        objectFit: 'contain',
+                        display: 'block',
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <div
                     style={{
-                      border: 'none',
-                      background: 'none',
-                      color: 'var(--color-mustard, #C99A27)',
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                      cursor: 'pointer',
+                      padding: 24,
+                      textAlign: 'center',
+                      backgroundColor: '#F8FAFC',
+                      borderRadius: 12,
+                      border: '1px dashed #CBD5E1',
+                      color: 'var(--text-muted)',
+                      fontSize: 12,
+                      minHeight: 260,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
-                    Open Full Zoom ↗
-                  </button>
+                    No Form EC8A sheet attached. Waiting for agent upload.
+                  </div>
                 )}
               </div>
 
-              {inspectedResult.result_sheet_url ? (
+              {/* Right Column: Arithmetic Reconciliation + Candidate Breakdown */}
+              <div className="flex flex-col gap-16">
+                {/* Arithmetic Reconciliation Card */}
                 <div
                   style={{
-                    borderRadius: 12,
-                    border: '1px solid #ECE6DC',
-                    overflow: 'hidden',
-                    maxHeight: 220,
-                    backgroundColor: '#F8FAFC',
-                    textAlign: 'center',
-                    cursor: 'pointer',
-                  }}
-                  onClick={() => {
-                    setViewImageResult(inspectedResult);
-                    setImageZoom(1);
+                    borderRadius: 16,
+                    backgroundColor: hasMathMismatch(inspectedResult) ? '#FEF2F2' : '#F0FDF4',
+                    border: `2px solid ${hasMathMismatch(inspectedResult) ? '#DC2626' : '#BBF7D0'}`,
+                    padding: 16,
                   }}
                 >
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={inspectedResult.result_sheet_url}
-                    alt="Form EC8A Preview"
-                    style={{
-                      maxHeight: 220,
-                      width: 'auto',
-                      maxWidth: '100%',
-                      objectFit: 'contain',
-                    }}
-                  />
-                </div>
-              ) : (
-                <div
-                  style={{
-                    padding: 24,
-                    textAlign: 'center',
-                    backgroundColor: '#F8FAFC',
-                    borderRadius: 12,
-                    border: '1px dashed #CBD5E1',
-                    color: 'var(--text-muted)',
-                    fontSize: 12,
-                  }}
-                >
-                  No Form EC8A sheet attached. Waiting for agent upload.
-                </div>
-              )}
-            </div>
-
-            {/* Arithmetic Reconciliation Card */}
-            <div
-              style={{
-                borderRadius: 16,
-                backgroundColor: hasMathMismatch(inspectedResult) ? '#FEF2F2' : '#F0FDF4',
-                border: `2px solid ${hasMathMismatch(inspectedResult) ? '#DC2626' : '#BBF7D0'}`,
-                padding: 16,
-                marginBottom: 20,
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
-                {hasMathMismatch(inspectedResult) ? (
-                  <IconAlertTriangle size={18} style={{ color: '#DC2626' }} />
-                ) : (
-                  <IconCheckCircle size={18} style={{ color: '#16A34A' }} />
-                )}
-                <span
-                  style={{
-                    fontSize: 13,
-                    fontWeight: 800,
-                    color: hasMathMismatch(inspectedResult) ? '#991B1B' : '#166534',
-                  }}
-                >
-                  {hasMathMismatch(inspectedResult)
-                    ? 'Arithmetic Mismatch Detected'
-                    : 'BVAS & Arithmetic Reconciled'}
-                </span>
-              </div>
-
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 8, marginTop: 10 }}>
-                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Accredited (BVAS)</div>
-                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
-                    {inspectedResult.accredited_voters || '—'}
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+                    {hasMathMismatch(inspectedResult) ? (
+                      <IconAlertTriangle size={18} style={{ color: '#DC2626' }} />
+                    ) : (
+                      <IconCheckCircle size={18} style={{ color: '#16A34A' }} />
+                    )}
+                    <span
+                      style={{
+                        fontSize: 13,
+                        fontWeight: 800,
+                        color: hasMathMismatch(inspectedResult) ? '#991B1B' : '#166534',
+                      }}
+                    >
+                      {hasMathMismatch(inspectedResult)
+                        ? 'Arithmetic Mismatch Detected'
+                        : 'BVAS & Arithmetic Reconciled'}
+                    </span>
                   </div>
-                </div>
-                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Valid Votes</div>
-                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
-                    {inspectedResult.valid_votes || '—'}
-                  </div>
-                </div>
-                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Invalid Votes</div>
-                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
-                    {inspectedResult.invalid_votes || '—'}
-                  </div>
-                </div>
-                <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
-                  <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Total Cast</div>
-                  <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
-                    {inspectedResult.total_votes_cast || '—'}
-                  </div>
-                </div>
-              </div>
 
-              {inspectedResult.discrepancy_explanation && (
-                <div style={{ fontSize: 12, color: '#DC2626', marginTop: 10, fontWeight: 500 }}>
-                  <strong>Flagged Issue:</strong> {inspectedResult.discrepancy_explanation}
-                </div>
-              )}
-            </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 8, marginTop: 10 }}>
+                    <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Accredited (BVAS)</div>
+                      <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                        {inspectedResult.accredited_voters || '—'}
+                      </div>
+                    </div>
+                    <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Valid Votes</div>
+                      <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                        {inspectedResult.valid_votes || '—'}
+                      </div>
+                    </div>
+                    <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Invalid Votes</div>
+                      <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                        {inspectedResult.invalid_votes || '—'}
+                      </div>
+                    </div>
+                    <div style={{ backgroundColor: '#FFFFFF', padding: 8, borderRadius: 8, textAlign: 'center' }}>
+                      <div style={{ fontSize: 10, color: 'var(--text-muted)' }}>Total Cast</div>
+                      <div className="font-mono" style={{ fontSize: 15, fontWeight: 700 }}>
+                        {inspectedResult.total_votes_cast || '—'}
+                      </div>
+                    </div>
+                  </div>
 
-            {/* Candidate Breakdown */}
-            <div style={{ marginBottom: 20 }}>
-              <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>
-                Party Vote Entries (Transcribed by Agent)
-              </div>
-              <div style={{ borderRadius: 12, border: '1px solid #ECE6DC', overflow: 'hidden' }}>
-                <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
-                  <thead>
-                    <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '1px solid #ECE6DC' }}>
-                      <th style={{ padding: '8px 12px', textAlign: 'left' }}>Party</th>
-                      <th style={{ padding: '8px 12px', textAlign: 'left' }}>Candidate</th>
-                      <th style={{ padding: '8px 12px', textAlign: 'right' }}>Votes</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {(inspectedResult.entries || []).map((e) => {
-                      const party = findParty(e.party_id);
-                      const candidate = findCandidate(e.candidate_id, party?.abbreviation);
-                      return (
-                        <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
-                          <td style={{ padding: '8px 12px', fontWeight: 700 }}>
-                            <span
-                              style={{
-                                padding: '2px 6px',
-                                borderRadius: 4,
-                                backgroundColor: party?.colour || '#1e40af',
-                                color: '#FFFFFF',
-                                fontSize: 10,
-                              }}
-                            >
-                              {party?.abbreviation || 'PARTY'}
-                            </span>
-                          </td>
-                          <td style={{ padding: '8px 12px' }}>
-                            {candidate?.candidateName || 'Flagbearer'}
-                          </td>
-                          <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }} className="font-mono">
-                            {e.votes.toLocaleString()}
-                          </td>
+                  {inspectedResult.discrepancy_explanation && (
+                    <div style={{ fontSize: 12, color: '#DC2626', marginTop: 10, fontWeight: 500 }}>
+                      <strong>Flagged Issue:</strong> {inspectedResult.discrepancy_explanation}
+                    </div>
+                  )}
+                </div>
+
+                {/* Candidate Breakdown */}
+                <div style={{ borderRadius: 12, border: '1px solid #ECE6DC', overflow: 'hidden' }}>
+                  <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8, padding: '10px 12px', backgroundColor: '#FAF8F2', borderBottom: '1px solid #ECE6DC' }}>
+                    Party Vote Entries (Transcribed by Agent)
+                  </div>
+                  <div style={{ padding: '8px 12px' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                      <thead>
+                        <tr style={{ backgroundColor: '#FAF8F2', borderBottom: '1px solid #ECE6DC' }}>
+                          <th style={{ padding: '8px 12px', textAlign: 'left' }}>Party</th>
+                          <th style={{ padding: '8px 12px', textAlign: 'left' }}>Candidate</th>
+                          <th style={{ padding: '8px 12px', textAlign: 'right' }}>Votes</th>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      </thead>
+                      <tbody>
+                        {(inspectedResult.entries || []).map((e) => {
+                          const party = findParty(e.party_id);
+                          const candidate = findCandidate(e.candidate_id, party?.abbreviation);
+                          return (
+                            <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
+                              <td style={{ padding: '8px 12px', fontWeight: 700 }}>
+                                <span
+                                  style={{
+                                    padding: '2px 6px',
+                                    borderRadius: 4,
+                                    backgroundColor: party?.colour || '#1e40af',
+                                    color: '#FFFFFF',
+                                    fontSize: 10,
+                                  }}
+                                >
+                                  {party?.abbreviation || 'PARTY'}
+                                </span>
+                              </td>
+                              <td style={{ padding: '8px 12px' }}>
+                                {candidate?.candidateName || 'Flagbearer'}
+                              </td>
+                              <td style={{ padding: '8px 12px', textAlign: 'right', fontWeight: 700 }} className="font-mono">
+                                {e.votes.toLocaleString()}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
               </div>
             </div>
 
