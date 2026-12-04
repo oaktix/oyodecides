@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import type { Result } from '@/types';
+import { getLastBroadcastTimestamp } from '@/lib/results/server-store';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -42,17 +43,49 @@ async function writeStoredResults(results: Result[]): Promise<void> {
   }
 }
 
-export async function GET() {
+function cacheHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  return {
+    'Cache-Control': 'public, max-age=15, stale-while-revalidate=300',
+    Pragma: 'no-cache',
+    Expires: '0',
+    ...extra,
+  };
+}
+
+export async function GET(req: NextRequest) {
   try {
+    const url = new URL(req.url);
+    const sinceParam = url.searchParams.get('since');
+    const sinceTime = sinceParam ? parseInt(sinceParam, 10) : NaN;
+
     const results = await readStoredResults();
+
+    // Conditional fetch: return only changes since timestamp
+    if (!isNaN(sinceTime)) {
+      const lastBroadcast = getLastBroadcastTimestamp();
+      if (sinceTime >= lastBroadcast) {
+        return NextResponse.json(
+          { updated: false, timestamp: lastBroadcast, changes: [] },
+          { headers: cacheHeaders() },
+        );
+      }
+
+      const changes = results.filter((r) => {
+        const updatedAt = r.updated_at ? new Date(r.updated_at).getTime() : 0;
+        const createdAt = r.created_at ? new Date(r.created_at).getTime() : 0;
+        return Math.max(updatedAt, createdAt) > sinceTime;
+      });
+
+      return NextResponse.json(
+        { updated: true, timestamp: lastBroadcast, changes },
+        { headers: cacheHeaders() },
+      );
+    }
+
     return NextResponse.json(
       { results },
       {
-        headers: {
-          'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate, max-age=0',
-          Pragma: 'no-cache',
-          Expires: '0',
-        },
+        headers: cacheHeaders(),
       },
     );
   } catch (err) {
@@ -74,7 +107,9 @@ export async function POST(request: NextRequest) {
       );
       await writeStoredResults(updated);
       const target = updated.find((r) => r.id === body.id) || null;
-      return NextResponse.json({ result: target, total: updated.length });
+      return NextResponse.json({ result: target, total: updated.length }, {
+        headers: cacheHeaders(),
+      });
     }
 
     if (body?.action === 'submit' && body?.result) {
@@ -86,7 +121,9 @@ export async function POST(request: NextRequest) {
       );
       filtered.unshift(newResult);
       await writeStoredResults(filtered);
-      return NextResponse.json({ result: newResult, total: filtered.length });
+      return NextResponse.json({ result: newResult, total: filtered.length }, {
+        headers: cacheHeaders(),
+      });
     }
 
     return NextResponse.json({ error: 'Invalid action' }, { status: 400 });

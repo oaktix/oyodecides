@@ -5,7 +5,6 @@ import {
   registerSseClient,
   updateServerResult,
   addIncomingResults,
-  broadcastServerEvent,
 } from '@/lib/results/server-store';
 
 export const dynamic = 'force-dynamic';
@@ -28,7 +27,7 @@ export async function GET(req: NextRequest) {
         heartbeatTimer = setInterval(() => {
           try {
             controller.enqueue(new TextEncoder().encode(': heartbeat\n\n'));
-          } catch (e) {
+          } catch {
             if (heartbeatTimer) clearInterval(heartbeatTimer);
           }
         }, 15000);
@@ -57,6 +56,10 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({
         updated: false,
         timestamp: lastUpdated,
+      }, {
+        headers: {
+          'Cache-Control': 'public, max-age=10, stale-while-revalidate=60',
+        },
       });
     }
   }
@@ -67,6 +70,10 @@ export async function GET(req: NextRequest) {
     timestamp: lastUpdated,
     count: results.length,
     results,
+  }, {
+    headers: {
+      'Cache-Control': 'public, max-age=10, stale-while-revalidate=60',
+    },
   });
 }
 
@@ -100,8 +107,9 @@ export async function POST(req: NextRequest) {
     }
 
     return NextResponse.json({ error: 'Invalid action or payload' }, { status: 400 });
-  } catch (err: any) {
-    return NextResponse.json({ error: 'Failed to process update', details: err?.message }, { status: 500 });
+  } catch (err) {
+    const details = err instanceof Error ? err.message : 'Unknown error';
+    return NextResponse.json({ error: 'Failed to process update', details }, { status: 500 });
   }
 }
 

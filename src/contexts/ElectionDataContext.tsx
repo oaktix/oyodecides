@@ -13,7 +13,6 @@ import {
   MOCK_LGA_STATUS_ROWS,
   SiteContent,
   DEFAULT_SITE_CONTENT,
-  MOCK_RESULTS,
   DemoAccount,
   DEMO_ACCOUNTS,
   OYO_LGAS,
@@ -22,7 +21,19 @@ import {
 } from '@/data/oyo-data';
 import { Result, Ward, PollingUnit, LGA } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
+import { createClient } from '@/lib/supabase/client';
 import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
+
+type RealtimeChannel = {
+  on: (event: string, filter: Record<string, unknown>, callback: (payload: unknown) => void) => RealtimeChannel;
+  subscribe: (cb: (status: string) => void) => void;
+  unsubscribe: () => void;
+};
+
+type RealtimeSupabase = {
+  channel: (name: string) => RealtimeChannel;
+  removeChannel: (channel: RealtimeChannel) => void;
+};
 
 export interface AnnouncementItem {
   id: string;
@@ -157,6 +168,14 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [wards, setWards] = useState<Ward[]>(OYO_WARDS);
   const [pollingUnits, setPollingUnits] = useState<PollingUnit[]>(OYO_POLLING_UNITS);
 
+  const saveToStorage = (key: string, data: unknown) => {
+    try {
+      localStorage.setItem(key, JSON.stringify(data));
+    } catch (e) {
+      console.warn('Could not save to localStorage:', e);
+    }
+  };
+
   // Load from localStorage & Supabase
   useEffect(() => {
     try {
@@ -171,32 +190,34 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         localStorage.removeItem(STORAGE_KEYS.ELECTIONS);
       }
 
-      const storedElections = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
-      if (storedElections) setElections(JSON.parse(storedElections));
+      queueMicrotask(() => {
+        const storedElections = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
+        if (storedElections) setElections(JSON.parse(storedElections));
 
-      const storedSelectedElec = localStorage.getItem(STORAGE_KEYS.SELECTED_ELECTION);
-      if (storedSelectedElec) setSelectedElectionId(storedSelectedElec);
+        const storedSelectedElec = localStorage.getItem(STORAGE_KEYS.SELECTED_ELECTION);
+        if (storedSelectedElec) setSelectedElectionId(storedSelectedElec);
 
-      const storedCandidatesMap = localStorage.getItem(STORAGE_KEYS.CANDIDATES_MAP);
-      if (storedCandidatesMap) setCandidatesMap(JSON.parse(storedCandidatesMap));
+        const storedCandidatesMap = localStorage.getItem(STORAGE_KEYS.CANDIDATES_MAP);
+        if (storedCandidatesMap) setCandidatesMap(JSON.parse(storedCandidatesMap));
 
-      const storedParties = localStorage.getItem(STORAGE_KEYS.PARTIES);
-      if (storedParties) setParties(JSON.parse(storedParties));
+        const storedParties = localStorage.getItem(STORAGE_KEYS.PARTIES);
+        if (storedParties) setParties(JSON.parse(storedParties));
 
-      const storedLgaStatuses = localStorage.getItem(STORAGE_KEYS.LGA_STATUSES);
-      if (storedLgaStatuses) setLgaStatuses(JSON.parse(storedLgaStatuses));
+        const storedLgaStatuses = localStorage.getItem(STORAGE_KEYS.LGA_STATUSES);
+        if (storedLgaStatuses) setLgaStatuses(JSON.parse(storedLgaStatuses));
 
-      const storedResults = localStorage.getItem(STORAGE_KEYS.RESULTS);
-      if (storedResults) setResults(JSON.parse(storedResults));
+        const storedResults = localStorage.getItem(STORAGE_KEYS.RESULTS);
+        if (storedResults) setResults(JSON.parse(storedResults));
 
-      const storedSiteContent = localStorage.getItem(STORAGE_KEYS.SITE_CONTENT);
-      if (storedSiteContent) setSiteContent(JSON.parse(storedSiteContent));
+        const storedSiteContent = localStorage.getItem(STORAGE_KEYS.SITE_CONTENT);
+        if (storedSiteContent) setSiteContent(JSON.parse(storedSiteContent));
 
-      const storedAnnouncements = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
-      if (storedAnnouncements) setAnnouncements(JSON.parse(storedAnnouncements));
+        const storedAnnouncements = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
+        if (storedAnnouncements) setAnnouncements(JSON.parse(storedAnnouncements));
 
-      const storedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
-      if (storedUsers) setUsers(JSON.parse(storedUsers));
+        const storedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
+        if (storedUsers) setUsers(JSON.parse(storedUsers));
+      });
 
       // Asynchronously fetch from Supabase (sole source of truth when configured)
       SupabaseDataService.fetchElections().then((remoteElections) => {
@@ -246,7 +267,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         }
       });
 
-      SupabaseDataService.fetchPollingUnits({ limit: 10000 }).then((remotePUs) => {
+      // Fetch polling units in bounded batches instead of 10,000 all at once.
+      // Clients page on demand via loadPollingUnitsFromSupabase for selected LGA/ward.
+      SupabaseDataService.fetchPollingUnits({ limit: 200 }).then((remotePUs) => {
         if (remotePUs && remotePUs.length > 0) {
           setPollingUnits(remotePUs);
         }
@@ -292,13 +315,75 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     });
 
     // ------------------------------------------------------------
-    // REAL-TIME SERVER-SENT EVENTS (SSE) & REACTIVE SYNC
-    // Instant zero-refresh sync across all devices, public pages & situation room
+    // REAL-TIME: Supabase Realtime (primary push) + SSE (fallback)
+    // Instant zero-refresh sync across all devices without polling.
     // ------------------------------------------------------------
     let eventSource: EventSource | null = null;
     let sseActive = true;
-    let lastKnownTimestamp = 0;
-    let fallbackInterval: NodeJS.Timeout | null = null;
+    let reconnectTimeout: NodeJS.Timeout | null = null;
+    let reconnectDelay = 1000;
+    const supabase = createClient();
+    let resultsChannel: RealtimeChannel | null = null;
+
+    function applyDeltaResults(incoming: Result[] | null) {
+      if (!Array.isArray(incoming) || incoming.length === 0) return;
+      setResults(() => {
+        const result = [...incoming];
+        saveToStorage(STORAGE_KEYS.RESULTS, result);
+        return result;
+      });
+    }
+
+    function initSupabaseRealtime() {
+      if (typeof window === 'undefined') return;
+      try {
+        const channel = (supabase as unknown as RealtimeSupabase)
+          .channel('oyo-election-results-realtime')
+          .on(
+            'postgres_changes',
+            {
+              event: 'INSERT',
+              schema: 'public',
+              table: 'results',
+            },
+            (payload: unknown) => {
+              const newResult = (payload as { new: Result | null }).new;
+              if (!newResult) return;
+              setResults((prev) => {
+                const exists = prev.some((r) => r.id === newResult.id);
+                const result = exists ? prev : [newResult, ...prev];
+                saveToStorage(STORAGE_KEYS.RESULTS, result);
+                return result;
+              });
+            },
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: 'UPDATE',
+              schema: 'public',
+              table: 'results',
+            },
+            (payload: unknown) => {
+              const updated = (payload as { new: Result | null }).new;
+              if (!updated) return;
+              setResults((prev) => {
+                const result = prev.map((r) => (r.id === updated.id ? { ...r, ...updated, updated_at: new Date().toISOString() } : r));
+                saveToStorage(STORAGE_KEYS.RESULTS, result);
+                return result;
+              });
+            },
+          );
+        channel.subscribe((status: string) => {
+          if (status === 'SUBSCRIBED') {
+            reconnectDelay = 1000;
+          }
+        });
+        resultsChannel = channel;
+      } catch (err) {
+        console.warn('Supabase Realtime init warning:', err);
+      }
+    }
 
     function initServerSentEvents() {
       if (typeof window === 'undefined' || !('EventSource' in window)) return;
@@ -310,15 +395,18 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
           if (!sseActive || !msg.data || msg.data.startsWith(':')) return;
           try {
             const data = JSON.parse(msg.data);
-            if (data && (data.type === 'RESULTS_UPDATED' || data.type === 'INIT')) {
-              if (Array.isArray(data.payload) && data.payload.length > 0) {
-                setResults(data.payload);
-                saveToStorage(STORAGE_KEYS.RESULTS, data.payload);
-                lastKnownTimestamp = data.timestamp || Date.now();
+            if (!data) return;
+            if (data.type === 'INIT' && Array.isArray(data.payload)) {
+              applyDeltaResults(data.payload);
+            } else if (data.type === 'RESULTS_UPDATED') {
+              if (data.delta === true && Array.isArray(data.payload)) {
+                applyDeltaResults(data.payload);
+              } else if (Array.isArray(data.payload) && data.payload.length > 0) {
+                applyDeltaResults(data.payload);
               }
             }
-          } catch (err) {
-            // Ignore parse heartbeat
+          } catch {
+            // Ignore heartbeat / malformed
           }
         };
 
@@ -327,64 +415,50 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
             eventSource.close();
             eventSource = null;
           }
-          // Reconnect after 3.5s
-          setTimeout(() => {
+          if (!sseActive) return;
+          reconnectDelay = Math.min(reconnectDelay * 2, 30000);
+          reconnectTimeout = setTimeout(() => {
             if (sseActive) initServerSentEvents();
-          }, 3500);
+          }, reconnectDelay);
         };
-      } catch (err) {
-        console.warn('Real-time SSE init warning:', err);
+      } catch {
+        console.warn('Real-time SSE init warning:');
       }
     }
 
+    initSupabaseRealtime();
     initServerSentEvents();
 
-    // Fast reactive polling fallback (every 4 seconds) bypassing browser/device cache via /api/results/store
-    const syncFreshResults = async () => {
-      if (!sseActive) return;
-      try {
-        const fresh = await SupabaseDataService.fetchResults();
-        if (Array.isArray(fresh)) {
-          setResults((prev) => {
-            const prevSig = `${prev.length}:${prev[0]?.id || ''}:${prev[0]?.updated_at || ''}`;
-            const nextSig = `${fresh.length}:${fresh[0]?.id || ''}:${fresh[0]?.updated_at || ''}`;
-            if (prevSig === nextSig) return prev;
-            saveToStorage(STORAGE_KEYS.RESULTS, fresh);
-            return fresh;
-          });
-          lastKnownTimestamp = Date.now();
+    // Pause real-time streams when tab is hidden; resume when visible.
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        sseActive = false;
+        if (eventSource) eventSource.close();
+        if (reconnectTimeout) clearTimeout(reconnectTimeout);
+        if (resultsChannel) {
+          (supabase as unknown as RealtimeSupabase).removeChannel(resultsChannel);
+          resultsChannel = null;
         }
-      } catch {
-        // Silent network retry
+      } else {
+        sseActive = true;
+        if (!eventSource) initServerSentEvents();
+        if (!resultsChannel) initSupabaseRealtime();
       }
     };
-
-    fallbackInterval = setInterval(syncFreshResults, 4000);
-    const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
-        syncFreshResults();
-      }
-    };
-    window.addEventListener('focus', syncFreshResults);
-    document.addEventListener('visibilitychange', handleVisibilityOrFocus);
+    document.addEventListener('visibilitychange', handleVisibilityChange);
 
     return () => {
       sseActive = false;
       if (eventSource) eventSource.close();
-      if (fallbackInterval) clearInterval(fallbackInterval);
-      window.removeEventListener('focus', syncFreshResults);
-      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
+      if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (resultsChannel) {
+        (supabase as unknown as RealtimeSupabase).removeChannel(resultsChannel);
+        resultsChannel = null;
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
       unsubscribe();
     };
   }, []);
-
-  const saveToStorage = (key: string, data: any) => {
-    try {
-      localStorage.setItem(key, JSON.stringify(data));
-    } catch (e) {
-      console.warn('Could not save to localStorage:', e);
-    }
-  };
 
   // ------------------------------------------------------------
   // ELECTIONS CRUD
@@ -452,7 +526,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     setElections((prev) => {
       const next = prev.map((e) => {
         if (e.id === electionId) {
-          const { isDeclared: _d, declaredWinnerName: _w, declaredAt: _a, ...rest } = e as any;
+          const { isDeclared: _d, declaredWinnerName: _w, declaredAt: _a, ...rest } = e;
           return {
             ...rest,
             isDeclared: false,
@@ -625,7 +699,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       valid_votes: result.valid_votes || 0,
       invalid_votes: result.invalid_votes || 0,
       total_votes_cast: result.total_votes_cast || 0,
-      party_votes: result.entries?.reduce((acc: any, e: any) => ({ ...acc, [e.party_id]: e.votes }), {}) || {},
+      party_votes: result.entries?.reduce((acc: Record<string, number>, e) => ({ ...acc, [e.party_id]: e.votes }), {}) || {},
       result_sheet_url: result.result_sheet_url || undefined,
       selfie_url: result.selfie_url || undefined,
       morning_selfie_url: result.morning_selfie_url || undefined,

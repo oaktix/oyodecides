@@ -8,11 +8,60 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // SSE live-feed: no-cache, keep connection open for streaming
+        source: '/api/results/live-feed',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'no-cache, no-transform',
+          },
+          {
+            key: 'Connection',
+            value: 'keep-alive',
+          },
+          {
+            key: 'X-Accel-Buffering',
+            value: 'no',
+          },
+        ],
+      },
+      {
+        // Polling fallback endpoints: short stale-while-revalidate to serve from Edge
+        source: '/api/results/store',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=15, stale-while-revalidate=300',
+          },
+        ],
+      },
+      {
+        // Reference data APIs: cache longer at Edge
+        source: '/api/users/store',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=60, stale-while-revalidate=300',
+          },
+        ],
+      },
+      {
+        // All other API routes: short cache to reduce origin hits
         source: '/api/:path*',
         headers: [
           {
             key: 'Cache-Control',
-            value: 'no-store, max-age=0',
+            value: 'public, max-age=10, stale-while-revalidate=60',
+          },
+        ],
+      },
+      {
+        // Static assets: immutable long-term cache
+        source: '/(.*)\\.(ico|png|jpg|jpeg|webp|svg|css|js|woff|woff2)',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
         ],
       },
