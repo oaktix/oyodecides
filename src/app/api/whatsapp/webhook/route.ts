@@ -289,11 +289,31 @@ export async function POST(req: NextRequest) {
   }
 
   const phoneKey = senderPhone.replace(/\D/g, '') || senderPhone;
+  const triggerCodeword = (process.env.WHATSAPP_TRIGGER_CODEWORD || 'OYODECIDES').trim();
+  const escapedCodeword = triggerCodeword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasTriggerCodeword = new RegExp(`(?:^|\\s|#)${escapedCodeword}(?:\\b|\\s|$)`, 'i').test(messageText);
+
   const sessions = await loadSessions();
   const existingSession = sessions[phoneKey];
 
+  // ── GATE: Ignore all unrelated messages unless session is active or codeword is used ──
+  if (!existingSession && !hasTriggerCodeword) {
+    return NextResponse.json({
+      received: true,
+      skipped: true,
+      reason: 'no_trigger_codeword',
+    });
+  }
+
   // ── LOCKED: Bypass AI completely — communication line is cut ───────────────
   if (existingSession?.step === 'LOCKED') {
+    const looksElectionRelated =
+      hasTriggerCodeword || /\bRESULTS?\b/i.test(messageText) || /\bPU\s*:/i.test(messageText) || Boolean(mediaUrl);
+
+    if (!looksElectionRelated) {
+      return NextResponse.json({ received: true, skipped: true, reason: 'locked_non_election_chat' });
+    }
+
     await sendWhatsApp(
       senderPhone,
       `🔒 *OYO DECIDES — Communication Line Closed*\n\n` +
@@ -838,8 +858,9 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({
     endpoint: '/api/whatsapp/webhook',
-    description: 'Numa WhatsApp inbound webhook — OpenRouter AI + 5-step sequential PU verification.',
+    description: 'Numa WhatsApp inbound webhook — codeword-triggered OpenRouter AI + 5-step sequential PU verification.',
     status: 'active',
+    trigger_codeword: process.env.WHATSAPP_TRIGGER_CODEWORD || 'OYODECIDES',
     expected_event: 'message.received',
     steps: [
       '1. Send live morning attendance selfie',
