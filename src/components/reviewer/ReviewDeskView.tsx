@@ -62,7 +62,7 @@ export function ReviewDeskView({
   assignedLgaId?: string;
   currentRole?: UserRole;
 } = {}) {
-  const { results, updateResult, parties, candidatesMap, selectedElectionId } = useElectionData();
+  const { results, updateResult, addResult, parties, candidatesMap, selectedElectionId } = useElectionData();
   const fileInputId = useId();
   const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
@@ -111,6 +111,123 @@ export function ReviewDeskView({
 
   // Toast notification
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  // Manual Result Entry modal state (for results reported manually, with optional/deferred Form EC8A)
+  const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
+  const [manualLgaId, setManualLgaId] = useState<string>(assignedLgaId || OYO_LGAS[0].id);
+  const [manualWardId, setManualWardId] = useState<string>(() => {
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || OYO_LGAS[0].id));
+    return firstWard?.id || OYO_WARDS[0].id;
+  });
+  const [manualPuId, setManualPuId] = useState<string>(() => {
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || OYO_LGAS[0].id));
+    const firstPu = OYO_POLLING_UNITS.find((p) => p.ward_id === firstWard?.id);
+    return firstPu?.id || OYO_POLLING_UNITS[0].id;
+  });
+  const [manualBvas, setManualBvas] = useState<string>('');
+  const [manualRejected, setManualRejected] = useState<string>('0');
+  const [manualPartyVotes, setManualPartyVotes] = useState<Record<string, string>>({
+    APM: '0',
+    APC: '0',
+    PDP: '0',
+    A: '0',
+    LP: '0',
+  });
+  const [manualEc8aUrl, setManualEc8aUrl] = useState<string>('');
+
+  const manualWards = React.useMemo(
+    () => OYO_WARDS.filter((w) => w.lga_id === manualLgaId),
+    [manualLgaId],
+  );
+  const manualPus = React.useMemo(
+    () => OYO_POLLING_UNITS.filter((p) => p.ward_id === manualWardId),
+    [manualWardId],
+  );
+
+  const handleManualEntrySubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const pu = OYO_POLLING_UNITS.find((p) => p.id === manualPuId);
+    if (!pu) return;
+
+    const validVotes = Object.values(manualPartyVotes).reduce((sum, v) => sum + (parseInt(v, 10) || 0), 0);
+    const invalidVotes = parseInt(manualRejected, 10) || 0;
+    const totalVotesCast = validVotes + invalidVotes;
+    const accreditedVoters = parseInt(manualBvas, 10) || 0;
+    const hasMismatch = accreditedVoters <= 0 || totalVotesCast !== accreditedVoters;
+    const id = `manual-rev-${Date.now()}-${pu.id}`;
+    const now = new Date().toISOString();
+
+    const entries = Object.entries(manualPartyVotes).map(([acronym, val], idx) => {
+      const partyObj = findParty(`party-${acronym.toLowerCase()}`);
+      const candObj = findCandidate(undefined, acronym);
+      return {
+        id: `entry-${id}-${idx}`,
+        result_id: id,
+        party_id: partyObj?.id || `party-${acronym.toLowerCase()}`,
+        candidate_id: candObj?.id || `cand-${acronym.toLowerCase()}`,
+        votes: parseInt(val, 10) || 0,
+        created_at: now,
+        party: partyObj,
+      };
+    });
+
+    const newResult: Result = {
+      id,
+      idempotency_key: `idem-${id}`,
+      agent_id: 'reviewer-manual-entry',
+      election_id: selectedElectionId || 'elec-oyo-gov-2027',
+      polling_unit_id: pu.id,
+      assignment_id: `assign-${pu.id}`,
+      source: 'WEBAPP',
+      accredited_voters: accreditedVoters,
+      total_votes_cast: totalVotesCast,
+      valid_votes: validVotes,
+      invalid_votes: invalidVotes,
+      selfie_url: null,
+      selfie_cloudinary_id: null,
+      result_sheet_url: manualEc8aUrl.trim() || null,
+      result_sheet_cloudinary_id: null,
+      latitude: null,
+      longitude: null,
+      location_available: false,
+      device_timestamp: now,
+      server_received_at: now,
+      status: hasMismatch ? 'UNDER_REVIEW' : 'SUBMITTED',
+      verification_level: 'AGENT_REPORTED',
+      has_mathematical_discrepancy: hasMismatch,
+      discrepancy_explanation: hasMismatch
+        ? `Manual entry math mismatch: Total cast (${totalVotesCast}) vs BVAS (${accreditedVoters}).`
+        : null,
+      is_consistent_with_other_agents: null,
+      ai_analysis: {
+        source_platform: 'Reviewer Manual Entry',
+        ec8a_status: manualEc8aUrl.trim() ? 'Attached' : 'Pending — upload Form EC8A later',
+      },
+      reviewer_notes: manualEc8aUrl.trim()
+        ? 'Entered manually by Reviewer.'
+        : 'Entered manually by Reviewer (Form EC8A pending upload).',
+      reviewed_by: null,
+      reviewed_at: null,
+      published_at: null,
+      published_by: null,
+      revision_number: 1,
+      is_latest_revision: true,
+      previous_revision_id: null,
+      sync_status: 'SYNCED',
+      created_at: now,
+      updated_at: now,
+      polling_unit: pu,
+      entries,
+    };
+
+    addResult(newResult);
+    setIsManualEntryOpen(false);
+    setManualBvas('');
+    setManualRejected('0');
+    setManualEc8aUrl('');
+    setManualPartyVotes({ APM: '0', APC: '0', PDP: '0', A: '0', LP: '0' });
+    showToast(`✓ Manual result saved for ${pu.name}${manualEc8aUrl.trim() ? '' : ' (Form EC8A can be uploaded later)'}.`);
+  };
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -642,6 +759,25 @@ export function ReviewDeskView({
             }}
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setIsManualEntryOpen(true)}
+          style={{
+            height: 40,
+            padding: '0 16px',
+            borderRadius: 'var(--radius-purity-pill, 15px)',
+            border: 'none',
+            backgroundColor: 'var(--color-primary, #2A1C16)',
+            color: '#FAF8F2',
+            fontSize: '12.5px',
+            fontWeight: 700,
+            cursor: 'pointer',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          + Manual Result Entry
+        </button>
 
         {isLgaLockedReviewer ? (
           <div
@@ -1986,6 +2122,199 @@ export function ReviewDeskView({
               </button>
             </div>
           </div>
+        </div>
+      )}
+      {/* 9. MANUAL RESULT ENTRY MODAL (Form EC8A optional — can upload later) */}
+      {isManualEntryOpen && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 10010,
+            backgroundColor: 'rgba(0,0,0,0.55)',
+            backdropFilter: 'blur(4px)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+          }}
+          onClick={() => setIsManualEntryOpen(false)}
+        >
+          <form
+            onSubmit={handleManualEntrySubmit}
+            onClick={(e) => e.stopPropagation()}
+            style={{
+              backgroundColor: '#FFFFFF',
+              width: '100%',
+              maxWidth: 560,
+              maxHeight: '90dvh',
+              overflowY: 'auto',
+              borderRadius: 22,
+              border: '1px solid #ECE6DC',
+              padding: 24,
+              boxShadow: '0 24px 60px rgba(0,0,0,0.22)',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 14,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+              <div>
+                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>Manual Result Entry</h3>
+                <p style={{ margin: '2px 0 0', fontSize: 12.5, color: 'var(--text-secondary)' }}>
+                  Enter manually reported PU results. Form EC8A image is optional and can be uploaded later.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsManualEntryOpen(false)}
+                style={{
+                  width: 32,
+                  height: 32,
+                  borderRadius: 9999,
+                  border: '1px solid #ECE6DC',
+                  backgroundColor: '#FAF8F2',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  cursor: 'pointer',
+                }}
+              >
+                <IconX size={16} />
+              </button>
+            </div>
+
+            {!isLgaLockedReviewer && (
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>LGA</label>
+                <select
+                  value={manualLgaId}
+                  onChange={(e) => {
+                    const nextLga = e.target.value;
+                    setManualLgaId(nextLga);
+                    const w = OYO_WARDS.find((x) => x.lga_id === nextLga);
+                    if (w) {
+                      setManualWardId(w.id);
+                      const pu = OYO_POLLING_UNITS.find((x) => x.ward_id === w.id);
+                      if (pu) setManualPuId(pu.id);
+                    }
+                  }}
+                  style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px' }}
+                >
+                  {OYO_LGAS.map((l) => (
+                    <option key={l.id} value={l.id}>{l.name}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Ward</label>
+                <select
+                  value={manualWardId}
+                  onChange={(e) => {
+                    const nextWard = e.target.value;
+                    setManualWardId(nextWard);
+                    const pu = OYO_POLLING_UNITS.find((x) => x.ward_id === nextWard);
+                    if (pu) setManualPuId(pu.id);
+                  }}
+                  style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px' }}
+                >
+                  {manualWards.map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Polling Unit</label>
+                <select
+                  value={manualPuId}
+                  onChange={(e) => setManualPuId(e.target.value)}
+                  style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px' }}
+                >
+                  {manualPus.map((p) => (
+                    <option key={p.id} value={p.id}>{p.code} - {p.name}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>BVAS Accredited</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={manualBvas}
+                  onChange={(e) => setManualBvas(e.target.value)}
+                  placeholder="e.g. 300"
+                  style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px', boxSizing: 'border-box' }}
+                />
+              </div>
+
+              <div>
+                <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Rejected / Invalid Votes</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={manualRejected}
+                  onChange={(e) => setManualRejected(e.target.value)}
+                  style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px', boxSizing: 'border-box' }}
+                />
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Party Votes</label>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
+                {Object.entries(manualPartyVotes).map(([acronym, val]) => (
+                  <div key={acronym}>
+                    <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>{acronym}</span>
+                    <input
+                      type="number"
+                      min={0}
+                      value={val}
+                      onChange={(e) => setManualPartyVotes((prev) => ({ ...prev, [acronym]: e.target.value }))}
+                      style={{ width: '100%', height: 38, borderRadius: 8, border: '1px solid #ECE6DC', padding: '0 8px', boxSizing: 'border-box' }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div>
+              <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>
+                Form EC8A Image URL (Optional — can be uploaded later)
+              </label>
+              <input
+                type="url"
+                value={manualEc8aUrl}
+                onChange={(e) => setManualEc8aUrl(e.target.value)}
+                placeholder="Leave blank to upload Form EC8A later"
+                style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px', boxSizing: 'border-box' }}
+              />
+            </div>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 6 }}>
+              <button
+                type="button"
+                onClick={() => setIsManualEntryOpen(false)}
+                style={{ height: 40, padding: '0 16px', borderRadius: 9999, backgroundColor: 'transparent', border: '1px solid #ECE6DC', cursor: 'pointer' }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                style={{ height: 40, padding: '0 20px', borderRadius: 9999, backgroundColor: '#2A1C16', color: '#FAF8F2', border: 'none', fontWeight: 700, cursor: 'pointer' }}
+              >
+                Save Manual Result
+              </button>
+            </div>
+          </form>
         </div>
       )}
     </div>

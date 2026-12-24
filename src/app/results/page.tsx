@@ -194,12 +194,14 @@ function ResultsExplorerContent() {
   const liveElectionMetrics = useMemo(() => {
     // Determine eligible PUs for current election scope
     let eligiblePus = allCurrentPus;
-    if (currentElection.type === 'SENATORIAL' || currentElection.id.includes('sen')) {
-      const lgaIds = new Set(eligibleLgas.map(l => l.id));
-      eligiblePus = allCurrentPus.filter(p => lgaIds.has(p.lga_id));
-    } else if (currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' || currentElection.id.includes('rep')) {
-      const lgaIds = new Set(eligibleLgas.map(l => l.id));
-      eligiblePus = allCurrentPus.filter(p => lgaIds.has(p.lga_id));
+    if (
+      currentElection.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' ||
+      currentElection.type === 'LOCAL_GOVERNMENT' ||
+      currentElection.type === 'SENATORIAL' ||
+      currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
+    ) {
+      const lgaIds = new Set(eligibleLgas.map((l) => l.id));
+      eligiblePus = allCurrentPus.filter((p) => lgaIds.has(p.lga_id));
     }
     const totalEligible = eligiblePus.length > 0 ? eligiblePus.length : (currentElection.totalEligiblePUs || 6289);
 
@@ -1105,6 +1107,17 @@ function ResultsExplorerContent() {
                       availableWards.map((w, idx) => {
                         const wardPUs = allCurrentPus.filter((pu) => pu.ward_id === w.id);
                         const wardVotes = calculateWardVotes(w, currentElection.id, wardPUs, activeElectionCandidates, results);
+                        const wardPuIds = new Set(wardPUs.map((p) => p.id).concat(wardPUs.map((p) => p.code || '')));
+                        const wardReturnedPUs = new Set(
+                          results
+                            .filter(
+                              (r) =>
+                                (wardPuIds.has(r.polling_unit_id) || wardPuIds.has((r.polling_unit as any)?.id || '')) &&
+                                (!r.election_id || r.election_id === currentElection.id || (currentElection.id.includes('gov') && r.election_id.includes('gov'))) &&
+                                r.status !== 'REJECTED'
+                            )
+                            .map((r) => r.polling_unit_id)
+                        ).size;
                         const lead = wardVotes.leadingCandidate;
 
                         return (
@@ -1127,7 +1140,7 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650 }}>
-                              {wardVotes.totalPUs} Units
+                              {wardReturnedPUs} / {wardVotes.totalPUs} PUs
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)' }}>

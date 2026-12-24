@@ -176,9 +176,7 @@ export function Sidebar({
             title: 'ELECTION RESULTS CHANNELS',
             items: [
               { id: 'situation-room', label: 'Gubernatorial Results', icon: IconBarChart2, badge: 'EC8D', badgeType: 'mustard' },
-              { id: 'senatorial', label: 'Senatorial Districts', icon: IconLayers, badge: '3 Dist', badgeType: 'neutral' },
-              { id: 'reps', label: 'House of Representatives', icon: IconUsers, badge: '14 FCs', badgeType: 'neutral' },
-              { id: 'assembly', label: 'State House of Assembly', icon: IconFileText, badge: '32 SCs', badgeType: 'neutral' },
+              { id: 'lga-desks', label: 'LGA Elections (Ibadan N / Saki E)', icon: IconMapPin, badge: '2 LGAs', badgeType: 'verified' },
             ],
           },
           {

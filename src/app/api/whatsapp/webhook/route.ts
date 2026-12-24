@@ -381,25 +381,45 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'awaiting_checklist_reminder', ai: Boolean(ai) });
   }
 
-  // ── STEP 4: AWAITING FORM EC8A PHOTO ─────────────────────────────────────────
+  // ── STEP 4: AWAITING FORM EC8A PHOTO (Skippable if not ready) ────────────────
   if (existingSession.step === 'AWAITING_EC8A') {
     if (!mediaUrl) {
-      const ai = messageText
-        ? await runWhatsAppAssistant({
-            step: 'AWAITING_EC8A',
-            messageText,
-            history: existingSession.history,
-            puName: existingSession.puName,
-            puCode: existingSession.puCode,
-            lgaName: existingSession.lgaName,
-          })
-        : null;
+      const quickSkip = /\b(skip|later|no ec8a|not ready|dont have|don't have|without ec8a)\b/i.test(messageText);
+      const ai =
+        !quickSkip && messageText
+          ? await runWhatsAppAssistant({
+              step: 'AWAITING_EC8A',
+              messageText,
+              history: existingSession.history,
+              puName: existingSession.puName,
+              puCode: existingSession.puCode,
+              lgaName: existingSession.lgaName,
+            })
+          : null;
+
+      if (quickSkip || ai?.intent === 'SKIP_EC8A') {
+        const skipReply =
+          `⏭️ *Form EC8A Skipped for Now* (${existingSession.puName} — ${existingSession.puCode}).\n\n` +
+          `Your Reviewer can upload the Form EC8A photo later.\n\n` +
+          `🤳 *Step 5 — Dual Selfie Verification:*\n` +
+          `Please take and send a clear *closing live selfie* of yourself at the Polling Unit now to complete and lock your submission.`;
+
+        await saveSession(phoneKey, {
+          ...existingSession,
+          step: 'AWAITING_SELFIE',
+          ec8aUrl: undefined,
+          history: appendHistory(existingSession.history, messageText, skipReply),
+          updatedAt: new Date().toISOString(),
+        });
+        await sendWhatsApp(senderPhone, skipReply);
+        return NextResponse.json({ received: true, action: 'ec8a_skipped_awaiting_selfie' });
+      }
 
       const reply =
         ai?.replyText ||
         `📸 *Step 4 — Form EC8A Photo Required*\n\n` +
           `Your vote tallies for *${existingSession.puName}* (${existingSession.puCode}) are saved.\n` +
-          `Please attach and send a clear *photo of your stamped Form EC8A* now.`;
+          `Please attach and send a clear *photo of your stamped Form EC8A* now (or reply *SKIP* if Form EC8A is not ready yet).`;
 
       await saveSession(phoneKey, {
         ...existingSession,
@@ -784,7 +804,7 @@ export async function POST(req: NextRequest) {
     `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
     `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
     `📸 *Step 4 — Send Form EC8A Photo:*\n` +
-    `Please reply now with a clear *photo of your stamped Form EC8A* sheet.`;
+    `Please reply now with a clear *photo of your stamped Form EC8A* sheet (or reply *SKIP* if it is not ready yet).`;
 
   await saveSession(phoneKey, {
     ...existingSession,

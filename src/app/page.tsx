@@ -553,9 +553,9 @@ export default function OyoElectionMonitorLandingPage() {
                 </div>
               </Link>
 
-              {/* Card 2: 2027 Oyo Senatorial District Elections */}
+              {/* Card 2: Ibadan North Local Government Election */}
               <Link
-                href="/results?election=elec-oyo-sen-south-2027"
+                href="/results?election=elec-oyo-lg-ibadan-north-2027"
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -590,16 +590,16 @@ export default function OyoElectionMonitorLandingPage() {
                         color: '#2A1C16',
                       }}
                     >
-                      National Assembly · Senate
+                      Local Government · Ibadan North
                     </span>
                     <span
                       style={{
                         fontSize: '11px',
                         fontWeight: 600,
-                        color: '#7C828A',
+                        color: '#15803D',
                       }}
                     >
-                      Results Validating
+                      Active Monitoring
                     </span>
                   </div>
 
@@ -613,7 +613,7 @@ export default function OyoElectionMonitorLandingPage() {
                       marginBottom: 4,
                     }}
                   >
-                    2027
+                    LGA ELECTION
                   </span>
 
                   <h3
@@ -625,7 +625,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.015em',
                     }}
                   >
-                    Senate Elections
+                    Ibadan North LGA Election
                   </h3>
 
                   <p
@@ -636,8 +636,8 @@ export default function OyoElectionMonitorLandingPage() {
                       margin: '0 0 24px 0',
                     }}
                   >
-                    Three senatorial district contests covering Oyo South (9 LGAs),
-                    Oyo Central (11 LGAs), and Oyo North (13 LGAs) with candidate standings and Form EC8A audits.
+                    Live polling-unit monitoring, Form EC8A uploads, and ward collation
+                    for Ibadan North Local Government Area.
                   </p>
                 </div>
 
@@ -659,21 +659,14 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        3
+                        12
                       </strong>{' '}
-                      Districts
+                      Wards
                     </span>
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        33
-                      </strong>{' '}
-                      LGAs
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        6,289
+                        512
                       </strong>{' '}
                       PUs
                     </span>
@@ -689,15 +682,15 @@ export default function OyoElectionMonitorLandingPage() {
                       color: '#2A1C16',
                     }}
                   >
-                    <span>Inspect Senate results</span>
+                    <span>Inspect Ibadan North results</span>
                     <span>↗</span>
                   </div>
                 </div>
               </Link>
 
-              {/* Card 3: 2027 Federal House of Representatives Elections */}
+              {/* Card 3: Saki East Local Government Election */}
               <Link
-                href="/results?election=elec-oyo-rep-ibadan-north"
+                href="/results?election=elec-oyo-lg-saki-east-2027"
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -732,16 +725,16 @@ export default function OyoElectionMonitorLandingPage() {
                         color: '#2A1C16',
                       }}
                     >
-                      National Assembly · House of Reps
+                      Local Government · Saki East
                     </span>
                     <span
                       style={{
                         fontSize: '11px',
                         fontWeight: 600,
-                        color: '#7C828A',
+                        color: '#15803D',
                       }}
                     >
-                      Pre-Election Archive
+                      Active Monitoring
                     </span>
                   </div>
 
@@ -755,7 +748,7 @@ export default function OyoElectionMonitorLandingPage() {
                       marginBottom: 4,
                     }}
                   >
-                    2027
+                    LGA ELECTION
                   </span>
 
                   <h3
@@ -767,7 +760,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.015em',
                     }}
                   >
-                    House of Representatives
+                    Saki East LGA Election
                   </h3>
 
                   <p
@@ -778,8 +771,8 @@ export default function OyoElectionMonitorLandingPage() {
                       margin: '0 0 24px 0',
                     }}
                   >
-                    14 Federal Constituencies across Oyo State including Ibadan North, Oluyole,
-                    Egbeda/Ona Ara, Ogbomoso North/South/Oriire, and Ibarapa Federal seats.
+                    Live polling-unit monitoring, Form EC8A uploads, and ward collation
+                    for Saki East Local Government Area.
                   </p>
                 </div>
 
@@ -801,152 +794,17 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        14
-                      </strong>{' '}
-                      Federal Seats
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        33
-                      </strong>{' '}
-                      LGAs
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      color: '#2A1C16',
-                    }}
-                  >
-                    <span>Inspect House Reps results</span>
-                    <span>↗</span>
-                  </div>
-                </div>
-              </Link>
-
-              {/* Card 4: 2027 Oyo State House of Assembly Elections */}
-              <Link
-                href="/results?election=elec-oyo-assembly-ib-north-1"
-                style={{
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #DED8CE',
-                  borderRadius: '24px',
-                  padding: '32px 28px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  transition: 'transform 150ms ease, box-shadow 150ms ease',
-                  boxShadow: '0 2px 8px rgba(42, 28, 22, 0.04)',
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        letterSpacing: '0.04em',
-                        padding: '4px 12px',
-                        borderRadius: '9999px',
-                        backgroundColor: '#F4F0E8',
-                        color: '#2A1C16',
-                      }}
-                    >
-                      State Legislature · House of Assembly
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: '#7C828A',
-                      }}
-                    >
-                      Scheduled
-                    </span>
-                  </div>
-
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontWeight: 600,
-                      color: '#7C828A',
-                      display: 'block',
-                      marginBottom: 4,
-                    }}
-                  >
-                    2027
-                  </span>
-
-                  <h3
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: 500,
-                      color: '#0A0B0D',
-                      margin: '0 0 10px 0',
-                      letterSpacing: '-0.015em',
-                    }}
-                  >
-                    State House of Assembly
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: '14px',
-                      lineHeight: 1.55,
-                      color: '#5B616E',
-                      margin: '0 0 24px 0',
-                    }}
-                  >
-                    32 state constituencies electing honorable members to the Agodi Parliament,
-                    tracking candidate profiles and constituency returns across all local governments.
-                  </p>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '12px 14px',
-                      backgroundColor: '#FAF8F2',
-                      borderRadius: '14px',
-                      border: '1px solid #ECE6DC',
-                      fontSize: '12px',
-                      color: '#5B616E',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        32
-                      </strong>{' '}
-                      State Seats
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        351
+                        11
                       </strong>{' '}
                       Wards
                     </span>
+                    <span>•</span>
+                    <span>
+                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
+                        158
+                      </strong>{' '}
+                      PUs
+                    </span>
                   </div>
 
                   <div
@@ -959,7 +817,7 @@ export default function OyoElectionMonitorLandingPage() {
                       color: '#2A1C16',
                     }}
                   >
-                    <span>Inspect State Assembly</span>
+                    <span>Inspect Saki East results</span>
                     <span>↗</span>
                   </div>
                 </div>

@@ -62,10 +62,10 @@ export default function SituationRoomPortal() {
     } catch { }
   }, []);
 
-  // Login form state
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
+  // WhatsApp OTP Login state
+  const [loginPhone, setLoginPhone] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
 
   // Current active user details (from live login, fallback to role default)
@@ -198,24 +198,50 @@ export default function SituationRoomPortal() {
     }
   };
 
-  const handleManualLogin = async (e: React.FormEvent) => {
+  const handleSendOtp = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError(null);
     setIsLoggingIn(true);
 
     try {
-      const res = await fetch('/api/auth/login', {
+      const res = await fetch('/api/auth/otp/send', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone: loginPhone.trim() }),
+      });
+      const json = await res.json();
+
+      if (!res.ok || !json?.ok) {
+        setLoginError(json?.error || 'Could not send WhatsApp OTP. Please check your number.');
+        return;
+      }
+
+      setOtpSentTo(json.phone || loginPhone.trim());
+    } catch {
+      setLoginError('Network error while sending WhatsApp OTP. Please try again.');
+    } finally {
+      setIsLoggingIn(false);
+    }
+  };
+
+  const handleVerifyOtp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setIsLoggingIn(true);
+
+    try {
+      const res = await fetch('/api/auth/otp/verify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          email: loginEmail.trim(),
-          password: loginPassword.trim(),
+          phone: otpSentTo || loginPhone.trim(),
+          code: otpCode.trim(),
         }),
       });
       const json = await res.json();
 
       if (!res.ok || !json?.user) {
-        setLoginError(json?.error || 'Invalid credentials. Please check your username/email and password.');
+        setLoginError(json?.error || 'Invalid or expired OTP. Please try again.');
         return;
       }
 
@@ -228,7 +254,7 @@ export default function SituationRoomPortal() {
         localStorage.setItem('oyo_session_role', loggedInUser.role);
       } catch { }
     } catch {
-      setLoginError('Network error while signing in. Please try again.');
+      setLoginError('Network error while verifying OTP. Please try again.');
     } finally {
       setIsLoggingIn(false);
     }
@@ -453,7 +479,9 @@ export default function SituationRoomPortal() {
                 Sign in to OYO DECIDES
               </h1>
               <p style={{ fontSize: '13.5px', color: '#6E6E73', margin: '6px 0 0 0', lineHeight: 1.4 }}>
-                Accredited Staff &amp; Polling Unit Operations
+                {otpSentTo
+                  ? `Enter the 6-digit OTP sent to ${otpSentTo} on WhatsApp`
+                  : 'Enter your WhatsApp phone number to receive a login OTP'}
               </p>
             </div>
 
@@ -478,69 +506,33 @@ export default function SituationRoomPortal() {
               </div>
             )}
 
-            <form onSubmit={handleManualLogin} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-              <div>
-                <label
-                  htmlFor="portal-email"
-                  style={{
-                    display: 'block',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    color: '#1D1D1F',
-                    marginBottom: 6,
-                  }}
-                >
-                  Email or Username
-                </label>
-                <input
-                  id="portal-email"
-                  type="text"
-                  required
-                  autoComplete="username"
-                  placeholder="reviewer.ibadan-north@oyodecides.ng"
-                  value={loginEmail}
-                  onChange={(e) => setLoginEmail(e.target.value)}
-                  style={{
-                    width: '100%',
-                    height: 48,
-                    padding: '0 14px',
-                    fontSize: '15px',
-                    color: '#1D1D1F',
-                    backgroundColor: '#F5F5F7',
-                    border: '1px solid rgba(0, 0, 0, 0.08)',
-                    borderRadius: 12,
-                    outline: 'none',
-                    boxSizing: 'border-box',
-                  }}
-                />
-              </div>
-
-              <div>
-                <label
-                  htmlFor="portal-password"
-                  style={{
-                    display: 'block',
-                    fontSize: '12.5px',
-                    fontWeight: 600,
-                    color: '#1D1D1F',
-                    marginBottom: 6,
-                  }}
-                >
-                  Password
-                </label>
-                <div style={{ position: 'relative' }}>
+            {!otpSentTo ? (
+              <form onSubmit={handleSendOtp} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div>
+                  <label
+                    htmlFor="portal-phone"
+                    style={{
+                      display: 'block',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: '#1D1D1F',
+                      marginBottom: 6,
+                    }}
+                  >
+                    Registered WhatsApp Phone Number
+                  </label>
                   <input
-                    id="portal-password"
-                    type={showPassword ? 'text' : 'password'}
+                    id="portal-phone"
+                    type="tel"
                     required
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    value={loginPassword}
-                    onChange={(e) => setLoginPassword(e.target.value)}
+                    autoComplete="tel"
+                    placeholder="e.g. 08012345678 or +2348012345678"
+                    value={loginPhone}
+                    onChange={(e) => setLoginPhone(e.target.value)}
                     style={{
                       width: '100%',
                       height: 48,
-                      padding: '0 46px 0 14px',
+                      padding: '0 14px',
                       fontSize: '15px',
                       color: '#1D1D1F',
                       backgroundColor: '#F5F5F7',
@@ -550,69 +542,128 @@ export default function SituationRoomPortal() {
                       boxSizing: 'border-box',
                     }}
                   />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    title={showPassword ? 'Hide password' : 'Show password'}
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={isLoggingIn}
+                  style={{
+                    height: 48,
+                    width: '100%',
+                    marginTop: 6,
+                    borderRadius: 12,
+                    border: 'none',
+                    backgroundColor: '#1D1D1F',
+                    color: '#FFFFFF',
+                    fontSize: '15px',
+                    fontWeight: 600,
+                    letterSpacing: '-0.01em',
+                    cursor: isLoggingIn ? 'not-allowed' : 'pointer',
+                    opacity: isLoggingIn ? 0.7 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    boxShadow: '0 4px 12px rgba(29, 29, 31, 0.16)',
+                    transition: 'opacity 0.15s ease',
+                  }}
+                >
+                  <IconLock size={15} />
+                  <span>{isLoggingIn ? 'Sending OTP...' : 'Send WhatsApp OTP'}</span>
+                </button>
+              </form>
+            ) : (
+              <form onSubmit={handleVerifyOtp} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <div>
+                  <label
+                    htmlFor="portal-otp"
                     style={{
-                      position: 'absolute',
-                      right: 6,
-                      top: '50%',
-                      transform: 'translateY(-50%)',
-                      width: 36,
-                      height: 36,
-                      borderRadius: 9,
-                      border: 'none',
-                      backgroundColor: 'transparent',
-                      color: '#6E6E73',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      cursor: 'pointer',
+                      display: 'block',
+                      fontSize: '12.5px',
+                      fontWeight: 600,
+                      color: '#1D1D1F',
+                      marginBottom: 6,
                     }}
                   >
-                    {showPassword ? (
-                      <svg width={18} height={18} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
-                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
-                        <line x1="1" y1="1" x2="23" y2="23" />
-                      </svg>
-                    ) : (
-                      <IconEye size={18} />
-                    )}
-                  </button>
+                    6-Digit WhatsApp OTP
+                  </label>
+                  <input
+                    id="portal-otp"
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    required
+                    autoFocus
+                    placeholder="123456"
+                    value={otpCode}
+                    onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ''))}
+                    style={{
+                      width: '100%',
+                      height: 52,
+                      padding: '0 14px',
+                      fontSize: '20px',
+                      fontWeight: 700,
+                      letterSpacing: '0.25em',
+                      textAlign: 'center',
+                      color: '#1D1D1F',
+                      backgroundColor: '#F5F5F7',
+                      border: '1px solid rgba(0, 0, 0, 0.08)',
+                      borderRadius: 12,
+                      outline: 'none',
+                      boxSizing: 'border-box',
+                    }}
+                  />
                 </div>
-              </div>
 
-              <button
-                type="submit"
-                disabled={isLoggingIn}
-                style={{
-                  height: 48,
-                  width: '100%',
-                  marginTop: 6,
-                  borderRadius: 12,
-                  border: 'none',
-                  backgroundColor: '#1D1D1F',
-                  color: '#FFFFFF',
-                  fontSize: '15px',
-                  fontWeight: 600,
-                  letterSpacing: '-0.01em',
-                  cursor: isLoggingIn ? 'not-allowed' : 'pointer',
-                  opacity: isLoggingIn ? 0.7 : 1,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 8,
-                  boxShadow: '0 4px 12px rgba(29, 29, 31, 0.16)',
-                  transition: 'opacity 0.15s ease',
-                }}
-              >
-                <IconLock size={15} />
-                <span>{isLoggingIn ? 'Signing In...' : 'Sign In'}</span>
-              </button>
-            </form>
+                <button
+                  type="submit"
+                  disabled={isLoggingIn || otpCode.length < 6}
+                  style={{
+                    height: 48,
+                    width: '100%',
+                    borderRadius: 12,
+                    border: 'none',
+                    backgroundColor: '#1D1D1F',
+                    color: '#FFFFFF',
+                    fontSize: '15px',
+                    fontWeight: 600,
+                    letterSpacing: '-0.01em',
+                    cursor: isLoggingIn || otpCode.length < 6 ? 'not-allowed' : 'pointer',
+                    opacity: isLoggingIn || otpCode.length < 6 ? 0.7 : 1,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: 8,
+                    boxShadow: '0 4px 12px rgba(29, 29, 31, 0.16)',
+                  }}
+                >
+                  <IconCheckCircle size={16} />
+                  <span>{isLoggingIn ? 'Verifying...' : 'Verify OTP & Sign In'}</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSentTo(null);
+                    setOtpCode('');
+                    setLoginError(null);
+                  }}
+                  style={{
+                    height: 40,
+                    width: '100%',
+                    borderRadius: 10,
+                    border: '1px solid rgba(0, 0, 0, 0.08)',
+                    backgroundColor: '#FFFFFF',
+                    color: '#6E6E73',
+                    fontSize: '13px',
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                  }}
+                >
+                  Change Phone Number / Resend OTP
+                </button>
+              </form>
+            )}
           </div>
         </div>
       </div>
