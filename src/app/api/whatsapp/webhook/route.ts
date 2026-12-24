@@ -288,6 +288,11 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Missing sender phone in webhook payload' }, { status: 400 });
   }
 
+  // Ignore WhatsApp groups (@g.us) and status broadcasts (@broadcast)
+  if (senderPhone.includes('@g.us') || senderPhone.includes('@broadcast')) {
+    return NextResponse.json({ received: true, skipped: true, reason: 'group_or_broadcast_ignored' });
+  }
+
   const phoneKey = senderPhone.replace(/\D/g, '') || senderPhone;
   const triggerCodeword = (process.env.WHATSAPP_TRIGGER_CODEWORD || 'OYODECIDES').trim();
   const escapedCodeword = triggerCodeword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

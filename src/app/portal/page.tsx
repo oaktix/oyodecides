@@ -66,7 +66,29 @@ export default function SituationRoomPortal() {
   const [loginPhone, setLoginPhone] = useState('');
   const [otpCode, setOtpCode] = useState('');
   const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
+  const [otpMessageId, setOtpMessageId] = useState<string | null>(null);
+  const [otpDeliveryStatus, setOtpDeliveryStatus] = useState<string | null>(null);
   const [loginError, setLoginError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!otpMessageId || otpDeliveryStatus === 'delivered' || otpDeliveryStatus === 'read' || otpDeliveryStatus === 'failed') {
+      return;
+    }
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/whatsapp/status?id=${encodeURIComponent(otpMessageId)}`, { cache: 'no-store' });
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.message?.status) {
+            setOtpDeliveryStatus(json.message.status);
+          }
+        }
+      } catch {
+        // silent retry
+      }
+    }, 2500);
+    return () => clearInterval(timer);
+  }, [otpMessageId, otpDeliveryStatus]);
 
   // Current active user details (from live login, fallback to role default)
   const currentDemoAccount =
@@ -217,6 +239,8 @@ export default function SituationRoomPortal() {
       }
 
       setOtpSentTo(json.phone || loginPhone.trim());
+      setOtpMessageId(json.messageId || null);
+      setOtpDeliveryStatus(json.deliveryStatus || 'queued');
     } catch {
       setLoginError('Network error while sending WhatsApp OTP. Please try again.');
     } finally {
@@ -483,6 +507,38 @@ export default function SituationRoomPortal() {
                   ? `Enter the 6-digit OTP sent to ${otpSentTo} on WhatsApp`
                   : 'Enter your WhatsApp phone number to receive a login OTP'}
               </p>
+              {otpSentTo && otpDeliveryStatus && (
+                <div
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    marginTop: 10,
+                    padding: '4px 10px',
+                    borderRadius: 9999,
+                    fontSize: '11.5px',
+                    fontWeight: 600,
+                    backgroundColor:
+                      otpDeliveryStatus === 'delivered' || otpDeliveryStatus === 'read' || otpDeliveryStatus === 'sent'
+                        ? '#F0FDF4'
+                        : otpDeliveryStatus === 'failed'
+                        ? '#FEF2F2'
+                        : '#FFFBEB',
+                    color:
+                      otpDeliveryStatus === 'delivered' || otpDeliveryStatus === 'read' || otpDeliveryStatus === 'sent'
+                        ? '#15803D'
+                        : otpDeliveryStatus === 'failed'
+                        ? '#B91C1C'
+                        : '#B45309',
+                    border: '1px solid rgba(0,0,0,0.06)',
+                  }}
+                >
+                  <span>
+                    Gateway Status: {otpDeliveryStatus.toUpperCase()}
+                    {(otpDeliveryStatus === 'queued' || otpDeliveryStatus === 'processing') && ' (awaiting Numa worker)'}
+                  </span>
+                </div>
+              )}
             </div>
 
             {loginError && (

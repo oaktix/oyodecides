@@ -82,7 +82,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ ok: true, phone });
+    return NextResponse.json({
+      ok: true,
+      phone,
+      messageId: sendRes.message_id || null,
+      deliveryStatus: sendRes.status || 'queued',
+    });
   } catch (err) {
     console.error('[api/auth/otp/send] error:', err);
     return NextResponse.json({ error: 'Failed to send WhatsApp OTP.' }, { status: 500 });

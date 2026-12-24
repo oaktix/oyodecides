@@ -23,7 +23,18 @@ interface NumaMessagePayload {
 interface NumaSendResult {
   success: boolean;
   message_id?: string;
+  status?: string;
   error?: string;
+}
+
+export interface NumaMessageStatus {
+  id: string;
+  status: string;
+  recipient?: string;
+  external_message_id?: string | null;
+  error?: string | null;
+  created_at?: string;
+  updated_at?: string;
 }
 
 let cachedSenderId: string | null = null;
@@ -54,7 +65,10 @@ async function resolveSenderId(apiKey: string, baseUrl: string): Promise<string 
     if (res.ok) {
       const data = await res.json();
       const list = Array.isArray(data) ? data : Array.isArray(data?.senders) ? data.senders : Array.isArray(data?.data) ? data.data : [];
-      const connected = list.find((s: { id?: string; status?: string }) => s?.status === 'connected') || list[0];
+      const connected =
+        list.find((s: { id?: string; connection_status?: string; status?: string }) =>
+          s?.connection_status === 'connected' || s?.status === 'connected'
+        ) || list[0];
       if (connected?.id) {
         cachedSenderId = connected.id;
         return cachedSenderId;
@@ -117,7 +131,11 @@ export async function sendWhatsApp(
     }
 
     const data = await response.json().catch(() => ({}));
-    return { success: true, message_id: data?.message_id ?? data?.id };
+    return {
+      success: true,
+      message_id: data?.message_id ?? data?.id,
+      status: data?.status ?? 'queued',
+    };
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
     console.error('[Numa] Network error sending WhatsApp:', msg);
@@ -168,4 +186,69 @@ export async function sendRejectionNotice(
     `_Oyo State Governorship Election_`;
 
   await sendWhatsApp(to, text);
+}
+
+/**
+ * Fetch delivery status of a specific outbound Numa message (GET /api/v1/messages/:id).
+ */
+export async function getMessageStatus(messageId: string): Promise<NumaMessageStatus | null> {
+  const apiKey = getNumaKey();
+  if (!apiKey || !messageId) return null;
+
+  try {
+    const res = await fetch(`${getNumaBaseUrl()}/api/v1/messages/${encodeURIComponent(messageId)}`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return (data?.message ?? data) as NumaMessageStatus;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Fetch Numa sender connection status & recent messages for delivery diagnostics.
+ */
+export async function getNumaGatewayHealth(): Promise<{
+  connected: boolean;
+  sender?: Record<string, unknown> | null;
+  recentMessages?: NumaMessageStatus[];
+}> {
+  const apiKey = getNumaKey();
+  if (!apiKey) return { connected: false, sender: null, recentMessages: [] };
+
+  const baseUrl = getNumaBaseUrl();
+  const senderId = await resolveSenderId(apiKey, baseUrl);
+
+  let sender: Record<string, unknown> | null = null;
+  let recentMessages: NumaMessageStatus[] = [];
+
+  try {
+    if (senderId) {
+      const sRes = await fetch(`${baseUrl}/api/v1/senders/${senderId}`, {
+        headers: { Authorization: `Bearer ${apiKey}` },
+        cache: 'no-store',
+      });
+      if (sRes.ok) {
+        const sData = await sRes.json();
+        sender = sData?.sender ?? sData ?? null;
+      }
+    }
+
+    const mRes = await fetch(`${baseUrl}/api/v1/messages?limit=10`, {
+      headers: { Authorization: `Bearer ${apiKey}` },
+      cache: 'no-store',
+    });
+    if (mRes.ok) {
+      const mData = await mRes.json();
+      recentMessages = Array.isArray(mData?.messages) ? mData.messages : [];
+    }
+  } catch {
+    // ignore network errors
+  }
+
+  const connected = sender?.connection_status === 'connected' || sender?.status === 'connected';
+  return { connected, sender, recentMessages };
 }
