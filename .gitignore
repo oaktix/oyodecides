@@ -44,3 +44,7 @@ next-env.d.ts
 skills/
 /skills/
 
+
+# PDF documents
+*.pdf
+*.PDF

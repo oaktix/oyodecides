@@ -1,8 +1,8 @@
 /**
  * POST /api/whatsapp/webhook
  *
- * Rimbra fires this endpoint when an agent sends a WhatsApp message to the
- * platform's linked number.
+ * Numa fires this endpoint when an agent sends a WhatsApp message to the
+ * platform's linked number (https://numaconnect.vercel.app/docs).
  *
  * Conversational AI Layer (OpenRouter) + Deterministic 5-Step Verification State Machine:
  *   Step 1 — Morning Attendance Selfie (Image): Agent must send live morning selfie first.
@@ -21,7 +21,7 @@ import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
 import { createClient } from '@supabase/supabase-js';
 import { addIncomingResults } from '@/lib/results/server-store';
-import { sendWhatsApp } from '@/lib/rimbra/client';
+import { sendWhatsApp } from '@/lib/numa/client';
 import {
   runWhatsAppAssistant,
   type AiChatTurn,
@@ -99,18 +99,24 @@ function appendHistory(
 
 // ─── Webhook Signature Verification ───────────────────────────────────────────
 
-function verifyRimbraSignature(req: NextRequest, rawBodyText: string): boolean {
-  const secret = process.env.RIMBRA_WEBHOOK_SECRET;
-  if (!secret || secret === 'your_rimbra_webhook_secret_here') {
-    console.warn('[WhatsApp Webhook] RIMBRA_WEBHOOK_SECRET not set — skipping signature check.');
+function verifyNumaSignature(req: NextRequest, rawBodyText: string): boolean {
+  const secret = process.env.NUMA_WEBHOOK_SECRET;
+  if (!secret || secret === 'your_numa_webhook_secret_here') {
+    console.warn('[WhatsApp Webhook] NUMA_WEBHOOK_SECRET not set — skipping signature check.');
     return true;
   }
 
-  const timestamp = req.headers.get('x-rimbra-timestamp') ?? '';
-  const sigHeader = req.headers.get('x-rimbra-signature') ?? '';
+  const timestamp =
+    req.headers.get('x-numa-timestamp') ??
+    req.headers.get('x-webhook-timestamp') ??
+    '';
+  const sigHeader =
+    req.headers.get('x-numa-signature') ??
+    req.headers.get('x-webhook-signature') ??
+    '';
 
   if (!timestamp || !sigHeader) {
-    console.warn('[WhatsApp Webhook] Missing x-rimbra-timestamp or x-rimbra-signature header.');
+    console.warn('[WhatsApp Webhook] Missing webhook timestamp or signature header.');
     return false;
   }
 
@@ -254,7 +260,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Failed to read request body' }, { status: 400 });
   }
 
-  if (!verifyRimbraSignature(req, rawBodyText)) {
+  if (!verifyNumaSignature(req, rawBodyText)) {
     console.warn('[WhatsApp Webhook] Invalid signature — request rejected.');
     return NextResponse.json({ error: 'Invalid webhook signature' }, { status: 401 });
   }
@@ -557,7 +563,7 @@ export async function POST(req: NextRequest) {
       discrepancy_explanation: null,
       is_consistent_with_other_agents: null,
       ai_analysis: {
-        source_platform: 'WhatsApp (via Rimbra 5-Step + AI)',
+        source_platform: 'WhatsApp (via Numa 5-Step + AI)',
         message_id: messageId,
         bvas_accredited_check: `PASS: ${bvas} accredited voters`,
         math_audit: `${validVotes} valid + ${invalidVotes} invalid = ${totalVotesCast} total`,
@@ -812,7 +818,7 @@ export async function POST(req: NextRequest) {
 export async function GET() {
   return NextResponse.json({
     endpoint: '/api/whatsapp/webhook',
-    description: 'Rimbra WhatsApp inbound webhook — OpenRouter AI + 5-step sequential PU verification.',
+    description: 'Numa WhatsApp inbound webhook — OpenRouter AI + 5-step sequential PU verification.',
     status: 'active',
     expected_event: 'message.received',
     steps: [

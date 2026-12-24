@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { sendRejectionNotice } from '@/lib/rimbra/client';
+import { sendRejectionNotice } from '@/lib/numa/client';
 
 /**
  * POST /api/whatsapp/notify
  *
  * Called by the Reviewer Desk when rejecting/requesting clarification on
  * a WhatsApp-submitted result, sending a WhatsApp message back to the agent
- * via Rimbra.
+ * via Numa.
  */
 export async function POST(req: NextRequest) {
   try {

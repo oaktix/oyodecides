@@ -5,7 +5,7 @@
  * deterministic 5-step WhatsApp verification state machine.
  *
  * Guardrails:
- *  - 4,000ms AbortController timeout so Rimbra webhook never stalls
+ *  - 4,000ms AbortController timeout so Numa webhook never stalls
  *  - Strict JSON mode output (intent, replyText, extractedSubmission)
  *  - Returns null on missing key / error / timeout so webhook falls back
  *    to deterministic prompts seamlessly

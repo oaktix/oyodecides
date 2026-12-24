@@ -802,7 +802,7 @@ export function ReviewDeskView({
                             <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                               {r.polling_unit?.name || 'Polling Unit'}
                             </span>
-                            {(r.source === 'WHATSAPP' || r.ai_analysis?.source_platform === 'WhatsApp (via Rimbra)') && (
+                            {(r.source === 'WHATSAPP' || r.ai_analysis?.source_platform === 'WhatsApp (via Numa)' || String(r.ai_analysis?.source_platform || '').startsWith('WhatsApp')) && (
                               <span
                                 style={{
                                   display: 'inline-flex',

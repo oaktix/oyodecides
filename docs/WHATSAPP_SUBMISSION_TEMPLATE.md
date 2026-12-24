@@ -42,12 +42,13 @@ REJECTED: 10
 Add these variables to `.env.local` (and Vercel Environment Variables):
 
 ```env
-RIMBRA_NOTIFY_KEY=your_rimbra_api_key
-RIMBRA_WEBHOOK_SECRET=your_rimbra_webhook_secret
-RIMBRA_FROM_NUMBER=+234XXXXXXXXXX
+NUMA_BASE_URL=https://numaconnect.vercel.app
+NUMA_API_KEY=numa_live_your_api_key
+NUMA_SENDER_ID=your_sender_uuid
+NUMA_WEBHOOK_SECRET=your_numa_webhook_secret
 ```
 
-In your Rimbra dashboard, configure the inbound webhook URL to point to:
+In your Numa Console (**Webhooks**), configure the inbound webhook URL to point to:
 
 ```text
 https://<your-deployment-domain>/api/whatsapp/webhook
