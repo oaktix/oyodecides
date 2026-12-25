@@ -15,12 +15,9 @@ import { ReviewDeskView } from '@/components/reviewer/ReviewDeskView';
 import { ReviewerAgentManagementView } from '@/components/reviewer/ReviewerAgentManagementView';
 import { ReviewerCorrectionsView } from '@/components/reviewer/ReviewerCorrectionsView';
 import { DiscrepancyWorkspaceView } from '@/components/discrepancies/DiscrepancyWorkspaceView';
-import { SupervisorView } from '@/components/supervisor/SupervisorView';
 import { AdminView } from '@/components/admin/AdminView';
 import { IncidentsView } from '@/components/incidents/IncidentsView';
-import { CommsView } from '@/components/comms/CommsView';
 import { FieldAgentApp } from '@/components/field-agent/FieldAgentApp';
-import { SosAlertBanner } from '@/components/common/SosAlertBanner';
 import {
   IconShield,
   IconLock,
@@ -300,22 +297,6 @@ export default function SituationRoomPortal() {
 
   // Render view based on role and tab with strict capability boundary checks
   const renderView = () => {
-    // Universal Standalone Comms View for all dashboards
-    if (activeTab === 'messages') {
-      const homeTab: MainTab =
-        currentRole === 'FIELD_AGENT' ? 'field-agent' :
-          currentRole === 'SUPERVISOR' ? 'supervisor' :
-            currentRole === 'REVIEWER' ? 'reviewer-desk' :
-              currentRole === 'SUPER_ADMIN' ? 'admin' : 'situation-room';
-      return (
-        <CommsView
-          currentRole={currentRole}
-          currentUserId={currentDemoAccount?.id}
-          onBackToDashboard={() => setActiveTab(homeTab)}
-        />
-      );
-    }
-
     // 1. Field Agent: Polling Unit Console
     if (currentRole === 'FIELD_AGENT') {
       return (
@@ -333,9 +314,9 @@ export default function SituationRoomPortal() {
     if (currentRole === 'SUPERVISOR') {
       switch (activeTab) {
         case 'supervisor':
-          return <SupervisorView />;
+          return <ReviewerAgentManagementView assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
         case 'incidents':
-          return <IncidentsView currentRole={currentRole} assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
+          return <IncidentsView />;
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
         case 'situation-room':
@@ -375,6 +356,8 @@ export default function SituationRoomPortal() {
           return <LGADesksView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
         case 'discrepancies':
           return <DiscrepancyWorkspaceView />;
+        case 'incidents':
+          return <IncidentsView />;
         case 'situation-room':
         default:
           return <SituationRoomView key="situation-room" />;
@@ -400,6 +383,8 @@ export default function SituationRoomPortal() {
 
     // 5. Owner: Results Display Command Center
     switch (activeTab) {
+      case 'incidents':
+        return <IncidentsView />;
       case 'lga-desks':
         return <SituationRoomView key="lga-desks" initialLevel="EC8C" />;
       case 'situation-room':
@@ -722,9 +707,6 @@ export default function SituationRoomPortal() {
   // ============================================================
   return (
     <div className="app-shell" style={{ backgroundColor: '#F8F9FA', minHeight: '100dvh' }}>
-      {/* High-priority Emergency SOS siren alert banner */}
-      <SosAlertBanner onInspect={() => setActiveTab('incidents')} />
-
       {/* Mobile Contextual Back Bar (Only when user navigated deeper into details) */}
       {navHistory.length > 0 && (
         <div

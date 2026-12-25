@@ -19,8 +19,8 @@ export async function POST(request: NextRequest) {
     const phone = formatPhone(key);
 
     const [found, modes] = await Promise.all([findAccountByPhone(phone), getElectionModes()]);
-    if (found && isSuspended(found.account)) return fail('This account is suspended. Contact the Super Admin.', 403);
-    if (!found?.registered && !hasTraining(modes)) {
+    if (found && isSuspended(found)) return fail('This account is suspended. Contact the Super Admin.', 403);
+    if (!found && !hasTraining(modes)) {
       return fail('This phone number is not registered. Please contact your LGA Supervisor.', 403);
     }
 

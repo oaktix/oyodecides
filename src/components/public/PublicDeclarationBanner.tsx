@@ -13,14 +13,12 @@ import {
 interface PublicDeclarationBannerProps {
   analysis: DeclarationAnalysis | null;
   onAdminDeclareClick?: () => void;
-  onAdminToggleAllReturned?: () => void;
   isAdmin?: boolean;
 }
 
 export function PublicDeclarationBanner({
   analysis,
   onAdminDeclareClick,
-  onAdminToggleAllReturned,
   isAdmin = false,
 }: PublicDeclarationBannerProps) {
   if (!analysis) return null;
@@ -256,26 +254,6 @@ export function PublicDeclarationBanner({
         {/* Admin Action Trigger (If Admin viewing or on Situation Room) */}
         {isAdmin && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            {onAdminToggleAllReturned && (
-              <button
-                type="button"
-                onClick={onAdminToggleAllReturned}
-                style={{
-                  height: 36,
-                  padding: '0 12px',
-                  borderRadius: 9999,
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #ECE6DC',
-                  fontSize: '11.5px',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                  color: 'var(--text-secondary)',
-                }}
-              >
-                {isAllReturned ? 'Simulate In-Progress (84%)' : 'Simulate 100% PUs Returned'}
-              </button>
-            )}
-
             {onAdminDeclareClick && (
               <button
                 type="button"

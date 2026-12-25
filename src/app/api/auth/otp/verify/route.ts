@@ -47,14 +47,13 @@ export async function POST(request: NextRequest) {
 
     const phone = formatPhone(key);
     const [found, modes] = await Promise.all([findAccountByPhone(phone), getElectionModes()]);
-    if (found && isSuspended(found.account)) return fail('This account is suspended. Contact the Super Admin.', 403);
+    if (found && isSuspended(found)) return fail('This account is suspended. Contact the Super Admin.', 403);
 
-    if (found && (found.registered || hasTraining(modes))) {
-      const { account } = found;
-      return startSession(NextResponse.json({ user: account }, { headers: NO_STORE }), {
-        uid: account.id,
+    if (found) {
+      return startSession(NextResponse.json({ user: found }, { headers: NO_STORE }), {
+        uid: found.id,
         phone,
-        role: account.role,
+        role: found.role,
       });
     }
     if (!hasTraining(modes)) {
@@ -62,7 +61,7 @@ export async function POST(request: NextRequest) {
     }
 
     const pu = randomPollingUnit(modes);
-    const account = agentAccount(`trainee-${key}`, 'Trainee Agent', phone, pu);
+    const account = agentAccount(`trainee-${key}`, 'Training Agent', phone, pu);
     return startSession(NextResponse.json({ user: account }, { headers: NO_STORE }), {
       uid: account.id,
       phone,

@@ -35,11 +35,7 @@ export default function IncidentsPage() {
         />
 
         <div className="animate-fade-in" style={{ padding: 'var(--space-6) 0' }}>
-          <IncidentsView
-            currentRole={currentRole}
-            assignedLgaId={currentRole === 'SUPERVISOR' || currentRole === 'FIELD_AGENT' ? 'lga-ibadan-north' : undefined}
-            assignedLgaName={currentRole === 'SUPERVISOR' || currentRole === 'FIELD_AGENT' ? 'Ibadan North' : undefined}
-          />
+          <IncidentsView />
         </div>
       </main>
     </div>

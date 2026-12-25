@@ -1,195 +1,123 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
-import { playSosAlarmSiren, stopSosAlarmSiren } from '@/lib/audio/siren';
-import { IconAlertOctagon, IconX, IconShield, IconMapPin } from '@/components/common/Icons';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { playSosAlarmSiren, stopSosAlarmSiren, unlockSiren } from '@/lib/audio/siren';
+import type { FieldAlert } from '@/types';
 
-export interface SosAlertPayload {
-  agentName?: string;
-  lgaName?: string;
-  puName?: string;
-  puCode?: string;
-  reason?: string;
-  timestamp?: string;
-  coords?: { lat: number; lng: number };
-}
+const BUTTON: React.CSSProperties = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  height: 38,
+  padding: '0 16px',
+  borderRadius: 9999,
+  border: '1px solid rgba(255,255,255,0.5)',
+  background: 'transparent',
+  color: '#FFFFFF',
+  fontSize: '13px',
+  fontWeight: 700,
+  textDecoration: 'none',
+  cursor: 'pointer',
+  whiteSpace: 'nowrap',
+};
 
-export function SosAlertBanner({ onInspect }: { onInspect?: (payload: SosAlertPayload) => void }) {
-  const [activeAlert, setActiveAlert] = useState<SosAlertPayload | null>(null);
-  const [isMuted, setIsMuted] = useState(false);
+/** Alarm for unanswered SOS alerts in the signed-in staff member's area. Checks every 10 seconds. */
+export function SosAlertBanner() {
+  const [alerts, setAlerts] = useState<FieldAlert[]>([]);
+  const [container, setContainer] = useState<Element | null>(null);
+  const seen = useRef(new Set<string>());
 
-  useEffect(() => {
-    const unsubscribe = subscribeToLiveEvents((event: LiveSyncEvent) => {
-      if (event.type === 'SOS_TRIGGERED') {
-        const payload: SosAlertPayload = event.payload || {};
-        setActiveAlert({
-          agentName: payload.agentName || 'Field Observer',
-          lgaName: payload.lgaName || 'Ibadan North',
-          puName: payload.puName || 'PU 001',
-          puCode: payload.puCode || '30/01/01/001',
-          reason: payload.reason || 'Imminent security threat or ballot disruption reported',
-          timestamp: payload.timestamp || new Date().toLocaleTimeString(),
-          coords: payload.coords,
-        });
-
-        // Trigger audible siren
-        playSosAlarmSiren(15000);
-        setIsMuted(false);
-      }
-    });
-
-    return () => {
-      unsubscribe();
-      stopSosAlarmSiren();
-    };
+  const check = useCallback(async () => {
+    try {
+      const res = await fetch('/api/incidents?sos=open', { cache: 'no-store' });
+      if (!res.ok) return;
+      const open: FieldAlert[] = (await res.json()).alerts;
+      const fresh = open.filter((a) => !seen.current.has(a.id));
+      fresh.forEach((a) => seen.current.add(a.id));
+      if (fresh.length > 0) playSosAlarmSiren(fresh.some((a) => !a.drill) ? 30000 : 4000);
+      if (open.length === 0) stopSosAlarmSiren();
+      setAlerts(open);
+    } catch {
+      // Offline: keep showing what we have and try again
+    }
   }, []);
 
-  if (!activeAlert) return null;
+  useEffect(() => {
+    const first = setTimeout(check, 0);
+    const timer = setInterval(check, 10000);
+    // In full screen (TV wall) only what is inside the full-screen element is visible
+    const place = () => setContainer(document.fullscreenElement ?? document.body);
+    const placed = setTimeout(place, 0);
+    document.addEventListener('fullscreenchange', place);
+    // Browsers block sound until the page has been clicked once
+    document.addEventListener('pointerdown', unlockSiren, { once: true });
+    return () => {
+      clearTimeout(first);
+      clearTimeout(placed);
+      clearInterval(timer);
+      document.removeEventListener('fullscreenchange', place);
+      document.removeEventListener('pointerdown', unlockSiren);
+      stopSosAlarmSiren();
+    };
+  }, [check]);
 
-  const handleSilence = () => {
+  const acknowledge = async (id: string) => {
     stopSosAlarmSiren();
-    setIsMuted(true);
+    const res = await fetch('/api/incidents', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'status', id, status: 'ACKNOWLEDGED' }),
+    }).catch(() => null);
+    if (res?.ok) setAlerts((prev) => prev.filter((a) => a.id !== id));
+    else window.alert('Could not mark this as handled. Please try again.');
   };
 
-  const handleDismiss = () => {
-    stopSosAlarmSiren();
-    setActiveAlert(null);
-  };
+  // Real alerts come before drills
+  const current = alerts.find((a) => !a.drill) ?? alerts[0];
+  if (!current || !container) return null;
 
-  return (
+  return createPortal(
     <div
       role="alert"
-      className="animate-slide-down"
       style={{
         position: 'fixed',
         top: 0,
         left: 0,
         right: 0,
-        zIndex: 10000,
-        background: 'linear-gradient(90deg, #9E2A2B 0%, #B91C1C 50%, #9E2A2B 100%)',
+        zIndex: 1000000,
+        padding: '14px 20px',
+        backgroundColor: current.drill ? '#92400E' : '#B91C1C',
         color: '#FFFFFF',
-        padding: '12px 16px',
-        boxShadow: '0 8px 30px rgba(158, 42, 43, 0.45)',
-        borderBottom: '2px solid rgba(255, 255, 255, 0.3)',
+        boxShadow: '0 8px 30px rgba(0,0,0,0.35)',
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 12,
       }}
     >
-      <div
-        style={{
-          maxWidth: 1400,
-          margin: '0 auto',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-          flexWrap: 'wrap',
-          gap: 12,
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-          <div
-            style={{
-              width: 38,
-              height: 38,
-              borderRadius: '50%',
-              background: 'rgba(255, 255, 255, 0.2)',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              animation: 'pulse 1.2s infinite',
-            }}
-          >
-            <IconAlertOctagon size={22} style={{ color: '#FFFFFF' }} />
-          </div>
-          <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span
-                style={{
-                  fontSize: '11px',
-                  fontWeight: 900,
-                  letterSpacing: '0.08em',
-                  textTransform: 'uppercase',
-                  background: 'rgba(0, 0, 0, 0.25)',
-                  padding: '2px 8px',
-                  borderRadius: 4,
-                }}
-              >
-                CRITICAL SOS ALARM ACTIVE
-              </span>
-              <span style={{ fontSize: '12px', opacity: 0.9 }}>
-                Logged at {activeAlert.timestamp}
-              </span>
-            </div>
-            <div style={{ fontSize: '14px', fontWeight: 700, marginTop: 2 }}>
-              {activeAlert.puCode} &bull; {activeAlert.puName} ({activeAlert.lgaName}) &bull; Agent: {activeAlert.agentName}
-            </div>
-            <div style={{ fontSize: '12px', opacity: 0.95, marginTop: 1 }}>
-              Alert: {activeAlert.reason}
-            </div>
-          </div>
+      <div style={{ minWidth: 0, flex: '1 1 320px' }}>
+        <div style={{ fontSize: '12px', fontWeight: 800, letterSpacing: '0.06em' }}>
+          {current.drill ? 'SOS DRILL (TRAINING MODE) — CALL TO CONFIRM' : 'SOS ALERT'}
+          {alerts.length > 1 ? ` • ${alerts.length - 1} MORE WAITING` : ''}
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          {!isMuted && (
-            <button
-              type="button"
-              onClick={handleSilence}
-              style={{
-                height: 34,
-                padding: '0 12px',
-                borderRadius: 8,
-                background: 'rgba(0, 0, 0, 0.35)',
-                border: '1px solid rgba(255, 255, 255, 0.3)',
-                color: '#FFFFFF',
-                fontSize: '12px',
-                fontWeight: 700,
-                cursor: 'pointer',
-              }}
-            >
-              🔇 Silence Siren
-            </button>
-          )}
-
-          {onInspect && (
-            <button
-              type="button"
-              onClick={() => onInspect(activeAlert)}
-              style={{
-                height: 34,
-                padding: '0 14px',
-                borderRadius: 8,
-                background: '#FFFFFF',
-                color: '#9E2A2B',
-                border: 'none',
-                fontSize: '12px',
-                fontWeight: 800,
-                cursor: 'pointer',
-              }}
-            >
-              Inspect PU Coordinates &rarr;
-            </button>
-          )}
-
-          <button
-            type="button"
-            onClick={handleDismiss}
-            aria-label="Dismiss Alert"
-            style={{
-              width: 34,
-              height: 34,
-              borderRadius: 8,
-              background: 'rgba(255, 255, 255, 0.15)',
-              border: 'none',
-              color: '#FFFFFF',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              cursor: 'pointer',
-            }}
-          >
-            <IconX size={16} />
-          </button>
+        <div style={{ fontSize: '16px', fontWeight: 800, marginTop: 2 }}>
+          {current.agent_name} • {current.agent_phone}
         </div>
+        <div style={{ fontSize: '13px', marginTop: 2 }}>
+          {current.pu_name
+            ? `${current.pu_name} (${current.pu_code}), ${current.ward_name}, ${current.lga_name} LGA${current.location_confirmed ? '' : ' — location not confirmed'}`
+            : 'Location not known. Call them now.'}{' '}
+          • {new Date(current.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+        </div>
+        {current.description && <div style={{ fontSize: '13px', marginTop: 2 }}>“{current.description}”</div>}
       </div>
-    </div>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <a href={`tel:${current.agent_phone}`} style={{ ...BUTTON, background: '#FFFFFF', color: '#7F1D1D' }}>Call agent</a>
+        <button type="button" onClick={() => acknowledge(current.id)} style={BUTTON}>I am handling this</button>
+        <button type="button" onClick={stopSosAlarmSiren} style={BUTTON}>Silence</button>
+      </div>
+    </div>,
+    container,
   );
 }

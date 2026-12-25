@@ -100,7 +100,7 @@ export function PollingUnitInspectionModal({
                   letterSpacing: '0.02em',
                 }}
               >
-                {pu?.code || '30/01/01/001'}
+                {pu?.code || '-'}
               </span>
               <span style={{ fontSize: '12px', color: 'var(--text-muted, #8C8278)' }}>•</span>
               <span style={{ fontSize: '12px', fontWeight: 500, color: 'var(--text-secondary, #5A534D)' }}>
@@ -118,12 +118,12 @@ export function PollingUnitInspectionModal({
                 letterSpacing: '-0.025em',
               }}
             >
-              {pu?.name || 'Agodi Post Office Open Space'}
+              {pu?.name || 'Polling unit'}
             </h2>
 
             <div style={{ fontSize: '12.5px', color: 'var(--text-secondary, #5A534D)', display: 'flex', alignItems: 'center', gap: 6 }}>
               <IconMapPin size={13} />
-              <span>{pu?.address || 'Ibadan North Local Government Area, Oyo State'}</span>
+              <span>{pu?.address || 'Oyo State'}</span>
             </div>
           </div>
 
@@ -501,74 +501,44 @@ export function PollingUnitInspectionModal({
 
           {activeTab === 'audit' && (
             <div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    borderRadius: 8,
-                    backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-                    border: '1px solid var(--border-default, #DED8CE)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted, #8C8278)' }}>
-                    <span>Stage 1: Observation &amp; Transmission</span>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>
-                      {new Date(result.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary, #24211F)', marginTop: 4 }}>
-                    Field Observer Submission Verified
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
-                    Digital device signature and satellite timestamp verified against observer device profile (Tecno Spark 10 Pro). Geo-coordinates match INEC PU boundary.
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    borderRadius: 8,
-                    backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-                    border: '1px solid var(--border-default, #DED8CE)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--text-muted, #8C8278)' }}>
-                    <span>Stage 2: Optical &amp; Automated Audit</span>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>+2 mins after transmission</span>
-                  </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--text-primary, #24211F)', marginTop: 4 }}>
-                    Automated Ingestion Pass
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>
-                    Form EC8A barcode scanned. Presiding officer stamp detected. Mathematical balance verified across all 6 contesting candidates.
-                  </div>
-                </div>
-
-                <div
-                  style={{
-                    padding: '14px 16px',
-                    borderRadius: 8,
-                    backgroundColor: 'var(--color-status-verified-bg, #EEF7F1)',
-                    border: '1px solid var(--color-status-verified-border, #C9E6D2)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '11px', color: 'var(--color-status-verified, #1F6B38)' }}>
-                    <span>Stage 3: Situation Room Human Audit</span>
-                    <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>
-                      {result.reviewed_at ? new Date(result.reviewed_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '16:45 WAT'}
-                    </span>
-                  </div>
-                  <div style={{ fontSize: '13px', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)', marginTop: 4 }}>
-                    Dual Reviewer Sign-Off Completed
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-primary, #24211F)', marginTop: 2 }}>
-                    &ldquo;{result.reviewer_notes || 'Form EC8A is sharp and legible. Numbers reconcile with BVAS accreditation report. All party agents co-signed.'}&rdquo;
-                  </div>
-                  <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                    {result.reviewed_by ? `Reviewed by ${result.reviewed_by}` : 'Not reviewed yet'}
-                  </div>
-                </div>
-              </div>
+              <ol style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
+                {[
+                  {
+                    title: 'Received',
+                    at: result.created_at,
+                    note: `Sent ${result.source === 'WHATSAPP' ? 'on WhatsApp' : 'through the portal'}.`,
+                  },
+                  {
+                    title: 'Arithmetic check',
+                    at: result.created_at,
+                    note: result.has_mathematical_discrepancy
+                      ? result.discrepancy_explanation || 'The figures do not balance.'
+                      : 'The figures balance.',
+                  },
+                  {
+                    title: result.reviewed_at ? 'Reviewed' : 'Review',
+                    at: result.reviewed_at,
+                    note: result.reviewed_at
+                      ? [result.reviewed_by && `By ${result.reviewed_by}.`, result.reviewer_notes].filter(Boolean).join(' ')
+                      : 'Not reviewed yet.',
+                  },
+                ].map((stage) => (
+                  <li
+                    key={stage.title}
+                    style={{ padding: '14px 16px', borderRadius: 8, backgroundColor: 'var(--bg-surface-raised, #F4F0E8)', border: '1px solid var(--border-default, #DED8CE)' }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '13px', fontWeight: 700 }}>
+                      <span>{stage.title}</span>
+                      {stage.at && (
+                        <span style={{ fontFamily: 'var(--font-mono, monospace)', fontSize: '11px', fontWeight: 400 }}>
+                          {new Date(stage.at).toLocaleString([], { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary, #5A534D)', marginTop: 2 }}>{stage.note}</div>
+                  </li>
+                ))}
+              </ol>
             </div>
           )}
           </>

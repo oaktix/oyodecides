@@ -31,10 +31,13 @@ import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { getSubmissionStatus, type ElectionConfig } from '@/lib/results/active-election';
 import { phoneKey as toPhoneKey } from '@/lib/phone';
 import { findAccountByPhone, findPollingUnitByCode, puById } from '@/lib/server/accounts';
+import { recordCheckIn } from '@/lib/server/check-ins';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
+import { raiseSos } from '@/lib/server/field-alerts';
 import { getStoredResult, needsCorrection, saveResult } from '@/lib/server/results-repo';
 import { hasTraining } from '@/lib/server/session';
 import { getSetting, setSetting } from '@/lib/server/settings-store';
+import { readMedia, storeWhatsAppPhoto } from '@/lib/server/whatsapp-photos';
 import type {
   Result,
   ResultEntry,
@@ -43,6 +46,11 @@ import type {
   VerificationLevel,
   ResultSource,
 } from '@/types';
+
+// Photos are downloaded, checked and stored before the reply is sent
+export const maxDuration = 60;
+
+const PORTAL_URL = `${process.env.NEXT_PUBLIC_APP_URL || 'https://oyodecides.vercel.app'}/portal`;
 
 type WhatsAppStep = WhatsAppAiStep;
 
@@ -215,8 +223,8 @@ function parseSubmissionText(text: string): ParsedSubmission {
 // ─── Ordinary Message Filter ─────────────────────────────────────────────────────
 // Returns true only if the message is election-relevant (media or election keywords).
 // Ordinary personal chat is silently ignored — no election reply is sent.
-function isElectionMessage(messageText: string, mediaUrl: string | null, triggerCodeword: string): boolean {
-  if (mediaUrl) return true;
+function isElectionMessage(messageText: string, hasMedia: boolean, triggerCodeword: string): boolean {
+  if (hasMedia) return true;
 
   const normalized = messageText.trim();
   const upper = normalized.toUpperCase();
@@ -285,8 +293,10 @@ export async function POST(req: NextRequest) {
   const data = (event.data ?? {}) as Record<string, unknown>;
   const contentObj = (data.content ?? {}) as Record<string, unknown>;
   const senderPhone = ((data.from ?? data.sender ?? '') as string).trim();
-  const messageText = ((data.body ?? data.text ?? contentObj.text ?? '') as string).trim();
-  const mediaUrl = ((data.media_url ?? contentObj.media_url ?? null) as string | null);
+  const rawText = String(data.body ?? data.text ?? contentObj.text ?? contentObj.caption ?? '').trim();
+  const media = readMedia(data, rawText);
+  // Numa puts a stand-in such as "[Image]" where a photo has no caption
+  const messageText = media && /^\[[^\]]*\]$/.test(rawText) ? '' : rawText;
   const messageId = ((data.message_id ?? data.id ?? uuidv4()) as string);
   const receivedAt = ((data.timestamp ?? event.created_at ?? new Date().toISOString()) as string);
 
@@ -305,6 +315,34 @@ export async function POST(req: NextRequest) {
   const hasTriggerCodeword = new RegExp(`(?:^|\\s|#)${escapedCodeword}(?:\\b|\\s|$)`, 'i').test(messageText);
 
   let existingSession = await loadSession(phoneKey);
+
+  // ── SOS: works at any step, for anyone, with or without a session ──────────
+  if (/^\W*s\.?o\.?s\b/i.test(messageText)) {
+    const account = await findAccountByPhone(senderPhone);
+    const isAgent = account?.role === 'FIELD_AGENT';
+    const alert = await raiseSos(
+      {
+        name: account?.name ?? 'Unregistered number',
+        phone: senderPhone,
+        registered: isAgent,
+        puId: isAgent ? account.assigned_polling_unit_id : existingSession?.puId,
+        lgaId: account?.assigned_lga_id,
+        source: 'WHATSAPP',
+      },
+      messageText.replace(/^\W*s\.?o\.?s\b\W*/i, '').slice(0, 1000),
+    );
+    await sendWhatsApp(
+      senderPhone,
+      (alert.drill ? `🟡 *SOS DRILL received* (training mode)\n\n` : `🚨 *SOS RECEIVED*\n\n`) +
+        (alert.notified > 0
+          ? `Your alert is on the Situation Room screens and was sent to ${alert.notified} responder(s).\n\n`
+          : `Your alert is on the Situation Room screens.\n\n`) +
+        `If you are in danger, move to safety and *call 112* now.` +
+        (alert.pu_name ? '' : `\n\nWe do not know where you are. Reply *SOS* with your location.`),
+    );
+    return NextResponse.json({ received: true, action: 'sos_raised', notified: alert.notified });
+  }
+
   const notStarted = () =>
     NextResponse.json({ received: true, skipped: true, reason: 'no_trigger_codeword' });
 
@@ -315,7 +353,7 @@ export async function POST(req: NextRequest) {
   // Live: the phone number decides the polling unit. Training: anyone can practise by PU code.
   const [modes, found] = await Promise.all([getElectionModes(), findAccountByPhone(senderPhone)]);
   const now = electionNow();
-  const agent = found?.registered && found.account.role === 'FIELD_AGENT' ? found.account : null;
+  const agent = found?.role === 'FIELD_AGENT' ? found : null;
   const agentPu = agent ? puById.get(agent.assigned_polling_unit_id ?? '') : undefined;
   const status = agentPu
     ? getSubmissionStatus(agentPu.lga_id, modes, true, now)
@@ -367,7 +405,7 @@ export async function POST(req: NextRequest) {
   }
 
   // ── ORDINARY MESSAGE FILTER: Ignore personal chat during an active session ──
-  if (existingSession && existingSession.step !== 'LOCKED' && !isElectionMessage(messageText, mediaUrl, triggerCodeword)) {
+  if (existingSession && existingSession.step !== 'LOCKED' && !isElectionMessage(messageText, Boolean(media), triggerCodeword)) {
     return NextResponse.json({
       received: true,
       skipped: true,
@@ -378,7 +416,7 @@ export async function POST(req: NextRequest) {
   // ── LOCKED: Bypass AI completely — communication line is cut ───────────────
   if (existingSession?.step === 'LOCKED') {
     const looksElectionRelated =
-      hasTriggerCodeword || /\bRESULTS?\b/i.test(messageText) || /\bPU\s*:/i.test(messageText) || Boolean(mediaUrl);
+      hasTriggerCodeword || /\bRESULTS?\b/i.test(messageText) || /\bPU\s*:/i.test(messageText) || Boolean(media);
 
     if (!looksElectionRelated) {
       return NextResponse.json({ received: true, skipped: true, reason: 'locked_non_election_chat' });
@@ -395,14 +433,36 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'locked_rejected' });
   }
 
+  // Stores the attached photo and returns its address. If it is not a photo, or cannot be
+  // opened, tells the agent and returns null so the conversation stays on the same step.
+  const acceptPhoto = async (what: string, folder: string, alternative = ''): Promise<string | null> => {
+    const outcome = await storeWhatsAppPhoto(media!, folder, { logSuccess: !live });
+    if ('url' in outcome) return outcome.url;
+    await sendWhatsApp(
+      senderPhone,
+      outcome.problem === 'NOT_A_PHOTO'
+        ? `❌ *OYO DECIDES* — That was not a photo. Please send your *${what}* as a photo, not a voice note, video or sticker.`
+        : `⚠️ *OYO DECIDES* — Your *${what}* arrived but we could not open it, so it was not saved.\n\n` +
+            `Please send it again.${alternative} If it fails again, sign in at ${PORTAL_URL} and submit there.`,
+    );
+    return null;
+  };
+  const photoRejected = () => NextResponse.json({ received: true, action: 'photo_rejected' });
+  const checkIn = async (update: Parameters<typeof recordCheckIn>[1]) => {
+    if (agent) await recordCheckIn(agent.id, update).catch((err) => console.error('[WhatsApp Webhook] Check-in:', err));
+  };
+
   // ── STEP 1: NO SESSION OR AWAITING MORNING ATTENDANCE SELFIE ────────────────
   if (!existingSession || existingSession.step === 'AWAITING_MORNING_SELFIE') {
-    if (mediaUrl) {
+    if (media) {
+      const selfieUrl = await acceptPhoto('morning selfie', 'oyo_agent_selfies');
+      if (!selfieUrl) return photoRejected();
+      await checkIn({ selfie_url: selfieUrl });
       await saveSession(phoneKey, {
         phone: senderPhone,
         ...context,
         step: 'AWAITING_CHECKLIST',
-        morningSelfieUrl: mediaUrl,
+        morningSelfieUrl: selfieUrl,
         history: appendHistory(existingSession?.history, '[Morning Selfie Photo]', 'Morning selfie verified; sent checklist.'),
         updatedAt: new Date().toISOString(),
       });
@@ -465,6 +525,7 @@ export async function POST(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
 
+      await checkIn({ checklist_done: 6 });
       await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
       return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
     }
@@ -481,7 +542,7 @@ export async function POST(req: NextRequest) {
 
   // ── STEP 4: AWAITING FORM EC8A PHOTO (Skippable if not ready) ────────────────
   if (existingSession.step === 'AWAITING_EC8A') {
-    if (!mediaUrl) {
+    if (!media) {
       const quickSkip = /\b(skip|later|no ec8a|not ready|dont have|don't have|without ec8a)\b/i.test(messageText);
       const ai =
         !quickSkip && messageText
@@ -528,10 +589,12 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, action: 'awaiting_ec8a_reminder', ai: Boolean(ai) });
     }
 
+    const ec8aUrl = await acceptPhoto('Form EC8A photo', 'oyo_election_monitor', ' Or reply *SKIP* and your Reviewer can add it later.');
+    if (!ec8aUrl) return photoRejected();
     await saveSession(phoneKey, {
       ...existingSession,
       step: 'AWAITING_SELFIE',
-      ec8aUrl: mediaUrl,
+      ec8aUrl,
       history: appendHistory(existingSession.history, '[Form EC8A Photo]', 'Form EC8A received; requested closing selfie.'),
       updatedAt: new Date().toISOString(),
     });
@@ -548,7 +611,7 @@ export async function POST(req: NextRequest) {
 
   // ── STEP 5: AWAITING CLOSING VERIFICATION SELFIE ─────────────────────────────
   if (existingSession.step === 'AWAITING_SELFIE') {
-    if (!mediaUrl) {
+    if (!media) {
       const ai = messageText
         ? await runWhatsAppAssistant({
             step: 'AWAITING_SELFIE',
@@ -591,6 +654,9 @@ export async function POST(req: NextRequest) {
       await sendWhatsApp(senderPhone, reply);
       return NextResponse.json({ received: true, action: 'mode_changed' });
     }
+
+    const selfieUrl = await acceptPhoto('closing selfie', 'oyo_agent_selfies');
+    if (!selfieUrl) return photoRejected();
 
     const agentId = agent?.id ?? `trainee-${phoneKey}`;
     const agentName = agent?.name ?? null;
@@ -656,7 +722,7 @@ export async function POST(req: NextRequest) {
       total_votes_cast: totalVotesCast,
       valid_votes: validVotes,
       invalid_votes: invalidVotes,
-      selfie_url: mediaUrl,
+      selfie_url: selfieUrl,
       selfie_cloudinary_id: null,
       morning_selfie_url: existingSession.morningSelfieUrl ?? null,
       morning_selfie_cloudinary_id: null,
@@ -724,7 +790,7 @@ export async function POST(req: NextRequest) {
     await saveSession(phoneKey, {
       ...existingSession,
       step: 'LOCKED',
-      selfieUrl: mediaUrl,
+      selfieUrl,
       resultId,
       updatedAt: new Date().toISOString(),
     });

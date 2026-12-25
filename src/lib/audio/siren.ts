@@ -24,6 +24,11 @@ function getAudioContext(): AudioContext | null {
   return audioCtx;
 }
 
+/** Call from a click so the browser allows the alarm to sound later. */
+export function unlockSiren(): void {
+  getAudioContext();
+}
+
 export function playSosAlarmSiren(durationMs: number = 15000): () => void {
   if (typeof window === 'undefined') return () => {};
   

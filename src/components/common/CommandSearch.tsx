@@ -1,17 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
-import {
-  IconSearch,
-  IconMapPin,
-  IconAlertTriangle,
-  IconShield,
-  IconFileText,
-  IconUsers,
-  IconX,
-  IconCheckCircle
-} from '@/components/common/Icons';
-import { OYO_LGAS, MOCK_INCIDENTS, MOCK_USERS } from '@/data/oyo-data';
+import React, { useState } from 'react';
+import { IconAlertTriangle, IconFileText, IconMapPin, IconPhone, IconSearch } from '@/components/common/Icons';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 
 interface CommandSearchProps {
   isOpen: boolean;
@@ -19,253 +11,119 @@ interface CommandSearchProps {
   onNavigate: (route: string) => void;
 }
 
-export function CommandSearch({ isOpen, onClose, onNavigate }: CommandSearchProps) {
+const ROW: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'center',
+  gap: 10,
+  width: '100%',
+  padding: '9px 10px',
+  border: 'none',
+  borderRadius: 'var(--radius-sm)',
+  background: 'transparent',
+  color: 'var(--text-primary)',
+  fontSize: '13px',
+  textAlign: 'left',
+  textDecoration: 'none',
+  cursor: 'pointer',
+};
+const HEADING: React.CSSProperties = {
+  fontSize: '11px',
+  fontWeight: 700,
+  textTransform: 'uppercase',
+  letterSpacing: '0.06em',
+  color: 'var(--text-muted)',
+  padding: '8px 10px 4px',
+};
+
+export function CommandSearch(props: CommandSearchProps) {
+  // Mounted only while open, so every search starts empty
+  return props.isOpen ? <SearchDialog {...props} /> : null;
+}
+
+function SearchDialog({ onClose, onNavigate }: CommandSearchProps) {
+  const { users } = useElectionData();
   const [query, setQuery] = useState('');
-  const inputRef = useRef<HTMLInputElement>(null);
+  const q = query.trim().toLowerCase();
+  const has = (...values: Array<string | null | undefined>) => values.some((v) => v?.toLowerCase().includes(q));
 
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => inputRef.current?.focus(), 50);
-    } else {
-      setQuery('');
-    }
-  }, [isOpen]);
+  const lgas = q ? OYO_LGAS.filter((l) => has(l.name, l.code)).slice(0, 4) : [];
+  const people = q ? users.filter((u) => has(u.name, u.phone, u.title, u.jurisdiction)).slice(0, 6) : [];
+  const units = q.length > 1 ? OYO_POLLING_UNITS.filter((p) => has(p.name, p.code, p.delimitation_code)).slice(0, 6) : [];
+  const agentAt = (puId: string) => users.find((u) => u.assigned_polling_unit_id === puId);
 
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        if (isOpen) onClose();
-        else onClose(); // parent toggles
-      }
-      if (e.key === 'Escape' && isOpen) {
-        onClose();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
-
-  const q = query.toLowerCase().trim();
-
-  // Search results
-  const matchingLgas = OYO_LGAS.filter(
-    (lga) => lga.name.toLowerCase().includes(q) || lga.code?.toLowerCase().includes(q)
-  ).slice(0, 4);
-
-  const matchingIncidents = MOCK_INCIDENTS.filter(
-    (inc) =>
-      (inc.title || '').toLowerCase().includes(q) ||
-      (inc.description || '').toLowerCase().includes(q) ||
-      (inc.polling_unit?.name || '').toLowerCase().includes(q)
-  ).slice(0, 3);
-
-  const matchingUsers = MOCK_USERS.filter(
-    (u) => u.full_name.toLowerCase().includes(q) || (u.email && u.email.toLowerCase().includes(q)) || u.role.toLowerCase().includes(q)
-  ).slice(0, 3);
-
-  const quickFilters = [
-    { label: 'Unacknowledged emergencies', route: '/incidents?filter=CRITICAL', icon: IconAlertTriangle },
-    { label: 'Result discrepancies requiring review', route: '/verification?filter=DISCREPANCY', icon: IconFileText },
-    { label: 'Agents awaiting check-in', route: '/operations/agents?filter=PENDING', icon: IconUsers },
-    { label: '33 LGA Desks Overview', route: '/lga-desks', icon: IconMapPin },
-  ];
+  const go = (route: string) => {
+    onNavigate(route);
+    onClose();
+  };
 
   return (
     <div className="command-palette-backdrop" onClick={onClose}>
-      <div className="command-palette animate-fade-in" onClick={(e) => e.stopPropagation()}>
-        {/* Search Input Bar */}
-        <div style={{ display: 'flex', alignItems: 'center', padding: '12px 16px', borderBottom: '1px solid var(--border-default)', gap: 10 }}>
+      <div
+        role="dialog"
+        aria-label="Search"
+        className="command-palette animate-fade-in"
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.key === 'Escape' && onClose()}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '12px 16px', borderBottom: '1px solid var(--border-default)' }}>
           <IconSearch size={18} style={{ color: 'var(--text-muted)' }} />
           <input
-            ref={inputRef}
+            autoFocus
             type="text"
-            placeholder="Search Polling Units, LGAs, Wards, Agents, Incidents, or Reviews... (ESC to exit)"
+            aria-label="Search"
+            placeholder="Search polling units, LGAs, agents or staff..."
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            style={{
-              flex: 1,
-              border: 'none',
-              outline: 'none',
-              fontSize: '14px',
-              fontFamily: 'var(--font-sans)',
-              color: 'var(--text-primary)',
-              background: 'transparent',
-            }}
+            style={{ flex: 1, border: 'none', outline: 'none', fontSize: '14px', color: 'var(--text-primary)', background: 'transparent' }}
           />
           <span className="badge badge-neutral font-mono" style={{ fontSize: '10px' }}>ESC</span>
         </div>
 
-        {/* Search Body */}
-        <div style={{ maxHeight: 380, overflowY: 'auto', padding: '8px' }}>
-          {!q ? (
-            <div>
-              <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)', padding: '6px 10px' }}>
-                Quick Operational Filters
-              </div>
-              <div className="flex flex-col gap-1">
-                {quickFilters.map((qf, i) => {
-                  const Icon = qf.icon;
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(qf.route);
-                        onClose();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 10,
-                        padding: '8px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: 'transparent',
-                        color: 'var(--text-primary)',
-                        textAlign: 'left',
-                        cursor: 'pointer',
-                        fontSize: '13px',
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-surface-sunken)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <Icon size={14} style={{ color: 'var(--color-mustard)' }} />
-                      <span>{qf.label}</span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {/* LGAs */}
-              {matchingLgas.length > 0 && (
-                <div>
-                  <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', padding: '4px 10px' }}>
-                    Local Government Areas
-                  </div>
-                  {matchingLgas.map((lga) => (
-                    <button
-                      key={lga.id}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(`/lga-desks?lga=${lga.id}`);
-                        onClose();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-surface-sunken)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <div className="flex items-center gap-2">
-                        <IconMapPin size={14} style={{ color: 'var(--color-mustard)' }} />
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{lga.name}</span>
-                      </div>
-                      <span className="font-mono text-2xs text-muted">{lga.code}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+        <div style={{ maxHeight: 420, overflowY: 'auto', padding: 8 }}>
+          {!q && (
+            <>
+              <div style={HEADING}>Go to</div>
+              <button type="button" style={ROW} onClick={() => go('/incidents')}><IconAlertTriangle size={14} /> SOS and incidents</button>
+              <button type="button" style={ROW} onClick={() => go('/verification')}><IconFileText size={14} /> Results waiting for review</button>
+              <button type="button" style={ROW} onClick={() => go('/lga-desks')}><IconMapPin size={14} /> LGA desks</button>
+            </>
+          )}
 
-              {/* Incidents */}
-              {matchingIncidents.length > 0 && (
-                <div>
-                  <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', padding: '4px 10px' }}>
-                    Incidents & Dispatch
-                  </div>
-                  {matchingIncidents.map((inc) => (
-                    <button
-                      key={inc.id}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(`/incidents?id=${inc.id}`);
-                        onClose();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-surface-sunken)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <div>
-                        <div style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{inc.title}</div>
-                        <div style={{ fontSize: '11px', color: 'var(--text-muted)' }}>{inc.polling_unit?.name}</div>
-                      </div>
-                      <span className={`badge ${inc.severity === 'CRITICAL' ? 'badge-critical' : 'badge-review'}`}>
-                        {inc.severity}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              )}
+          {people.length > 0 && <div style={HEADING}>People</div>}
+          {people.map((u) => (
+            <a key={u.id} href={`tel:${u.phone}`} style={ROW}>
+              <IconPhone size={14} />
+              <span style={{ flex: 1 }}>
+                <strong>{u.name}</strong>
+                <span style={{ display: 'block', fontSize: '11.5px', color: 'var(--text-muted)' }}>{u.jurisdiction || u.title}</span>
+              </span>
+              <span className="font-mono" style={{ fontSize: '12px' }}>{u.phone}</span>
+            </a>
+          ))}
 
-              {/* Users */}
-              {matchingUsers.length > 0 && (
-                <div>
-                  <div style={{ fontSize: '10px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', padding: '4px 10px' }}>
-                    Operational Personnel
-                  </div>
-                  {matchingUsers.map((u) => (
-                    <button
-                      key={u.id}
-                      type="button"
-                      onClick={() => {
-                        onNavigate(`/operations/agents?user=${u.id}`);
-                        onClose();
-                      }}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        width: '100%',
-                        padding: '8px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        border: 'none',
-                        background: 'transparent',
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                      }}
-                      onMouseEnter={(e) => e.currentTarget.style.background = 'var(--bg-surface-sunken)'}
-                      onMouseLeave={(e) => e.currentTarget.style.background = 'transparent'}
-                    >
-                      <div className="flex items-center gap-2">
-                        <IconUsers size={14} style={{ color: 'var(--text-muted)' }} />
-                        <span style={{ fontSize: '13px', fontWeight: 600, color: 'var(--text-primary)' }}>{u.full_name}</span>
-                      </div>
-                      <span className="badge badge-neutral text-2xs">{u.role}</span>
-                    </button>
-                  ))}
-                </div>
-              )}
+          {units.length > 0 && <div style={HEADING}>Polling units</div>}
+          {units.map((p) => {
+            const agent = agentAt(p.id);
+            return (
+              <button key={p.id} type="button" style={ROW} onClick={() => go('/lga-desks')}>
+                <IconMapPin size={14} />
+                <span style={{ flex: 1 }}>
+                  <strong>{p.name}</strong>
+                  <span style={{ display: 'block', fontSize: '11.5px', color: 'var(--text-muted)' }}>
+                    {p.code} • {agent ? `${agent.name}, ${agent.phone}` : 'No agent assigned'}
+                  </span>
+                </span>
+              </button>
+            );
+          })}
 
-              {matchingLgas.length === 0 && matchingIncidents.length === 0 && matchingUsers.length === 0 && (
-                <div style={{ padding: '24px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                  No matching polling units, LGAs, or reports found for &ldquo;{query}&rdquo;
-                </div>
-              )}
-            </div>
+          {lgas.length > 0 && <div style={HEADING}>Local governments</div>}
+          {lgas.map((l) => (
+            <button key={l.id} type="button" style={ROW} onClick={() => go('/lga-desks')}><IconMapPin size={14} /> {l.name}</button>
+          ))}
+
+          {q && lgas.length + people.length + units.length === 0 && (
+            <div style={{ padding: 24, textAlign: 'center', fontSize: '13px', color: 'var(--text-muted)' }}>Nothing found for “{query}”.</div>
           )}
         </div>
       </div>

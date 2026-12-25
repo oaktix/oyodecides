@@ -22,3 +22,7 @@ export function formatPhone(raw: string | null | undefined): string {
   if (!key) return '';
   return key.length === 10 ? `+234${key}` : `+${key}`;
 }
+
+export function whatsAppLink(raw: string | null | undefined): string {
+  return `https://wa.me/${formatPhone(raw).replace('+', '')}`;
+}

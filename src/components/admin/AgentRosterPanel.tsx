@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { isUsablePhone } from '@/lib/phone';
@@ -17,6 +17,22 @@ interface ImportReport {
   replaced: number;
   errors: Array<{ line: number; message: string }>;
 }
+
+interface PhotoLogEntry {
+  at: string;
+  outcome: 'SAVED' | 'NOT_A_PHOTO' | 'ENCRYPTED' | 'NO_FILE' | 'UNREADABLE' | 'SAVE_FAILED';
+  detail: string;
+  fields: string[];
+}
+
+const PHOTO_OUTCOMES: Record<PhotoLogEntry['outcome'], string> = {
+  SAVED: 'Opened and saved',
+  NOT_A_PHOTO: 'Not a photo (voice note, video or sticker). Refused correctly.',
+  ENCRYPTED: "Numa passed on WhatsApp's encrypted copy. Numa must download and decrypt the photo first.",
+  NO_FILE: 'Numa said a photo came but sent no link to it.',
+  UNREADABLE: 'The link did not open as a photo.',
+  SAVE_FAILED: 'The photo opened but Cloudinary did not save it.',
+};
 
 const SCOPES: Array<{ scope: ElectionScope; title: string; lgaIds: string[] }> = [
   { scope: 'lga', title: 'LGA elections (Ibadan North, Saki East)', lgaIds: Object.keys(LGA_ELECTION_IDS) },
@@ -36,6 +52,18 @@ export function AgentRosterPanel() {
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
   const [csv, setCsv] = useState<{ name: string; text: string; report: ImportReport } | null>(null);
 
+  const [photos, setPhotos] = useState<PhotoLogEntry[]>([]);
+  useEffect(() => {
+    const load = () =>
+      fetch('/api/training-data', { cache: 'no-store' })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => json && setPhotos(json.photos))
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 15000);
+    return () => clearInterval(timer);
+  }, []);
+
   const agentsByLga = useMemo(() => {
     const counts = new Map<string, number>();
     users
@@ -50,12 +78,12 @@ export function AgentRosterPanel() {
     total: lgaIds.reduce((sum, id) => sum + (PUS_BY_LGA.get(id) ?? 0), 0),
   });
 
-  const post = async (url: string, body: unknown) => {
+  const post = async (url: string, body: unknown, method = 'POST') => {
     setBusy(true);
     setMessage(null);
     try {
       const res = await fetch(url, {
-        method: 'POST',
+        method,
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
@@ -104,6 +132,15 @@ export function AgentRosterPanel() {
     setMessage({ text: `${report.valid.toLocaleString()} agents saved.`, isError: false });
     setCsv(null);
     refreshUsers();
+  };
+
+  const clearTraining = async () => {
+    if (!window.confirm('Delete all training results, practice WhatsApp chats and SOS drills?\n\nLive results, agents and staff are not touched. This cannot be undone.')) return;
+    const json = await post('/api/training-data', {}, 'DELETE');
+    if (!json) return;
+    setPhotos([]);
+    setMessage({ text: `Training data cleared (${json.results.toLocaleString()} results).`, isError: false });
+    refreshResults();
   };
 
   return (
@@ -213,6 +250,34 @@ export function AgentRosterPanel() {
             </div>
           </div>
         )}
+      </div>
+
+      <div className="card" style={CARD}>
+        <h3 style={HEADING}>WhatsApp photo check</h3>
+        <p style={NOTE}>The latest photos sent to the WhatsApp number. Send one while practising to test it.</p>
+        {photos.length === 0 ? (
+          <p style={{ ...NOTE, marginTop: 12 }}>No photos received yet.</p>
+        ) : (
+          <ul style={{ margin: '12px 0 0', padding: 0, listStyle: 'none', display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {photos.map((p) => (
+              <li key={p.at} style={{ fontSize: '13px' }}>
+                <strong style={{ color: p.outcome === 'SAVED' ? '#15803D' : '#B91C1C' }}>{PHOTO_OUTCOMES[p.outcome]}</strong>
+                <div className="font-mono" style={{ fontSize: '11.5px', color: 'var(--text-muted)', overflowWrap: 'anywhere' }}>
+                  {new Date(p.at).toLocaleString()} • {p.detail}
+                  {p.outcome !== 'SAVED' && ` • fields: ${p.fields.join(', ')}`}
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className="card" style={CARD}>
+        <h3 style={HEADING}>Clear training data</h3>
+        <p style={NOTE}>Deletes practice results, practice WhatsApp chats and SOS drills. Live results, agents and staff stay.</p>
+        <button type="button" className="btn btn-secondary" disabled={busy} onClick={clearTraining} style={{ marginTop: 14 }}>
+          Clear training data
+        </button>
       </div>
 
       <div className="card" style={CARD}>

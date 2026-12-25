@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSubmissionStatus } from '@/lib/results/active-election';
+import { isUsablePhone } from '@/lib/phone';
 import { coversLga, isSuspended, listStaff } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, endSession, getSession } from '@/lib/server/session';
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
     if (account.role !== 'FIELD_AGENT') return NextResponse.json({ user: account, modes }, { headers: NO_STORE });
 
     const supervisor = (await listStaff()).find(
-      (a) => a.role === 'SUPERVISOR' && !isSuspended(a) && coversLga(a, account.assigned_lga_id),
+      (a) => a.role === 'SUPERVISOR' && !isSuspended(a) && isUsablePhone(a.phone) && coversLga(a, account.assigned_lga_id),
     );
     return NextResponse.json(
       {

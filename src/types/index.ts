@@ -497,6 +497,32 @@ export interface Incident {
   polling_unit?: PollingUnit;
 }
 
+/** An SOS or incident report sent by a field agent */
+export interface FieldAlert {
+  id: string;
+  kind: 'SOS' | 'REPORT';
+  /** Sent when no election was being held at the agent's location */
+  drill: boolean;
+  location_confirmed: boolean;
+  agent_name: string;
+  agent_phone: string;
+  pu_name: string | null;
+  pu_code: string | null;
+  ward_name: string | null;
+  lga_id: string | null;
+  lga_name: string | null;
+  category: string;
+  description: string;
+  photo_url: string | null;
+  source: 'PORTAL' | 'WHATSAPP';
+  status: 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+  /** People reached by WhatsApp */
+  notified: number;
+  created_at: string;
+  handled_by?: string;
+  handled_at?: string;
+}
+
 export interface IncidentUpdate {
   id: string;
   incident_id: string;

@@ -4,6 +4,7 @@ import React, { useEffect } from 'react';
 import { UserRole } from '@/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
+import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
   IconBarChart2,
   IconMapPin,
@@ -38,7 +39,6 @@ export type MainTab =
   | 'verification'
   | 'reviewer-desk'
   | 'discrepancies'
-  | 'messages'
   | 'analytics'
   | 'audit'
   | 'agent-management'
@@ -56,8 +56,6 @@ interface SidebarProps {
   currentRole: UserRole;
   assignedLgaId?: string;
   assignedLgaName?: string;
-  activeIncidentsCount?: number;
-  pendingReviewCount?: number;
   isOpen?: boolean;
   onClose?: () => void;
   isCollapsedDesktop?: boolean;
@@ -84,8 +82,6 @@ export function Sidebar({
   currentRole,
   assignedLgaId = 'lga-ibadan-north',
   assignedLgaName,
-  activeIncidentsCount = 14,
-  pendingReviewCount = 4,
   isOpen = false,
   onClose,
   isCollapsedDesktop = false,
@@ -94,6 +90,12 @@ export function Sidebar({
 }: SidebarProps) {
   const { theme, toggleTheme } = useTheme();
   const { isOnline } = useConnectivity();
+  const { results } = useElectionData();
+  const pendingReviewCount = results.filter(
+    (r) =>
+      (r.status === 'SUBMITTED' || r.status === 'UNDER_REVIEW') &&
+      (currentRole !== 'REVIEWER' || assignedLgaId === 'all' || r.polling_unit?.lga_id === assignedLgaId),
+  ).length;
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE';
   const lga = OYO_LGAS.find((item) => item.id === assignedLgaId);
   const activeLgaName = assignedLgaName || (isAllLgas ? 'All LGAs' : (lga?.name || 'Ibadan North'));
@@ -118,7 +120,6 @@ export function Sidebar({
             title: 'FIELD OBSERVER',
             items: [
               { id: 'field-agent', label: 'PU Agent Console', icon: IconFileText, badge: 'Live PU', badgeType: 'mustard' },
-              { id: 'messages', label: 'Supervisor Comms', icon: IconMessageSquare },
             ],
           },
         ];
@@ -128,10 +129,9 @@ export function Sidebar({
           {
             title: `FIELD SUPERVISION (${activeLgaName.toUpperCase()})`,
             items: [
-              { id: 'supervisor', label: 'Field Team Roster', icon: IconUsers, badge: '4', badgeType: 'mustard' },
-              { id: 'messages', label: 'Agent Direct Comms', icon: IconMessageSquare },
+              { id: 'supervisor', label: 'Field Team Roster', icon: IconUsers },
               { id: 'lga-desks', label: `My Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
-              { id: 'incidents', label: `${activeLgaName} Incidents`, icon: IconAlertTriangle, badge: activeIncidentsCount > 0 ? `${activeIncidentsCount}` : null, badgeType: 'critical' },
+              { id: 'incidents', label: `${activeLgaName} Incidents`, icon: IconAlertTriangle },
               { id: 'situation-room', label: 'Sector Overview', icon: IconBarChart2 },
             ],
           },
@@ -145,6 +145,7 @@ export function Sidebar({
               { id: 'reviewer-desk', label: `Audit Queue (${activeLgaName})`, icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
               { id: 'corrections', label: 'Result Corrections', icon: IconFileText, badge: 'Review', badgeType: 'review' },
               { id: 'agent-management', label: 'Agent Management', icon: IconUsers, badge: 'Full PU', badgeType: 'verified' },
+              { id: 'incidents', label: 'SOS & Incidents', icon: IconAlertTriangle },
             ],
           },
         ];
@@ -155,10 +156,9 @@ export function Sidebar({
             title: 'GOVERNANCE & SYSTEM',
             items: [
               { id: 'admin', label: 'System Master Data & CMS', icon: IconSettings, badge: 'Full', badgeType: 'mustard' },
-              { id: 'messages', label: 'Comms Hub', icon: IconMessageSquare },
               { id: 'reviewer-desk', label: 'Review Queue', icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
               { id: 'lga-desks', label: 'Local Governments', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
-              { id: 'incidents', label: 'Incidents Stream', icon: IconAlertTriangle, badge: activeIncidentsCount > 0 ? `${activeIncidentsCount}` : null, badgeType: 'critical' },
+              { id: 'incidents', label: 'Incidents Stream', icon: IconAlertTriangle },
               { id: 'situation-room', label: 'Statewide Matrix', icon: IconBarChart2 },
             ],
           },
@@ -170,15 +170,9 @@ export function Sidebar({
           {
             title: 'ELECTION RESULTS CHANNELS',
             items: [
-              { id: 'situation-room', label: 'Gubernatorial Results', icon: IconBarChart2, badge: 'EC8D', badgeType: 'mustard' },
-              { id: 'lga-desks', label: 'LGA Elections (Ibadan N / Saki E)', icon: IconMapPin, badge: '2 LGAs', badgeType: 'verified' },
-            ],
-          },
-          {
-            title: 'GEOGRAPHIC RESULTS',
-            items: [
-              { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin, badge: '33 LGAs', badgeType: 'verified' },
-              { id: 'map', label: 'Spatial Results Cartography', icon: IconMapPin },
+              { id: 'situation-room', label: 'Election Results', icon: IconBarChart2 },
+              { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin },
+              { id: 'incidents', label: 'SOS & Incidents', icon: IconAlertTriangle },
             ],
           },
         ];

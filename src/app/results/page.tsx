@@ -44,7 +44,7 @@ import {
 function ResultsExplorerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { elections, candidatesMap, wards, pollingUnits, results: allResults, declareElectionWinner, revokeElectionDeclaration, toggleAllPUsReturned } = useElectionData();
+  const { elections, candidatesMap, wards, pollingUnits, results: allResults, declareElectionWinner, revokeElectionDeclaration } = useElectionData();
 
   // This page is the governorship election only. LGA elections live at /results/lga/[electionId].
   const results = useMemo(
@@ -693,7 +693,6 @@ function ResultsExplorerContent() {
                     );
                   }
                 }}
-                onAdminToggleAllReturned={() => toggleAllPUsReturned(currentElection.id)}
               />
             </div>
           )}

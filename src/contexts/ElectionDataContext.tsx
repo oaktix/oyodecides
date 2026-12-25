@@ -15,7 +15,6 @@ import {
   SiteContent,
   DEFAULT_SITE_CONTENT,
   DemoAccount,
-  DEMO_ACCOUNTS,
   OYO_LGAS,
   OYO_WARDS,
   OYO_POLLING_UNITS,
@@ -81,7 +80,6 @@ interface ElectionDataContextType {
   resetElections: () => void;
   declareElectionWinner: (electionId: string, winnerName?: string) => void;
   revokeElectionDeclaration: (electionId: string) => void;
-  toggleAllPUsReturned: (electionId: string, forceReturned?: boolean) => void;
 
   // Candidates
   candidatesMap: Record<string, CandidateStanding[]>;
@@ -189,7 +187,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, [modes]);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(DEFAULT_ANNOUNCEMENTS);
-  const [users, setUsers] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
+  const [users, setUsers] = useState<DemoAccount[]>([]);
   const [lgas, setLgas] = useState<LGA[]>(OYO_LGAS);
   const [wards, setWards] = useState<Ward[]>(OYO_WARDS);
   const [pollingUnits, setPollingUnits] = useState<PollingUnit[]>(OYO_POLLING_UNITS);
@@ -516,6 +514,11 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     initSupabaseRealtime();
     initServerSentEvents();
 
+    // Server events can be missed between server instances, so also reload every minute
+    const refreshTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshResults();
+    }, 60000);
+
     // Pause real-time streams when tab is hidden; resume when visible.
     const handleVisibilityChange = () => {
       if (document.visibilityState === 'hidden') {
@@ -540,6 +543,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       if (eventSource) eventSource.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
       if (staffReload) clearTimeout(staffReload);
+      clearInterval(refreshTimer);
       if (resultsChannel) {
         (supabase as unknown as RealtimeSupabase).removeChannel(resultsChannel);
         resultsChannel = null;
@@ -601,30 +605,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
             isDeclared: false,
             status: 'ACTIVE' as const,
           } as typeof e;
-        }
-        return e;
-      });
-      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
-      broadcastLiveEvent('ELECTIONS_UPDATED', next);
-      const updated = next.find((e) => e.id === electionId);
-      if (updated) SupabaseDataService.saveElection(updated);
-      return next;
-    });
-  }, []);
-
-  const toggleAllPUsReturned = useCallback((electionId: string, forceReturned?: boolean) => {
-    setElections((prev) => {
-      const next = prev.map((e) => {
-        if (e.id === electionId) {
-          const isFull = e.pusReporting >= e.totalEligiblePUs;
-          const shouldReturnAll = forceReturned !== undefined ? forceReturned : !isFull;
-          const pusReporting = shouldReturnAll ? e.totalEligiblePUs : Math.floor(e.totalEligiblePUs * 0.843);
-          const coveragePercentage = shouldReturnAll ? 100 : 84.3;
-          return {
-            ...e,
-            pusReporting,
-            coveragePercentage,
-          };
         }
         return e;
       });
@@ -946,7 +926,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         resetElections,
         declareElectionWinner,
         revokeElectionDeclaration,
-        toggleAllPUsReturned,
 
         candidatesMap,
         currentCandidates,

@@ -96,6 +96,18 @@ export function getSubmissionWindow(scope: ElectionScope): { opensAt: Date; clos
   };
 }
 
+/**
+ * Whether this LGA is voting or sending results now, whatever mode the switches are in.
+ * If the LGA is not known, any election counts.
+ */
+export function isElectionDay(lgaId: string | null | undefined, now: Date = new Date()): boolean {
+  const scopes: ElectionScope[] = !lgaId || LGA_ELECTION_IDS[lgaId] ? ['lga', 'governorship'] : ['governorship'];
+  return scopes.some((scope) => {
+    const { opensAt, closesAt } = getSubmissionWindow(scope);
+    return now >= opensAt && now < closesAt;
+  });
+}
+
 export type SubmissionStatus =
   | (ElectionConfig & { open: true; training: boolean; message: string })
   | { open: false; reason: 'NOT_REGISTERED' | 'NOT_OPEN_YET' | 'CLOSED'; message: string };

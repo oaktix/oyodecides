@@ -37,19 +37,25 @@ export async function shrinkPhotos<T extends Partial<Result>>(result: T): Promis
   return next;
 }
 
+/** Uploads a photo still held as raw data and returns its permanent address. */
+export async function uploadPhoto(value: string): Promise<string> {
+  if (!value.startsWith('data:')) return value;
+  const image = await shrinkPhoto(value).catch(() => value);
+  const res = await fetch('/api/upload/cloudinary', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ image, folder: 'oyo_election_monitor' }),
+  });
+  const json = await res.json().catch(() => null);
+  if (!res.ok || !json?.url) throw new Error('Photo upload failed');
+  return json.url;
+}
+
 async function uploadPhotos<T extends Partial<Result>>(result: T): Promise<T> {
-  const next = await shrinkPhotos(result);
+  const next = { ...result };
   for (const field of PHOTO_FIELDS) {
     const value = next[field];
-    if (!value?.startsWith('data:')) continue;
-    const res = await fetch('/api/upload/cloudinary', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ image: value, folder: 'oyo_election_monitor' }),
-    });
-    const json = await res.json().catch(() => null);
-    if (!res.ok || !json?.url) throw new Error('Photo upload failed');
-    next[field] = json.url;
+    if (value) next[field] = await uploadPhoto(value);
   }
   return next;
 }
@@ -96,8 +102,10 @@ export async function fetchAllResults(): Promise<{ results: Result[]; modes: Ele
     let cursor: string | null = null;
     let modes: ElectionModes;
     do {
-      const query: string = cursor ? `?cursor=${encodeURIComponent(cursor)}` : '';
-      const res = await fetch(`/api/results/store${query}`, { cache: 'no-store' });
+      const query = new URLSearchParams();
+      if (!localStorage.getItem('oyo_session_role')) query.set('public', '1');
+      if (cursor) query.set('cursor', cursor);
+      const res = await fetch(`/api/results/store?${query}`, { cache: 'no-store' });
       if (!res.ok) return null;
       const page = await res.json();
       all.push(...page.results);

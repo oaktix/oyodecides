@@ -16,7 +16,6 @@ import {
 // One row per election and polling unit: `result:L:<election>:<pu>` for live results and
 // `result:T:...` for training. Keeping them apart means training can never reach live totals.
 
-const LEGACY_KEY = 'live_submitted_results'; // shared list used before; all of it is training data
 const PAGE_SIZE = 500;
 
 const prefixFor = (electionId: string, training: boolean) => `result:${training ? 'T' : 'L'}:${electionId}:`;
@@ -36,18 +35,9 @@ function slim(result: Result): Result {
   };
 }
 
-export async function readLegacyResults(): Promise<Result[]> {
-  const list = await getSetting<Result[]>(LEGACY_KEY);
-  return Array.isArray(list) ? list.map((r) => ({ ...slim(r), is_training: true })) : [];
-}
-
-export async function writeLegacyResults(results: Result[]): Promise<void> {
-  await setSetting(LEGACY_KEY, results);
-}
-
 /**
  * One page of the results that count right now: live results for a live election, training
- * results for one still in training. Later pages override earlier ones for the same unit.
+ * results for one still in training.
  */
 export async function readResultsPage(
   modes: ElectionModes,
@@ -59,9 +49,6 @@ export async function readResultsPage(
     const split = cursor.indexOf('|');
     index = Number(cursor.slice(0, split)) || 0;
     after = cursor.slice(split + 1) || null;
-  } else {
-    const legacy = await readLegacyResults();
-    results.push(...legacy.filter((r) => getElectionMode(r.election_id, modes) === 'training'));
   }
 
   for (; index < PUBLIC_ELECTIONS.length; index++, after = null) {
@@ -115,8 +102,7 @@ export async function saveResult(
 
 export async function findResultById(id: string): Promise<Result | null> {
   const [row] = await findSettingsByField<Result>('result:', 'id', id);
-  if (row) return row.value;
-  return (await readLegacyResults()).find((r) => r.id === id) ?? null;
+  return row?.value ?? null;
 }
 
 export async function updateStoredResult(current: Result, updates: Partial<Result>): Promise<Result> {

@@ -6,7 +6,6 @@ import {
   OYO_SENATORIAL_DISTRICTS,
   OYO_WARDS,
   OYO_POLLING_UNITS,
-  MOCK_USERS,
   searchInecPollingUnits,
   CandidateStanding,
   PublicElectionEvent,
@@ -42,28 +41,9 @@ import {
   IconArrowLeft,
   IconChevronRight,
 } from '@/components/common/Icons';
-import { AdminPushDispatcher } from '@/components/admin/AdminPushDispatcher';
 import { AgentRosterPanel } from '@/components/admin/AgentRosterPanel';
 import { normalizePartyAcronym } from '@/data/authoritative-candidates';
 import { isUsablePhone } from '@/lib/phone';
-import { subscribeToLiveEvents, broadcastLiveEvent } from '@/lib/sync/live-sync';
-
-export interface LiveAuditEntry {
-  id: string;
-  time: string;
-  timestamp: number;
-  action: string;
-  user: string;
-  category: 'AUDIT' | 'RESULT' | 'INCIDENT' | 'READINESS' | 'BROADCAST' | 'CONFIG';
-}
-
-const INITIAL_AUDIT_LOGS: LiveAuditEntry[] = [
-  { id: 'log-1', time: 'Just now', timestamp: Date.now() - 30000, action: 'Results monitoring active across 33 LGAs', user: 'System Sentinel', category: 'AUDIT' },
-  { id: 'log-2', time: '2 mins ago', timestamp: Date.now() - 120000, action: 'Form EC8A certified for PU 001 Agodi Post Office, Ibadan North', user: 'Dr. Kehinde Ojo (Reviewer)', category: 'RESULT' },
-  { id: 'log-3', time: '8 mins ago', timestamp: Date.now() - 480000, action: 'Materials & BVAS readiness verified for PU 001 Agodi', user: 'Abayomi Balogun (Field Agent)', category: 'READINESS' },
-  { id: 'log-4', time: '15 mins ago', timestamp: Date.now() - 900000, action: 'Incident acknowledged: Security presence stationed at Bodija Market', user: 'Mrs. Folake Adesina (Supervisor)', category: 'INCIDENT' },
-  { id: 'log-5', time: '28 mins ago', timestamp: Date.now() - 1680000, action: 'Electoral register published for Oyo State 2027 General Elections', user: 'Olufunke Williams (Admin)', category: 'CONFIG' },
-];
 
 export type AdminTab =
   | 'home'
@@ -74,9 +54,7 @@ export type AdminTab =
   | 'results'
   | 'lga_collation'
   | 'users'
-  | 'agents'
-  | 'audit_logs'
-  | 'push_dispatcher';
+  | 'agents';
 
 export interface AdminViewProps {
   initialTab?: AdminTab;
@@ -101,7 +79,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     resetElections,
     declareElectionWinner,
     revokeElectionDeclaration,
-    toggleAllPUsReturned,
 
     candidatesMap,
     currentCandidates,
@@ -150,90 +127,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
   };
-
-  // ============================================================
-  // LIVE AUDIT TRAIL STATE & REAL-TIME LISTENER
-  // ============================================================
-  const [liveAuditLogs, setLiveAuditLogs] = useState<LiveAuditEntry[]>(() => {
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('oyo_live_audit_logs_v3');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-        }
-      } catch {}
-    }
-    return INITIAL_AUDIT_LOGS;
-  });
-
-  const [auditFilterQuery, setAuditFilterQuery] = useState('');
-  const [auditFilterCategory, setAuditFilterCategory] = useState<string>('ALL');
-
-  const appendAuditLog = (action: string, user: string, category: LiveAuditEntry['category'] = 'AUDIT') => {
-    const newEntry: LiveAuditEntry = {
-      id: `log-${Date.now()}-${Math.random().toString(36).substring(2, 6)}`,
-      time: 'Just now',
-      timestamp: Date.now(),
-      action,
-      user,
-      category,
-    };
-    setLiveAuditLogs((prev) => {
-      const next = [newEntry, ...prev];
-      if (typeof window !== 'undefined') {
-        try {
-          localStorage.setItem('oyo_live_audit_logs_v3', JSON.stringify(next));
-        } catch {}
-      }
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    const unsub = subscribeToLiveEvents((event) => {
-      if (event.type === 'AUDIT_APPROVED') {
-        appendAuditLog(
-          `Form EC8A result approved & published (${event.payload?.resultId || 'Polling Unit'})`,
-          'Dr. Kehinde Ojo (Review Desk)',
-          'RESULT'
-        );
-      } else if (event.type === 'SUBMISSION_REJECTED') {
-        appendAuditLog(
-          `Form EC8A returned for clarification: ${event.payload?.reason || 'Mathematical Discrepancy'}`,
-          'Dr. Kehinde Ojo (Review Desk)',
-          'AUDIT'
-        );
-      } else if (event.type === 'STATION_READINESS_UPDATED') {
-        appendAuditLog(
-          `Station readiness checkpoint "${event.payload?.itemName}" marked as ${event.payload?.status} for ${event.payload?.puId || 'PU 001'}`,
-          'Abayomi Balogun (Field Agent)',
-          'READINESS'
-        );
-      } else if (event.type === 'INCIDENT_RECORDED') {
-        appendAuditLog(
-          `Incident reported: ${event.payload?.category || 'Security Alert'}`,
-          'Field Observer',
-          'INCIDENT'
-        );
-      } else if (event.type === 'CHAT_MESSAGE_SENT') {
-        appendAuditLog(
-          `Comms dispatch: ${event.payload?.content?.substring(0, 60) || 'Field communication recorded'}`,
-          'Communications Desk',
-          'BROADCAST'
-        );
-      }
-    });
-
-    return () => unsub();
-  }, []);
-
-  const filteredAuditLogs = liveAuditLogs.filter((log) => {
-    const q = auditFilterQuery.toLowerCase().trim();
-    const matchesCategory = auditFilterCategory === 'ALL' || log.category === auditFilterCategory;
-    const matchesQuery = !q || log.action.toLowerCase().includes(q) || log.user.toLowerCase().includes(q);
-    return matchesCategory && matchesQuery;
-  });
 
   // ============================================================
   // 1. CANDIDATES CRUD STATE & HANDLERS
@@ -1081,83 +974,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               </div>
             </div>
 
-            {/* CARD 8: PUSH & BROADCAST ALERTS */}
-            <div
-              onClick={() => setActiveTab('push_dispatcher')}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1px solid #ECE6DC',
-                borderRadius: 'var(--radius-purity-card, 20px)',
-                padding: '24px',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: 'var(--shadow-purity-card)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-              className="purity-card hover-lift"
-            >
-              <div>
-                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div className="purity-icon-box" style={{ background: 'rgba(217, 119, 6, 0.1)', color: 'var(--color-mustard)' }}>
-                    <IconSend size={20} />
-                  </div>
-                  <span className="badge badge-review font-mono" style={{ fontSize: '12px' }}>
-                    Push Sentinel
-                  </span>
-                </div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
-                  Push Notifications &amp; Alerts
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
-                  Dispatch critical operational alerts, security directives, and system broadcast notifications.
-                </p>
-              </div>
-              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
-                <span>Open Push Dispatcher</span>
-                <IconChevronRight size={16} />
-              </div>
-            </div>
-
-            {/* CARD 9: LIVE SYSTEM AUDIT TRAIL */}
-            <div
-              onClick={() => setActiveTab('audit_logs')}
-              style={{
-                backgroundColor: '#FFFFFF',
-                border: '1.5px solid var(--color-status-verified, #16A34A)',
-                borderRadius: 'var(--radius-purity-card, 20px)',
-                padding: '24px',
-                cursor: 'pointer',
-                transition: 'all 0.2s ease',
-                boxShadow: 'var(--shadow-purity-card)',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'space-between',
-              }}
-              className="purity-card hover-lift"
-            >
-              <div>
-                <div className="flex items-center justify-between" style={{ marginBottom: 16 }}>
-                  <div className="purity-icon-box" style={{ background: 'rgba(22, 163, 74, 0.1)', color: 'var(--color-status-verified)' }}>
-                    <IconCheckCircle size={22} />
-                  </div>
-                  <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
-                    {liveAuditLogs.length} Events Live
-                  </span>
-                </div>
-                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
-                  Live System Audit Trail
-                </h3>
-                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
-                  Immutable live audit log capturing real-time reviewer approvals, station readiness, incidents, and CMS adjustments.
-                </p>
-              </div>
-              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-status-verified)', fontWeight: 700, fontSize: '13px' }}>
-                <span>Inspect Live Audit Trail</span>
-                <IconChevronRight size={16} />
-              </div>
-            </div>
           </div>
         </div>
       )}
@@ -1487,30 +1303,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       </span>
                     </td>
                     <td>
-                      {/* PUs Toggle + Declaration Controls */}
                       <div style={{ display: 'flex', flexDirection: 'column', gap: 4, minWidth: 160 }}>
-                        {/* Toggle All PUs Returned */}
-                        <button
-                          type="button"
-                          onClick={() => toggleAllPUsReturned(elec.id)}
-                          style={{
-                            height: 26,
-                            padding: '0 10px',
-                            borderRadius: 9999,
-                            border: '1px solid',
-                            borderColor: elec.pusReporting >= elec.totalEligiblePUs ? '#BBF7D0' : '#DED8CE',
-                            backgroundColor: elec.pusReporting >= elec.totalEligiblePUs ? '#F0FDF4' : 'var(--bg-surface-raised)',
-                            color: elec.pusReporting >= elec.totalEligiblePUs ? '#15803D' : 'var(--text-secondary)',
-                            fontSize: '12px',
-                            fontWeight: 700,
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                        >
-                          {elec.pusReporting >= elec.totalEligiblePUs ? '✓ 100% PUs Returned' : `⟳ ${elec.coveragePercentage || 84.3}% — Toggle All`}
-                        </button>
                         {/* Declare / Revoke Winner */}
                         <button
                           type="button"
@@ -2576,205 +2369,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
         </div>
       )}
 
-      {activeTab === 'audit_logs' && (
-        <div className="card" style={{ padding: 24 }}>
-          {/* Sub-view Navigation Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              className="btn btn-secondary"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
-            >
-              <IconArrowLeft size={16} />
-              <span>Back to Dashboard Home</span>
-            </button>
-            <span className="badge badge-verified font-mono">Live Audit Trail</span>
-          </div>
-
-          <div className="flex items-center justify-between flex-wrap gap-4" style={{ marginBottom: 16 }}>
-            <div>
-              <div className="flex items-center gap-3">
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 800, margin: 0 }}>System Audit Logs</h2>
-                <span className="badge badge-verified font-mono" style={{ fontSize: '12px' }}>
-                  <span className="status-dot status-dot-live" style={{ marginRight: 5 }} />
-                  {liveAuditLogs.length} Events Live
-                </span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              <div style={{ position: 'relative', width: 220 }}>
-                <IconSearch size={14} style={{ position: 'absolute', left: 10, top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)' }} />
-                <input
-                  type="text"
-                  placeholder="Search live audit events..."
-                  value={auditFilterQuery}
-                  onChange={(e) => setAuditFilterQuery(e.target.value)}
-                  className="form-input"
-                  style={{ height: 38, paddingLeft: 32, fontSize: '12px' }}
-                />
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  appendAuditLog('Manual administrative audit seal verified', 'Super Admin (Manual Trigger)', 'CONFIG');
-                  showToast('Recorded new manual audit checkpoint');
-                }}
-                className="btn btn-primary btn-sm"
-                style={{ height: 38, padding: '0 14px', fontSize: '12px', gap: 6 }}
-              >
-                <IconCheckCircle size={14} />
-                <span>Log Checkpoint</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirm('Reset live audit log entries back to system defaults?')) {
-                    setLiveAuditLogs(INITIAL_AUDIT_LOGS);
-                    if (typeof window !== 'undefined') {
-                      localStorage.setItem('oyo_live_audit_logs_v3', JSON.stringify(INITIAL_AUDIT_LOGS));
-                    }
-                    showToast('Reset audit log to defaults');
-                  }
-                }}
-                className="btn btn-secondary btn-sm"
-                style={{ height: 38, padding: '0 12px', fontSize: '12px', gap: 6 }}
-                title="Reset live audit trail"
-              >
-                <IconRefresh size={14} />
-                <span>Reset</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Category Filter Pills */}
-          <div className="flex items-center gap-2 flex-wrap" style={{ marginBottom: 16 }}>
-            {(['ALL', 'RESULT', 'READINESS', 'INCIDENT', 'BROADCAST', 'AUDIT', 'CONFIG'] as const).map((cat) => {
-              const count = cat === 'ALL' ? liveAuditLogs.length : liveAuditLogs.filter((l) => l.category === cat).length;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setAuditFilterCategory(cat)}
-                  className={`btn btn-sm ${auditFilterCategory === cat ? 'btn-primary' : 'btn-secondary'}`}
-                  style={{
-                    height: 28,
-                    padding: '0 10px',
-                    fontSize: '12px',
-                    borderRadius: 9999,
-                    fontWeight: 700,
-                  }}
-                >
-                  <span>{cat}</span>
-                  <span style={{ opacity: 0.7, marginLeft: 4, fontFamily: 'var(--font-mono)' }}>({count})</span>
-                </button>
-              );
-            })}
-          </div>
-
-          {/* Live Audit Log List */}
-          <div className="flex flex-col gap-2.5">
-            {filteredAuditLogs.length === 0 ? (
-              <div style={{ padding: '32px 16px', textAlign: 'center', color: 'var(--text-muted)', fontSize: '13px' }}>
-                No audit entries match your active filter.
-              </div>
-            ) : (
-              filteredAuditLogs.map((log) => {
-                const categoryColor =
-                  log.category === 'RESULT'
-                    ? { bg: 'rgba(5, 177, 105, 0.1)', text: 'var(--color-status-verified)', border: 'rgba(5, 177, 105, 0.25)' }
-                    : log.category === 'INCIDENT'
-                    ? { bg: 'rgba(239, 68, 68, 0.1)', text: 'var(--color-status-critical)', border: 'rgba(239, 68, 68, 0.25)' }
-                    : log.category === 'READINESS'
-                    ? { bg: 'rgba(59, 130, 246, 0.1)', text: '#2563EB', border: 'rgba(59, 130, 246, 0.25)' }
-                    : log.category === 'BROADCAST'
-                    ? { bg: 'rgba(168, 85, 247, 0.1)', text: '#9333EA', border: 'rgba(168, 85, 247, 0.25)' }
-                    : { bg: 'rgba(201, 154, 39, 0.1)', text: 'var(--color-mustard)', border: 'rgba(201, 154, 39, 0.25)' };
-
-                return (
-                  <div
-                    key={log.id}
-                    style={{
-                      padding: '12px 16px',
-                      backgroundColor: '#FFFFFF',
-                      borderRadius: 10,
-                      border: '1px solid var(--border-subtle, #ECE6DC)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: 16,
-                      fontSize: '12.5px',
-                      transition: 'all 0.15s ease',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 12, flex: 1, minWidth: 0 }}>
-                      <span
-                        style={{
-                          display: 'inline-flex',
-                          alignItems: 'center',
-                          padding: '2px 8px',
-                          borderRadius: 6,
-                          fontSize: '12px',
-                          fontWeight: 800,
-                          letterSpacing: '0.04em',
-                          backgroundColor: categoryColor.bg,
-                          color: categoryColor.text,
-                          border: `1px solid ${categoryColor.border}`,
-                          flexShrink: 0,
-                          fontFamily: 'var(--font-mono)',
-                        }}
-                      >
-                        {log.category}
-                      </span>
-                      <div style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ fontWeight: 700, color: 'var(--text-primary)', wordBreak: 'break-word' }}>
-                          {log.action}
-                        </div>
-                        <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
-                          Triggered by: <span style={{ color: 'var(--text-secondary)', fontWeight: 600 }}>{log.user}</span>
-                        </div>
-                      </div>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0 }}>
-                      <span className="font-mono" style={{ fontSize: '12px', fontWeight: 600, color: 'var(--text-secondary)' }}>
-                        {log.time}
-                      </span>
-                      <span className="font-mono text-muted" style={{ fontSize: '9.5px', opacity: 0.7 }}>
-                        {log.id.substring(0, 14)}
-                      </span>
-                    </div>
-                  </div>
-                );
-              })
-            )}
-          </div>
-        </div>
-      )}
-
       {/* ============================================================ */}
-      {/* TAB: PUSH NOTIFICATION & BROADCAST CONSOLE (TASK 15) */}
-      {/* ============================================================ */}
-      {activeTab === 'push_dispatcher' && (
-        <div className="card" style={{ padding: 24 }}>
-          {/* Sub-view Navigation Bar */}
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20, paddingBottom: 16, borderBottom: '1px solid var(--border-subtle, #ECE6DC)' }}>
-            <button
-              type="button"
-              onClick={() => setActiveTab('home')}
-              className="btn btn-secondary"
-              style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999 }}
-            >
-              <IconArrowLeft size={16} />
-              <span>Back to Dashboard Home</span>
-            </button>
-            <span className="badge badge-neutral font-mono">Push Notifications &amp; Alerts</span>
-          </div>
-          <AdminPushDispatcher />
-        </div>
-      )}
       {/* MODAL 1: ADD / EDIT CANDIDATE */}
       {/* ============================================================ */}
       {isCandidateModalOpen && (

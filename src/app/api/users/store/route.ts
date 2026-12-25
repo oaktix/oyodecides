@@ -9,6 +9,7 @@ import {
   saveStaff,
   withoutPassword,
 } from '@/lib/server/accounts';
+import { withCheckIns } from '@/lib/server/check-ins';
 import { getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, denied, getSession, hasRole } from '@/lib/server/session';
 
@@ -27,7 +28,7 @@ export async function GET(request: NextRequest) {
         seesAll ||
         (u.role !== 'SUPER_ADMIN' && u.role !== 'OWNER' && coversLga(session.account, u.assigned_lga_id)),
     );
-    return NextResponse.json({ users: users.map(withoutPassword) }, { headers: NO_STORE });
+    return NextResponse.json({ users: await withCheckIns(users.map(withoutPassword)) }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/users/store] GET error:', err);
     return NextResponse.json({ error: 'Accounts are temporarily unavailable.' }, { status: 500 });

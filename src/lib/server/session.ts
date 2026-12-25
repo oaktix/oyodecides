@@ -28,14 +28,13 @@ export async function getSession(req: NextRequest, modes: ElectionModes): Promis
 
   const found = await findAccountByPhone(token.phone);
   if (found) {
-    if (found.account.id !== token.uid || isSuspended(found.account)) return null;
-    if (!found.registered && !hasTraining(modes)) return null;
-    return found;
+    if (found.id !== token.uid || isSuspended(found)) return null;
+    return { account: found, registered: true };
   }
 
   const pu = token.traineePuId ? puById.get(token.traineePuId) : undefined;
   if (!pu || !hasTraining(modes)) return null;
-  return { account: agentAccount(token.uid, 'Trainee Agent', token.phone, pu), registered: false };
+  return { account: agentAccount(token.uid, 'Training Agent', token.phone, pu), registered: false };
 }
 
 export function hasTraining(modes: ElectionModes): boolean {

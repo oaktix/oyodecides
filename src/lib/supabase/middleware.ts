@@ -56,10 +56,9 @@ export async function updateSession(request: NextRequest) {
     '/discrepancies',
     '/field-agent',
     '/admin',
-    '/portal',
-    '/comms'
+    '/portal'
   ];
-  const isPublicRoute = publicRoutes.some(route => pathname === route || pathname.startsWith('/results/') || pathname.startsWith('/evidence/') || pathname.startsWith('/comms'));
+  const isPublicRoute = publicRoutes.some(route => pathname === route || pathname.startsWith('/results/') || pathname.startsWith('/evidence/'));
   const isAuthRoute = pathname.startsWith('/auth');
   const isApiRoute = pathname.startsWith('/api');
   const isStaticRoute = pathname.startsWith('/_next') || pathname.startsWith('/favicon') || pathname.startsWith('/manifest.json') || pathname.startsWith('/sw.js');

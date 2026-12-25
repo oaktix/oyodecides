@@ -264,11 +264,11 @@ export async function GET() {
       invalid_votes: 16,
       total_votes_cast: 486,
       votes: [
-        { party: 'APM', candidate_name: 'Adeleke Michael', votes: 206 },
-        { party: 'APC', candidate_name: 'Teslim Folarin', votes: 154 },
-        { party: 'PDP', candidate_name: 'Seyi Makinde', votes: 72 },
-        { party: 'A', candidate_name: 'Waheed Adelabu', votes: 28 },
-        { party: 'LP', candidate_name: 'Tawfiq Akinwale', votes: 10 }
+        { party: 'APM', votes: 206 },
+        { party: 'APC', votes: 154 },
+        { party: 'PDP', votes: 72 },
+        { party: 'A', votes: 28 },
+        { party: 'LP', votes: 10 }
       ],
       source_platform: 'External Election Platform Feed'
     }

@@ -41,13 +41,16 @@ function visibleTo(session: Session | null, result: Result): Result {
 export async function GET(req: NextRequest) {
   try {
     const modes = await getElectionModes();
+    const { searchParams } = req.nextUrl;
+    // Visitors use ?public=1, which is the same for everyone and so can be cached briefly
+    const isPublic = searchParams.get('public') === '1';
     const [session, page] = await Promise.all([
-      getSession(req, modes),
-      readResultsPage(modes, req.nextUrl.searchParams.get('cursor')),
+      isPublic ? null : getSession(req, modes),
+      readResultsPage(modes, searchParams.get('cursor')),
     ]);
     return NextResponse.json(
       { results: page.results.map((r) => visibleTo(session, r)), next: page.next, modes },
-      { headers: NO_STORE },
+      { headers: isPublic ? { 'Cache-Control': 'public, max-age=0, s-maxage=15, stale-while-revalidate=30' } : NO_STORE },
     );
   } catch (err) {
     console.error('[api/results/store] GET error:', err);

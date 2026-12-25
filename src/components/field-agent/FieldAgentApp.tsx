@@ -3,19 +3,17 @@
 import React, { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  IncidentCategory,
-  IncidentSeverity,
-  Message,
+  FieldAlert,
   PollingUnit,
   Result
 } from '@/types';
-import { DemoAccount, MOCK_USERS, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { DemoAccount, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
-import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { resultBelongsToElection, type SubmissionStatus } from '@/lib/results/active-election';
-import { shrinkPhotos, submitResult } from '@/lib/results/results-api';
+import { shrinkPhotos, submitResult, uploadPhoto } from '@/lib/results/results-api';
+import { whatsAppLink } from '@/lib/phone';
 import { EmptyState } from '@/components/common/EmptyState';
 
 interface ReadinessItem {
@@ -54,11 +52,9 @@ import {
 } from '@/components/common/Icons';
 
 import { CameraUpload } from '@/components/common/CameraUpload';
-import { CommsView } from '@/components/comms/CommsView';
 import { PuMobileResultWizard, PuSubmissionReceipt } from './mobile/PuMobileResultWizard';
-import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync';
 
-type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
+type AgentViewTab = 'workspace' | 'results' | 'history';
 
 interface FieldAgentAppProps {
   currentAgent: DemoAccount;
@@ -92,11 +88,12 @@ function AgentConsole({
   const { results, elections, refreshResults } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
-  const [checkedIn, setCheckedIn] = useState(true);
 
   const activeWard = OYO_WARDS.find((w) => w.id === activePu.ward_id);
   const activeLga = OYO_LGAS.find((l) => l.id === activePu.lga_id);
   const supervisorName = supervisor?.name ?? 'your LGA Supervisor';
+  // Practice sessions are anonymous; live ones show who is responsible for the polling unit
+  const displayName = submission.open && submission.training ? 'Training Agent' : currentAgent.name;
   const activeElection = submission.open ? elections.find((e) => e.id === submission.electionId) : undefined;
 
   // This polling unit's own return for the open election, and any correction asked for
@@ -143,26 +140,30 @@ function AgentConsole({
           console.warn('Could not save readiness checklist', e);
         }
       }
-      const toggled = updated.find((i) => i.id === id);
-      broadcastLiveEvent('STATION_READINESS_UPDATED', {
-        itemId: id,
-        itemName: toggled?.item,
-        status: toggled?.ok ? 'VERIFIED' : 'PENDING',
-        puId: activePu.id,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      });
       return updated;
     });
   };
 
   // Local submission ledger state
+  const ledgerStorageKey = `oyo_submission_ledger_v1_${currentAgent.id}`;
   const [localSubmissions, setLocalSubmissions] = useState<Array<{
     id: string;
     title: string;
     time: string;
     payload: string;
     status: 'SYNCED' | 'QUEUED';
-  }>>([]);
+  }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(ledgerStorageKey) || '[]');
+    } catch {
+      return [];
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem(ledgerStorageKey, JSON.stringify(localSubmissions));
+    } catch { /* storage full: the ledger is only a convenience */ }
+  }, [ledgerStorageKey, localSubmissions]);
 
   useEffect(() => {
     const handleQueueSynced = () => {
@@ -249,6 +250,39 @@ function AgentConsole({
     }
   }, [morningStorageKey]);
 
+  // Tell staff about the selfie, checklist and battery: on every change, when back online,
+  // and every 5 minutes so the roster shows who is still connected
+  const checklistDone = readinessChecklist.filter((c) => c.ok).length;
+  const batteryRef = React.useRef(batteryLevel);
+  useEffect(() => {
+    batteryRef.current = batteryLevel;
+  }, [batteryLevel]);
+  useEffect(() => {
+    if (!isOnline) return;
+    const send = async () => {
+      try {
+        const selfie = morningSelfieUrl && (await uploadPhoto(morningSelfieUrl));
+        if (selfie && selfie !== morningSelfieUrl) {
+          localStorage.setItem(morningStorageKey, selfie);
+          setMorningSelfieUrl(selfie);
+        }
+        await fetch('/api/checkin', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ selfie_url: selfie, checklist_done: checklistDone, battery: batteryRef.current }),
+        });
+      } catch {
+        // Sent again at the next interval
+      }
+    };
+    const first = setTimeout(send, 1500);
+    const timer = setInterval(send, 5 * 60 * 1000);
+    return () => {
+      clearTimeout(first);
+      clearInterval(timer);
+    };
+  }, [isOnline, morningSelfieUrl, morningStorageKey, checklistDone]);
+
   // Live submission selfie for Form EC8A
   const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(null);
   const [submissionSelfieTaken, setSubmissionSelfieTaken] = useState<boolean>(false);
@@ -304,36 +338,6 @@ function AgentConsole({
     }
   }, [showMorningSelfieModal, showSubmissionSelfieModal, reportingCategory, isSosModalOpen]);
 
-  // Real-time Chat Messages with Supabase
-  const [messages, setMessages] = useState<Message[]>([]);
-  const [chatInput, setChatInput] = useState('');
-
-  // Fetch initial messages and subscribe to real-time chats
-  useEffect(() => {
-    let isCancelled = false;
-    SupabaseDataService.fetchMessages('conv-001').then((loaded) => {
-      if (!isCancelled) {
-        setMessages(loaded || []);
-      }
-    });
-
-    const unsub = subscribeToLiveEvents((event) => {
-      if (event.type === 'CHAT_MESSAGE_SENT' && event.payload) {
-        setMessages((prev) => {
-          if (prev.some((m) => m.id === event.payload.id || m.idempotency_key === event.payload.idempotency_key)) {
-            return prev;
-          }
-          return [...prev, event.payload];
-        });
-      }
-    });
-
-    return () => {
-      isCancelled = true;
-      unsub();
-    };
-  }, []);
-
   // Total votes calculation
   const totalValidVotes = Object.values(partyVotes).reduce((sum, v) => sum + (Number(v) || 0), 0);
   const totalVotesCast = totalValidVotes + (Number(invalidVotes) || 0);
@@ -343,16 +347,27 @@ function AgentConsole({
     ? `Please call ${supervisor.name} on ${supervisor.phone}.`
     : 'Please call your LGA Supervisor.';
 
+  /** Sends an SOS or report. Returns null if it did not reach the server. */
+  const sendAlert = async (body: Record<string, unknown>): Promise<FieldAlert | null> => {
+    try {
+      const res = await fetch('/api/incidents', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      return res.ok ? (await res.json()).alert : null;
+    } catch {
+      return null;
+    }
+  };
+
   const handleQuickReport = async (category: string) => {
     setIsSubmitting(true);
-    const recorded = await SupabaseDataService.recordIncident({
-      polling_unit_id: activePu.id,
-      category: category as IncidentCategory,
-      severity: category === 'SECURITY' ? 'CRITICAL' : 'MEDIUM',
-      description: reportNote || `${category} reported by field agent`,
-      reported_by_id: currentAgent.id,
-      evidence_url: incidentPhotoUrl || undefined,
-    });
+    const photo = incidentPhotoUrl && (await uploadPhoto(incidentPhotoUrl).catch(() => null));
+    const recorded =
+      incidentPhotoUrl && !photo
+        ? null
+        : await sendAlert({ action: 'report', category, description: reportNote, photo_url: photo });
     setIsSubmitting(false);
     if (!recorded) {
       // Leave the form open so nothing the agent typed is lost
@@ -371,7 +386,6 @@ function AgentConsole({
       },
       ...prev,
     ]);
-    broadcastLiveEvent('INCIDENT_RECORDED', { category, notes: reportNote, photo_url: incidentPhotoUrl, polling_unit_id: activePu.id });
     setSubmittedSuccess(`Report "${label}" received`);
     setReportingCategory(null);
     setReportNote('');
@@ -467,61 +481,19 @@ function AgentConsole({
 
   const handleTriggerSOS = async () => {
     setIsSubmitting(true);
-    const recorded = await SupabaseDataService.recordIncident({
-      polling_unit_id: activePu.id,
-      category: 'SECURITY_PRESENCE',
-      severity: 'CRITICAL',
-      description: `EMERGENCY SOS from ${currentAgent.name} (${currentAgent.phone}) at ${activePu.name}`,
-      reported_by_id: currentAgent.id,
-    });
+    const alert = await sendAlert({ action: 'sos' });
     setIsSubmitting(false);
     setIsSosModalOpen(false);
-    if (!recorded) {
-      window.alert(`Your SOS was NOT delivered. ${callSupervisor} If you are in danger, call emergency services now.`);
+    if (!alert) {
+      window.alert(`Your SOS was NOT delivered. ${callSupervisor} If you are in danger, call 112 now.`);
       return;
     }
-    setSubmittedSuccess(`SOS received for ${supervisorName} & Situation Room. If you are in danger, also call emergency services.`);
-    setTimeout(() => setSubmittedSuccess(null), 6000);
-  };
-
-  const handleSendChat = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!chatInput.trim()) return;
-
-    const newMsg: Message = {
-      id: `msg-${Date.now()}`,
-      conversation_id: 'conv-001',
-      sender_id: currentAgent.id,
-      content: chatInput.trim(),
-      message_status: isOnline ? 'SENT' : 'QUEUED_OFFLINE',
-      idempotency_key: `msg-idem-${Date.now()}`,
-      is_edited: false,
-      original_content: null,
-      edited_at: null,
-      is_escalated: false,
-      escalated_to: null,
-      escalated_at: null,
-      referenced_report_id: null,
-      referenced_incident_id: null,
-      referenced_result_id: null,
-      reply_to_message_id: null,
-      is_deleted: false,
-      deleted_at: null,
-      deleted_by: null,
-      created_at: new Date().toISOString(),
-      sender: MOCK_USERS[0],
-    };
-
-    setMessages((prev) => [...prev, newMsg]);
-    setChatInput('');
-
-    // Transmit to Supabase & broadcast live
-    try {
-      await SupabaseDataService.sendMessage(newMsg);
-      broadcastLiveEvent('CHAT_MESSAGE_SENT', newMsg);
-    } catch (err) {
-      console.warn('Chat send error:', err);
-    }
+    setSubmittedSuccess(
+      `${alert.drill ? 'SOS drill' : 'SOS'} is on the Situation Room screens` +
+        (alert.notified > 0 ? ` and was sent to ${alert.notified} responder(s) on WhatsApp.` : '.') +
+        ' If you are in danger, move to safety and call 112.'
+    );
+    setTimeout(() => setSubmittedSuccess(null), 15000);
   };
 
   return (
@@ -548,7 +520,7 @@ function AgentConsole({
                 </span>
               </div>
               <h1 style={{ fontSize: 'clamp(1.15rem, 3.5vw, 1.65rem)', fontWeight: 800, marginTop: 4, letterSpacing: '-0.02em', color: '#FAF8F2', wordBreak: 'break-word' }}>
-                {currentAgent.name} <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> {activePu.name}
+                {displayName} <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> {activePu.name}
               </h1>
               <div style={{ fontSize: '12.5px', color: '#B8AFA6', marginTop: 4, wordBreak: 'break-word' }}>
                 {activeWard?.name} • {activeLga?.name} LGA • Code: <strong style={{ color: '#FAF8F2' }}>{activePu.code}</strong> • Registered Voters: <strong style={{ color: '#FAF8F2' }}>{activePu.registered_voters?.toLocaleString() ?? '-'}</strong>
@@ -775,17 +747,17 @@ function AgentConsole({
                 </div>
               </div>
 
-              <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8 }}>
-                <button
-                  type="button"
-                  onClick={() => setActiveTab('messages')}
-                  className="btn btn-secondary btn-sm"
-                  style={{ flex: 1, justifyContent: 'center' }}
-                >
-                  <IconMessageSquare size={14} />
-                  <span>Direct Message</span>
-                </button>
-              </div>
+              {supervisor && (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8 }}>
+                  <a href={`tel:${supervisor.phone}`} className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                    Call
+                  </a>
+                  <a href={whatsAppLink(supervisor.phone)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                    <IconMessageSquare size={14} />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+              )}
             </div>
 
             {/* Trigger Button with Sync Queue Tag */}
@@ -853,7 +825,7 @@ function AgentConsole({
                   <span>&larr; Back to Station Workspace</span>
                 </button>
                 <span className="badge badge-mustard font-mono" style={{ fontSize: '12px' }}>
-                  {activeTab === 'results' ? 'FORM EC8A' : activeTab === 'messages' ? 'SUPERVISOR COMMS' : 'AUDIT LEDGER'}
+                  {activeTab === 'results' ? 'FORM EC8A' : 'MY SUBMISSIONS'}
                 </span>
               </div>
             )}
@@ -885,33 +857,6 @@ function AgentConsole({
                       </div>
                       <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
                         Form EC8A Results
-                      </div>
-                    </div>
-                    <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('messages')}
-                    className="card"
-                    style={{
-                      padding: '16px 18px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: 'var(--radius-md)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(5, 177, 105, 0.1)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-status-verified)' }}>
-                        <IconMessageSquare size={20} />
-                      </div>
-                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
-                        Communications &amp; Chat History
                       </div>
                     </div>
                     <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
@@ -1200,18 +1145,6 @@ function AgentConsole({
               </div>
             )}
 
-            {/* VIEW 3: SUPERVISOR DIRECT COMMS & WHATSAPP-STYLE HUB */}
-            {activeTab === 'messages' && (
-              <div className="animate-fade-in" style={{ borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-default)' }}>
-                <CommsView
-                  currentRole="FIELD_AGENT"
-                  currentUserId={currentAgent.id}
-                  onBackToDashboard={() => setActiveTab('workspace')}
-                  isEmbedded
-                />
-              </div>
-            )}
-
             {/* VIEW 4: LOCAL SYNC AUDIT LEDGER */}
             {activeTab === 'history' && (
               <div className="card animate-fade-in" style={{ padding: '24px', background: 'var(--bg-surface)' }}>
@@ -1225,6 +1158,9 @@ function AgentConsole({
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {localSubmissions.length === 0 && (
+                    <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0 }}>Nothing sent from this phone yet.</p>
+                  )}
                   {localSubmissions.map((sub) => (
                     <div
                       key={sub.id}

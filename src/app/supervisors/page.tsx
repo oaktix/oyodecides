@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Header } from '@/components/common/Header';
 import { Sidebar } from '@/components/common/Sidebar';
-import { SupervisorView } from '@/components/supervisor/SupervisorView';
+import { ReviewerAgentManagementView } from '@/components/reviewer/ReviewerAgentManagementView';
 
 export default function SupervisorsPage() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -26,7 +26,7 @@ export default function SupervisorsPage() {
         />
 
         <div className="animate-fade-in" style={{ padding: 'var(--space-8) var(--space-8)' }}>
-          <SupervisorView />
+          <ReviewerAgentManagementView />
         </div>
       </main>
     </div>

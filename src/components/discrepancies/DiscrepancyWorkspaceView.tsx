@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
   IconAlertTriangle,
@@ -49,7 +50,7 @@ interface MultiAgentDiscrepancy {
 }
 
 export function DiscrepancyWorkspaceView() {
-  const { results, updateResult } = useElectionData();
+  const { results, updateResult, refreshResults } = useElectionData();
   const [selectedDiscId, setSelectedDiscId] = useState<string>('');
   const [inspectedObject, setInspectedObject] = useState<InspectionObject | null>(null);
   const [clarificationSent, setClarificationSent] = useState<string | null>(null);
@@ -106,16 +107,21 @@ export function DiscrepancyWorkspaceView() {
 
   const selectedDisc = discrepancies.find((d) => d.id === selectedDiscId) || discrepancies[0] || null;
 
-  const handleRequestClarification = (discId: string) => {
+  const handleRequestClarification = async (discId: string) => {
     if (!selectedDisc) return;
-    setClarificationSent(`Clarification dispatched to LGA Supervisor for ${selectedDisc.puCode}`);
-    broadcastLiveEvent('CHAT_MESSAGE_SENT', {
-      id: `disc-msg-${Date.now()}`,
-      content: `[URGENT CLARIFICATION]: Review Desk flagged discrepancy for ${selectedDisc.puCode} (${selectedDisc.puName}): ${selectedDisc.differenceDetected}`,
-      sender_id: 'user-reviewer-1',
-      created_at: new Date().toISOString(),
+    const error = await SupabaseDataService.requestClarification({
+      resultId: discId,
+      reason: selectedDisc.differenceDetected,
+      agentPhone: results.find((r) => r.id === discId)?.agent_phone,
+      puName: selectedDisc.puName,
     });
+    if (error) {
+      window.alert(`Not sent: ${error}`);
+      return;
+    }
+    setClarificationSent(`Correction requested for ${selectedDisc.puCode}`);
     setTimeout(() => setClarificationSent(null), 4000);
+    refreshResults();
   };
 
   const handleResolveAndCertify = (discId: string) => {

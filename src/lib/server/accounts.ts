@@ -23,12 +23,6 @@ interface AgentRecord {
   created_at: string;
 }
 
-export interface RegisteredAccount {
-  account: DemoAccount;
-  /** False for the old sample agent accounts, which may only be used for training */
-  registered: boolean;
-}
-
 export const puById = new Map<string, PollingUnit>(OYO_POLLING_UNITS.map((p) => [p.id, p]));
 const normalizeCode = (code: string) => code.trim().replace(/[\s_/]+/g, '-').toLowerCase();
 const puByCode = new Map<string, PollingUnit>();
@@ -75,7 +69,7 @@ export async function listStaff(): Promise<DemoAccount[]> {
   return (await readStaffList()).filter((a) => a.role !== 'FIELD_AGENT');
 }
 
-export async function findAccountByPhone(phone: string): Promise<RegisteredAccount | null> {
+export async function findAccountByPhone(phone: string): Promise<DemoAccount | null> {
   const key = phoneKey(phone);
   if (!key || !isUsablePhone(phone)) return null;
 
@@ -83,15 +77,9 @@ export async function findAccountByPhone(phone: string): Promise<RegisteredAccou
     getSetting<AgentRecord>(AGENT_PREFIX + key),
     readStaffList(),
   ]);
-  const matches = accounts.filter((a) => phoneKey(a.phone) === key);
-  const staff = matches.find((a) => a.role !== 'FIELD_AGENT');
-  if (staff) return { account: withoutPassword(staff), registered: true };
-
-  const account = agent && toAccount(AGENT_PREFIX + key, agent);
-  if (account) return { account, registered: true };
-
-  const sample = matches.find((a) => puById.has(a.assigned_polling_unit_id ?? ''));
-  return sample ? { account: withoutPassword(sample), registered: false } : null;
+  const staff = accounts.find((a) => a.role !== 'FIELD_AGENT' && phoneKey(a.phone) === key);
+  if (staff) return withoutPassword(staff);
+  return agent ? toAccount(AGENT_PREFIX + key, agent) : null;
 }
 
 export function withoutPassword(account: DemoAccount): DemoAccount {

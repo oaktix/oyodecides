@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from 'react';
 import { UserRole } from '@/types';
+import { SosAlertBanner } from '@/components/common/SosAlertBanner';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import {
@@ -93,16 +94,13 @@ export function Header({
   const rolesConfig: Array<{
     role: UserRole;
     label: string;
-    description: string;
-    personaName: string;
-    jurisdiction: string;
     icon: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>;
   }> = [
-      { role: 'FIELD_AGENT', label: 'PU Agent', description: 'Polling unit reporting', personaName: '', jurisdiction: 'Assigned polling unit', icon: IconFileText },
-      { role: 'OWNER', label: 'Situation Room', description: 'Statewide command & central matrix', personaName: 'Engr. Taiwo Adeleke', jurisdiction: 'Statewide 33 LGAs', icon: IconBarChart2 },
-      { role: 'REVIEWER', label: 'Reviewer Desk', description: 'Form EC8A result audit & certification', personaName: 'Dr. Kehinde Ojo', jurisdiction: 'Central Verification Desk', icon: IconEye },
-      { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Collation supervision & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
-      { role: 'SUPER_ADMIN', label: 'System Admin', description: 'Governance, audit & configuration', personaName: 'Olufunke Williams', jurisdiction: 'Security & Electoral Governance', icon: IconSettings },
+      { role: 'FIELD_AGENT', label: 'PU Agent', icon: IconFileText },
+      { role: 'OWNER', label: 'Situation Room', icon: IconBarChart2 },
+      { role: 'REVIEWER', label: 'Reviewer Desk', icon: IconEye },
+      { role: 'SUPERVISOR', label: 'Supervisor Desk', icon: IconUsers },
+      { role: 'SUPER_ADMIN', label: 'System Admin', icon: IconSettings },
     ];
 
   const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[1];
@@ -110,6 +108,7 @@ export function Header({
 
   return (
     <header className="topbar">
+      {currentRole !== 'FIELD_AGENT' && <SosAlertBanner />}
       {/* ============================================================
           1. MOBILE HEADER BAR (< 769px)
           - Left: Menu button (opens side menu drawer only when tapped)

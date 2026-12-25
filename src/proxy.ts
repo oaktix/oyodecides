@@ -14,7 +14,6 @@ const PAGE_ROLES: Record<string, UserRole[]> = {
   '/lga-desks': STAFF,
   '/incidents': STAFF,
   '/evidence': STAFF,
-  '/comms': [...STAFF, 'FIELD_AGENT'],
 };
 
 export async function proxy(request: NextRequest) {

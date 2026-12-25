@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { DemoAccount, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
@@ -10,10 +10,10 @@ import {
   IconPhone,
   IconCheckCircle,
   IconAlertTriangle,
-  IconChevronRight,
   IconShield,
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
+import { whatsAppLink } from '@/lib/phone';
 
 function lgaNameForId(lgaId?: string | null): string {
   if (!lgaId || lgaId === 'all') return 'All LGAs';
@@ -56,7 +56,11 @@ export function ReviewerAgentManagementView({
   assignedLgaName,
 }: ReviewerAgentManagementViewProps = {}) {
   const [searchTerm, setSearchTerm] = useState('');
-  const { users, pollingUnits } = useElectionData();
+  const { users, pollingUnits, refreshUsers } = useElectionData();
+  useEffect(() => {
+    const timer = setInterval(refreshUsers, 60000);
+    return () => clearInterval(timer);
+  }, [refreshUsers]);
 
   const resolvedLgaName = assignedLgaName || lgaNameForId(assignedLgaId);
 
@@ -139,9 +143,7 @@ export function ReviewerAgentManagementView({
             Assigned Field Agents &mdash; {resolvedLgaName}
           </h1>
           <p style={{ margin: 0, fontSize: '13.5px', color: 'var(--text-secondary)', maxWidth: 740, lineHeight: 1.5 }}>
-            Full polling unit agent oversight for the reviewer&rsquo;s assigned LGA. Review battery telemetry,
-            phone contact, assigned PU, morning attendance selfie, and station-readiness checklist for every field agent.
-            Data loads live from Supabase and syncs without refresh.
+            Every agent assigned to a polling unit here, with today&rsquo;s check-in. Updates every minute.
           </p>
         </div>
 
@@ -171,7 +173,7 @@ export function ReviewerAgentManagementView({
                 boxShadow: '0 0 0 3px rgba(22, 163, 74, 0.2)',
               }}
             />
-            <span>Review Desk &rarr; Agent Roster</span>
+            <span>Live roster</span>
           </div>
         </div>
       </div>
@@ -482,8 +484,11 @@ export function ReviewerAgentManagementView({
                         }}
                       >
                         {hasMorning ? <IconCheckCircle size={10} /> : <IconAlertTriangle size={10} />}
-                        {hasMorning ? 'Verified' : 'Missing'}
+                        {hasMorning ? 'Received' : 'Missing'}
                       </span>
+                      {agent.morning_selfie_url && (
+                        <a href={agent.morning_selfie_url} target="_blank" rel="noreferrer" style={{ fontSize: '11px', fontWeight: 600 }}>View photo</a>
+                      )}
                       {agent.morning_selfie_taken_at && (
                         <div style={{ fontSize: '10.5px', color: 'var(--text-muted)', fontFamily: "'JetBrains Mono', monospace" }}>
                           {new Date(agent.morning_selfie_taken_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
@@ -540,25 +545,10 @@ export function ReviewerAgentManagementView({
 
                   {/* Actions */}
                   <td style={{ padding: '12px 14px', verticalAlign: 'middle', textAlign: 'right' }}>
-                    <button
-                      type="button"
-                      style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        gap: 5,
-                        padding: '5px 12px',
-                        borderRadius: 9999,
-                        backgroundColor: '#FAF8F2',
-                        border: '1px solid #ECE6DC',
-                        color: 'var(--text-primary)',
-                        fontSize: '12px',
-                        fontWeight: 600,
-                        cursor: 'pointer',
-                      }}
-                    >
-                      <IconChevronRight size={12} />
-                      <span>Profile</span>
-                    </button>
+                    <div style={{ display: 'inline-flex', gap: 6 }}>
+                      <a className="btn btn-secondary btn-sm" href={`tel:${agent.phone}`}>Call</a>
+                      <a className="btn btn-secondary btn-sm" href={whatsAppLink(agent.phone)} target="_blank" rel="noreferrer">WhatsApp</a>
+                    </div>
                   </td>
                 </tr>
               );
