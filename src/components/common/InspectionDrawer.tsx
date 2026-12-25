@@ -58,6 +58,11 @@ const REJECTION_REASONS = [
   'Missing Margins or Cut-off Photo Edges (Incomplete Sheet)',
 ];
 
+function Photo({ src, alt, style }: { src?: string; alt: string; style: React.CSSProperties }) {
+  if (src) return <img src={src} alt={alt} style={style} />;
+  return <div style={{ padding: 24, textAlign: 'center', fontSize: '12.5px', color: '#CBD5E1' }}>No photo attached</div>;
+}
+
 export function InspectionDrawer({
   object,
   onClose,
@@ -66,7 +71,7 @@ export function InspectionDrawer({
   onRequestClarification,
   onEscalate,
 }: InspectionDrawerProps) {
-  const [activeTab, setActiveTab] = useState<'comparison' | 'evidence' | 'selfies' | 'summary' | 'audit'>('comparison');
+  const [activeTab, setActiveTab] = useState<'comparison' | 'evidence' | 'selfies' | 'summary'>('comparison');
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isRejectModalOpen, setIsRejectModalOpen] = useState(false);
   const [selectedReason, setSelectedReason] = useState(REJECTION_REASONS[0]);
@@ -84,7 +89,8 @@ export function InspectionDrawer({
   };
 
   const handleDownload = () => {
-    const url = object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg';
+    const url = object.evidenceUrl;
+    if (!url) return;
     const link = document.createElement('a');
     link.href = url;
     link.download = getStandardizedFilename();
@@ -101,6 +107,14 @@ export function InspectionDrawer({
     setIsRejectModalOpen(false);
     onClose();
   };
+
+  // null when the figures needed for the check were not recorded
+  const { valid_votes: valid, invalid_votes: rejected, total_votes_cast: cast, mathDiscrepancy } = object.details ?? {};
+  const arithmetic = mathDiscrepancy
+    ? false
+    : [valid, rejected, cast].every((n) => typeof n === 'number')
+      ? valid + rejected === cast
+      : null;
 
   const totalPartyVotes = object.partyEntries?.reduce((sum, p) => sum + p.votes, 0) || object.details?.valid_votes || 0;
 
@@ -268,24 +282,7 @@ export function InspectionDrawer({
               cursor: 'pointer',
             }}
           >
-            Integrity Checks
-          </button>
-          <button
-            type="button"
-            onClick={() => setActiveTab('audit')}
-            style={{
-              flex: '0 0 auto',
-              padding: '12px 16px',
-              fontSize: '12.5px',
-              fontWeight: activeTab === 'audit' ? 600 : 500,
-              border: 'none',
-              background: 'transparent',
-              borderBottom: activeTab === 'audit' ? '2px solid var(--color-primary, #2A1C16)' : '2px solid transparent',
-              color: activeTab === 'audit' ? 'var(--text-primary)' : 'var(--text-secondary)',
-              cursor: 'pointer',
-            }}
-          >
-            Audit Trail
+            Details
           </button>
         </div>
 
@@ -338,8 +335,8 @@ export function InspectionDrawer({
                       justifyContent: 'center',
                     }}
                   >
-                    <img
-                      src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
+                    <Photo
+                      src={object.evidenceUrl}
                       alt="Form EC8A Photographic Evidence"
                       style={{ width: '100%', maxHeight: 340, objectFit: 'contain' }}
                     />
@@ -442,20 +439,7 @@ export function InspectionDrawer({
                       })}
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-2" style={{ fontSize: '12px' }}>
-                      <div className="flex items-center justify-between py-1.5 border-b" style={{ borderColor: '#ECE6DC' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>Allied Peoples Movement (APM)</span>
-                        <strong className="font-mono" style={{ color: 'var(--color-mustard)' }}>206 votes (Leading)</strong>
-                      </div>
-                      <div className="flex items-center justify-between py-1.5 border-b" style={{ borderColor: '#ECE6DC' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>All Progressives Congress (APC)</span>
-                        <strong className="font-mono">154 votes</strong>
-                      </div>
-                      <div className="flex items-center justify-between py-1.5 border-b" style={{ borderColor: '#ECE6DC' }}>
-                        <span style={{ color: 'var(--text-secondary)' }}>Peoples Democratic Party (PDP)</span>
-                        <strong className="font-mono">72 votes</strong>
-                      </div>
-                    </div>
+                    <div style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>No party votes recorded.</div>
                   )}
 
                   {/* Arithmetic Verification Block */}
@@ -466,48 +450,45 @@ export function InspectionDrawer({
                     <div className="flex flex-col gap-1.5" style={{ fontSize: '12px' }}>
                       <div className="flex items-center justify-between">
                         <span style={{ color: 'var(--text-secondary)' }}>Accredited Voters (BVAS):</span>
-                        <strong className="font-mono">{object.details?.accredited_voters || 486}</strong>
+                        <strong className="font-mono">{object.details?.accredited_voters ?? 'Not recorded'}</strong>
                       </div>
                       <div className="flex items-center justify-between">
                         <span style={{ color: 'var(--text-secondary)' }}>Valid Votes:</span>
-                        <strong className="font-mono">{object.details?.valid_votes || 474}</strong>
+                        <strong className="font-mono">{object.details?.valid_votes ?? 'Not recorded'}</strong>
                       </div>
                       <div className="flex items-center justify-between">
                         <span style={{ color: 'var(--text-secondary)' }}>Rejected / Invalid Votes:</span>
-                        <strong className="font-mono">{object.details?.invalid_votes || 12}</strong>
+                        <strong className="font-mono">{object.details?.invalid_votes ?? 'Not recorded'}</strong>
                       </div>
                       <div className="flex items-center justify-between pt-1 border-t" style={{ borderColor: '#ECE6DC' }}>
                         <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>Total Votes Cast:</span>
-                        <strong className="font-mono" style={{ fontSize: '13px' }}>{object.details?.total_votes_cast || 486}</strong>
+                        <strong className="font-mono" style={{ fontSize: '13px' }}>{object.details?.total_votes_cast ?? 'Not recorded'}</strong>
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        marginTop: 10,
-                        padding: '8px 10px',
-                        borderRadius: 'var(--radius-sm)',
-                        background: object.details?.mathDiscrepancy ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                        border: object.details?.mathDiscrepancy ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
-                        fontSize: '11.5px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 6,
-                        color: object.details?.mathDiscrepancy ? 'var(--color-status-critical)' : 'var(--color-status-verified)',
-                      }}
-                    >
-                      {object.details?.mathDiscrepancy ? (
-                        <>
-                          <IconAlertTriangle size={14} />
-                          <strong>Math Mismatch Detected</strong>: Valid + Invalid does not equal Total Votes Cast.
-                        </>
-                      ) : (
-                        <>
-                          <IconCheckCircle size={14} />
-                          <strong>Arithmetic Balanced</strong>: Valid (474) + Rejected (12) = Total Cast (486).
-                        </>
-                      )}
-                    </div>
+                    {arithmetic !== null && (
+                      <div
+                        style={{
+                          marginTop: 10,
+                          padding: '8px 10px',
+                          borderRadius: 'var(--radius-sm)',
+                          background: arithmetic ? 'rgba(16, 185, 129, 0.1)' : 'rgba(239, 68, 68, 0.1)',
+                          border: arithmetic ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
+                          fontSize: '11.5px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 6,
+                          color: arithmetic ? 'var(--color-status-verified)' : 'var(--color-status-critical)',
+                        }}
+                      >
+                        {arithmetic ? <IconCheckCircle size={14} /> : <IconAlertTriangle size={14} />}
+                        <span>
+                          {arithmetic
+                            ? 'Valid plus rejected votes equal the total votes cast.'
+                            : 'Valid plus rejected votes do not equal the total votes cast.'}
+                        </span>
+                      </div>
+                    )}
                   </div>
                 </div>
               </div>
@@ -519,7 +500,7 @@ export function InspectionDrawer({
             <div className="flex flex-col gap-3">
               <div className="flex items-center justify-between">
                 <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)' }}>
-                  Original high-resolution photograph captured directly with device camera.
+                  Display copy of the photo attached to this result.
                 </div>
                 <div className="flex items-center gap-2">
                   <button
@@ -565,15 +546,11 @@ export function InspectionDrawer({
                   cursor: 'zoom-in',
                 }}
               >
-                <img
-                  src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
+                <Photo
+                  src={object.evidenceUrl}
                   alt="Form EC8A Sheet"
                   style={{ width: '100%', maxHeight: 480, objectFit: 'contain' }}
                 />
-              </div>
-              <div className="flex items-center justify-between text-2xs text-muted font-mono">
-                <span>SHA-256: 8f4e2b19a0d8c7e6f1a3b5</span>
-                <span>EXIF Verified (Oyo Geo-Coordinates Confirmed)</span>
               </div>
             </div>
           )}
@@ -582,7 +559,7 @@ export function InspectionDrawer({
           {activeTab === 'selfies' && (
             <div className="flex flex-col gap-4">
               <div style={{ fontSize: '12.5px', color: 'var(--text-secondary)', lineHeight: 1.5 }}>
-                Mandatory dual-selfie audit protocol. Compares the agent&apos;s <strong>morning check-in attendance selfie</strong> against the <strong>live submission selfie</strong> attached to this Form EC8A.
+                Compare the agent&apos;s <strong>morning check-in attendance selfie</strong> against the <strong>live submission selfie</strong> attached to this Form EC8A.
               </div>
 
               {/* Side-by-Side Dual-Selfie Grid */}
@@ -593,19 +570,16 @@ export function InspectionDrawer({
                     <span style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
                       1. MORNING ATTENDANCE
                     </span>
-                    <span className="badge badge-verified" style={{ fontSize: '10px', height: '20px' }}>
-                      ✓ 07:22 AM
-                    </span>
                   </div>
                   <div style={{ borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--border-default)', height: 210, background: '#000' }}>
-                    <img
-                      src={object.morningSelfieUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_male.jpg'}
+                    <Photo
+                      src={object.morningSelfieUrl}
                       alt="Morning Attendance Selfie"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 8 }}>
-                    Logged during station arrival muster. Geofence verified (12m).
+                    Sent when the agent checked in.
                   </div>
                 </div>
 
@@ -615,87 +589,26 @@ export function InspectionDrawer({
                     <span style={{ fontSize: '10.5px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.04em' }}>
                       2. EC8A SUBMISSION
                     </span>
-                    <span className="badge badge-verified" style={{ fontSize: '10px', height: '20px' }}>
-                      ✓ 16:15 PM
-                    </span>
                   </div>
                   <div style={{ borderRadius: 'var(--radius-sm)', overflow: 'hidden', border: '1px solid var(--border-default)', height: 210, background: '#000' }}>
-                    <img
-                      src={object.submissionSelfieUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487655/oyo_election_monitor/field_agent_observer_female.jpg'}
+                    <Photo
+                      src={object.submissionSelfieUrl}
                       alt="Form EC8A Submission Selfie"
                       style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-muted)', marginTop: 8 }}>
-                    Logged concurrently with Form EC8A photo and party vote tallies.
+                    Sent with the Form EC8A photo and party votes.
                   </div>
                 </div>
               </div>
 
-              {/* Forensic Identity Match Card */}
-              <div className="card" style={{ padding: '14px', background: 'var(--bg-surface)' }}>
-                <div style={{ fontSize: '11px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.04em', marginBottom: 8 }}>
-                  AUTOMATED BIOMETRIC INTEGRITY GATES
-                </div>
-                <div className="flex flex-col gap-2" style={{ fontSize: '12px' }}>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Face Verification &amp; Feature Match
-                    </span>
-                    <span className="font-mono text-2xs" style={{ color: 'var(--color-status-verified)', fontWeight: 800 }}>98.4% Match (Passed)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Liveness &amp; Glare Anti-Spoofing
-                    </span>
-                    <span className="font-mono text-2xs text-muted">Pass (No Replay)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Accredited Agent Assignment
-                    </span>
-                    <span className="font-mono text-2xs text-muted">{object.agentName || 'Michael Ade'} (INEC ID: AGY-OY-041)</span>
-                  </div>
-                </div>
-              </div>
             </div>
           )}
 
-          {/* TAB 4: INTEGRITY CHECKS & METADATA */}
+          {/* TAB 4: SUBMITTED DETAILS */}
           {activeTab === 'summary' && (
             <div className="flex flex-col gap-4">
-              <div className="card" style={{ padding: '12px' }}>
-                <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>
-                  Verification Checks
-                </div>
-                <div className="flex flex-col gap-2" style={{ fontSize: '12px' }}>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Agent Geofence Proximity Test
-                    </span>
-                    <span className="font-mono text-2xs text-muted">Pass (14m)</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Device Timestamp Integrity
-                    </span>
-                    <span className="font-mono text-2xs text-muted">Synchronized</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 text-secondary">
-                      <IconCheck size={14} style={{ color: 'var(--color-status-verified)' }} />
-                      Form EC8A Legibility & Co-signature
-                    </span>
-                    <span className="font-mono text-2xs text-muted">Signed by 5 Party Agents</span>
-                  </div>
-                </div>
-              </div>
-
               <div className="card" style={{ padding: '12px' }}>
                 <div style={{ fontSize: '11px', fontWeight: 700, textTransform: 'uppercase', color: 'var(--text-muted)', marginBottom: 8 }}>
                   Submitted Object Details
@@ -717,34 +630,6 @@ export function InspectionDrawer({
             </div>
           )}
 
-          {/* TAB 5: AUDIT TRAIL */}
-          {activeTab === 'audit' && (
-            <div className="flex flex-col gap-3">
-              <div className="flex flex-col gap-2" style={{ fontSize: '12px' }}>
-                <div style={{ padding: '10px', background: 'var(--bg-surface-sunken)', borderRadius: 'var(--radius-sm)' }}>
-                  <div className="flex items-center justify-between">
-                    <strong>1. Live Device Snapshot Captured</strong>
-                    <span className="font-mono text-2xs text-muted">16:15 PM</span>
-                  </div>
-                  <div className="text-2xs text-muted mt-1">Camera snapshot taken on-site by {object.agentName || 'Field Agent'}</div>
-                </div>
-                <div style={{ padding: '10px', background: 'var(--bg-surface-sunken)', borderRadius: 'var(--radius-sm)' }}>
-                  <div className="flex items-center justify-between">
-                    <strong>2. System Automated Hash Validation</strong>
-                    <span className="font-mono text-2xs text-muted">16:16 PM</span>
-                  </div>
-                  <div className="text-2xs text-muted mt-1">Geofence proximity, time sync, and arithmetic checksum executed</div>
-                </div>
-                <div style={{ padding: '10px', background: 'var(--bg-surface-sunken)', borderRadius: 'var(--radius-sm)' }}>
-                  <div className="flex items-center justify-between">
-                    <strong>3. Desk Review Queue Assignment</strong>
-                    <span className="font-mono text-2xs text-muted">16:18 PM</span>
-                  </div>
-                  <div className="text-2xs text-muted mt-1">Ready for dual-inspection certification</div>
-                </div>
-              </div>
-            </div>
-          )}
         </div>
 
         {/* Footer Operational Actions */}
@@ -901,8 +786,8 @@ export function InspectionDrawer({
               overflow: 'auto',
             }}
           >
-            <img
-              src={object.evidenceUrl || 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487654/oyo_election_monitor/ec8a_result_sheet_certified.jpg'}
+            <Photo
+              src={object.evidenceUrl}
               alt="Form EC8A High Resolution Inspection"
               style={{
                 maxWidth: '100%',

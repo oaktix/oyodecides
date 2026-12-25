@@ -10,6 +10,8 @@ export interface QueuedItem {
   retry_count: number;
   status: 'PENDING' | 'SYNCING' | 'FAILED';
   error_message?: string;
+  /** The server answered and said no, so sending it again unchanged will not help */
+  refused?: boolean;
   media_blob?: Blob | null;
   media_field_name?: string;
 }
@@ -91,12 +93,13 @@ export async function getQueueCount(): Promise<number> {
   return pending.length;
 }
 
-export async function markItemStatus(idempotency_key: string, status: 'PENDING' | 'SYNCING' | 'FAILED', error_message?: string) {
+export async function markItemStatus(idempotency_key: string, status: 'PENDING' | 'SYNCING' | 'FAILED', error_message?: string, refused = false) {
   const db = await getOfflineDB();
   if (!db) return;
   const item = await db.get('sync_queue', idempotency_key);
   if (item) {
     item.status = status;
+    item.refused = refused;
     if (error_message) item.error_message = error_message;
     if (status === 'FAILED') item.retry_count += 1;
     await db.put('sync_queue', item);

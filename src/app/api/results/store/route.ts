@@ -14,6 +14,7 @@ import {
 } from '@/lib/results/active-election';
 import { coversLga, puById } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
+import { actorFrom, cleanEvidence, type EvidenceActor } from '@/lib/server/evidence';
 import {
   findResultById,
   readResultsPage,
@@ -66,8 +67,8 @@ export async function POST(request: NextRequest) {
     const session = await getSession(request, modes);
     if (!session) return denied(session);
 
-    if (body?.action === 'submit' && body?.result) return await submit(session, modes, body.result);
-    if (body?.action === 'update' && body?.id) return await update(session, String(body.id), body.updates ?? {});
+    if (body?.action === 'submit' && body?.result) return await submit(session, modes, body.result, actorFrom(session.account, request));
+    if (body?.action === 'update' && body?.id) return await update(session, String(body.id), body.updates ?? {}, actorFrom(session.account, request));
     return fail('Invalid action', 400);
   } catch (err) {
     console.error('[api/results/store] POST error:', err);
@@ -80,7 +81,7 @@ const count = (value: unknown) => {
   return Number.isInteger(n) && n >= 0 ? n : NaN;
 };
 
-async function submit(session: Session, modes: ElectionModes, input: Partial<Result>) {
+async function submit(session: Session, modes: ElectionModes, input: Partial<Result>, actor: EvidenceActor) {
   const { account } = session;
   const isAgent = account.role === 'FIELD_AGENT';
   if (!isAgent && !hasRole(session, 'REVIEWER', 'SUPER_ADMIN')) return denied(session);
@@ -143,6 +144,8 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
           ? `Total votes cast (${total}) does not equal BVAS accredited voters (${accredited}).`
           : null;
 
+  // Only the agent's own phone can say where the agent was
+  const evidence = isAgent ? cleanEvidence(input.evidence) : null;
   const now = new Date().toISOString();
   const id = String(input.id || `res-${Date.now()}-${pu.id}`);
   const result: Result = {
@@ -167,9 +170,10 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     morning_selfie_url: input.morning_selfie_url ?? null,
     result_sheet_url: input.result_sheet_url ?? null,
     result_sheet_cloudinary_id: input.result_sheet_cloudinary_id ?? null,
-    latitude: null,
-    longitude: null,
-    location_available: false,
+    latitude: evidence?.submission?.latitude ?? null,
+    longitude: evidence?.submission?.longitude ?? null,
+    location_available: evidence?.submission?.latitude != null,
+    evidence,
     device_timestamp: input.device_timestamp ?? now,
     server_received_at: now,
     status: problem ? 'UNDER_REVIEW' : 'SUBMITTED',
@@ -199,7 +203,7 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     })),
   };
 
-  const outcome = await saveResult(result, { overwrite: training || !isAgent });
+  const outcome = await saveResult(result, { overwrite: training || !isAgent, actor });
   if (outcome.conflict) {
     return fail('A result has already been submitted for this polling unit. Contact your LGA Reviewer to correct it.', 409);
   }
@@ -225,7 +229,7 @@ function describeUpdate(updates: Partial<Result>): string {
   return 'Updated a result';
 }
 
-async function update(session: Session, id: string, updates: Partial<Result>) {
+async function update(session: Session, id: string, updates: Partial<Result>, actor: EvidenceActor) {
   if (!hasRole(session, 'REVIEWER', 'SUPER_ADMIN')) return denied(session);
   const current = await findResultById(id);
   if (!current) return fail('This result no longer exists. Please refresh.', 404);
@@ -247,7 +251,7 @@ async function update(session: Session, id: string, updates: Partial<Result>) {
   if (allowed.published_at) allowed.published_by = name;
   if (allowed.clarification_requested_at) allowed.clarification_requested_by = name;
 
-  const updated = await updateStoredResult(current, allowed);
+  const updated = await updateStoredResult(current, allowed, actor);
   addIncomingResults([updated]);
   const pu = puById.get(updated.polling_unit_id);
   await logActivity(session.account, describeUpdate(allowed), { lgaId: pu?.lga_id, subject: pu?.name, training: updated.is_training });

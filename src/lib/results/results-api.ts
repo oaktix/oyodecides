@@ -1,5 +1,6 @@
 import { GUBERNATORIAL_CANDIDATES } from '@/data/authoritative-candidates';
 import { MOCK_PARTIES, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { takeStamp } from '@/lib/evidence/geo';
 import type { PollingUnit, Result } from '@/types';
 import { getElectionMode, isLgaElection, normalizeElectionId, type ElectionModes } from './active-election';
 
@@ -15,7 +16,8 @@ export interface SaveOutcome {
 const PHOTO_FIELDS = ['result_sheet_url', 'selfie_url', 'morning_selfie_url'] as const;
 const MAX_PHOTO_EDGE = 1800;
 
-async function shrinkPhoto(dataUrl: string): Promise<string> {
+/** A smaller copy for display. Redrawing it drops any EXIF data, including location. */
+export async function shrinkPhoto(dataUrl: string): Promise<string> {
   const image = new Image();
   image.src = dataUrl;
   await image.decode();
@@ -81,6 +83,8 @@ export async function submitResult(result: Partial<Result>): Promise<SaveOutcome
   try {
     const { polling_unit: _pu, ...payload } = await uploadPhotos(result);
     void _pu;
+    // The second location stamp: where the phone is when the result actually goes out
+    if (payload.evidence) payload.evidence = { ...payload.evidence, upload: await takeStamp(8000) };
     return await post({ action: 'submit', result: payload });
   } catch {
     return OFFLINE;
@@ -181,6 +185,10 @@ export function mergeResults(current: Result[], incoming: Result[], modes: Elect
             ai_analysis: existing.ai_analysis,
             agent: existing.agent,
             agent_phone: existing.agent_phone,
+            evidence: existing.evidence,
+            latitude: existing.latitude,
+            longitude: existing.longitude,
+            location_available: existing.location_available,
           }
         : {};
     merged.set(key, hydrate({ ...next, ...keep }));

@@ -2,6 +2,7 @@
 
 import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
 import { getQueueCount, getPendingSubmissions, removeQueueItem, markItemStatus, QueuedItem } from '@/lib/offline/db';
+import { countWaitingOriginals, sendOriginals } from '@/lib/evidence/photos';
 import { submitResult } from '@/lib/results/results-api';
 import { createClient } from '@/lib/supabase/client';
 
@@ -9,6 +10,8 @@ interface ConnectivityContextType {
   isOnline: boolean;
   isSyncing: boolean;
   pendingCount: number;
+  /** Original photos not yet confirmed by the server */
+  waitingOriginals: number;
   lastSyncedAt: string | null;
   /** Sends queued items. Resolves to the number still waiting. */
   syncNow: () => Promise<number>;
@@ -25,10 +28,23 @@ const TABLES: Record<Exclude<QueuedItem['type'], 'RESULT'>, string> = {
   EVIDENCE: 'evidence',
 };
 
+/** Has the service worker keep the portal and its files, so agents can reopen it offline. */
+async function savePortalOffline() {
+  if (window.location.pathname !== '/portal') return;
+  const { active } = await navigator.serviceWorker.ready;
+  const loaded = performance.getEntriesByType('resource').map((entry) => entry.name);
+  const linked = [...document.querySelectorAll<HTMLScriptElement | HTMLLinkElement>('script[src], link[rel=stylesheet]')].map(
+    (el) => ('src' in el ? el.src : el.href),
+  );
+  const files = [...new Set([...loaded, ...linked])].filter((url) => url.startsWith(`${window.location.origin}/_next/static/`));
+  active?.postMessage({ type: 'SAVE_PORTAL', files });
+}
+
 const ConnectivityContext = createContext<ConnectivityContextType>({
   isOnline: true,
   isSyncing: false,
   pendingCount: 0,
+  waitingOriginals: 0,
   lastSyncedAt: null,
   syncNow: async () => 0,
   refreshQueueStats: async () => {},
@@ -40,11 +56,13 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
   const [isSyncing, setIsSyncing] = useState(false);
   const syncingRef = useRef(false);
   const [pendingCount, setPendingCount] = useState(0);
+  const [waitingOriginals, setWaitingOriginals] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [failedItems, setFailedItems] = useState<QueuedItem[]>([]);
 
   const refreshQueueStats = useCallback(async () => {
     if (typeof window === 'undefined') return;
+    setWaitingOriginals(await countWaitingOriginals());
     try {
       const count = await getQueueCount();
       setPendingCount(count);
@@ -66,8 +84,11 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
     try {
       for (const item of await getPendingSubmissions()) {
         let error: string | null = null;
+        let refused = false;
         if (item.type === 'RESULT') {
-          error = (await submitResult(item.payload)).error ?? null;
+          const outcome = await submitResult(item.payload);
+          error = outcome.error ?? null;
+          refused = Boolean(error) && !outcome.retryable;
         } else {
           const outcome = await supabase
             .from(TABLES[item.type])
@@ -77,7 +98,7 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
             );
           error = outcome.error?.message ?? null;
         }
-        if (error) await markItemStatus(item.idempotency_key, 'FAILED', error);
+        if (error) await markItemStatus(item.idempotency_key, 'FAILED', error, refused);
         else await removeQueueItem(item.idempotency_key);
       }
       setLastSyncedAt(new Date().toISOString());
@@ -88,6 +109,8 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       setIsSyncing(false);
       await refreshQueueStats();
     }
+    // Results first; the larger original photos follow without holding up the next result
+    sendOriginals().then(refreshQueueStats);
     const remaining = await getQueueCount();
     if (remaining === 0) window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
     return remaining;
@@ -117,18 +140,33 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
       });
     }
 
-    // Periodic check on queue items
+    const savePortal = setTimeout(() => {
+      if ('serviceWorker' in navigator && navigator.onLine) savePortalOffline().catch(() => {});
+    }, 4000);
+
+    // Keep the counts current, and send anything waiting when the page opens and every minute.
+    // Some phones never report coming back online, so this does not rely on being told.
+    const sendWaiting = async () => {
+      if (!navigator.onLine) return;
+      const waiting = (await getPendingSubmissions().catch(() => [])).some((item) => !item.refused);
+      if (waiting) await syncNow();
+      else if (await countWaitingOriginals()) sendOriginals().then(refreshQueueStats);
+    };
+    sendWaiting();
     const interval = setInterval(refreshQueueStats, 10000);
+    const sender = setInterval(sendWaiting, 60000);
 
     return () => {
       window.removeEventListener('online', handleOnline);
       window.removeEventListener('offline', handleOffline);
       clearInterval(interval);
+      clearInterval(sender);
+      clearTimeout(savePortal);
     };
   }, [syncNow, refreshQueueStats]);
 
   return (
-    <ConnectivityContext.Provider value={{ isOnline, isSyncing, pendingCount, lastSyncedAt, syncNow, refreshQueueStats, failedItems }}>
+    <ConnectivityContext.Provider value={{ isOnline, isSyncing, pendingCount, waitingOriginals, lastSyncedAt, syncNow, refreshQueueStats, failedItems }}>
       {/* Realtime Connectivity Banner */}
       {!isOnline && (
         <div className="connectivity-banner connectivity-offline" role="alert">

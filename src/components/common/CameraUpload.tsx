@@ -11,6 +11,10 @@ import {
   IconLock,
   IconEye,
 } from '@/components/common/Icons';
+import { captureOriginal } from '@/lib/evidence/capture';
+import { takeStamp } from '@/lib/evidence/geo';
+import { keepOriginal } from '@/lib/evidence/photos';
+import type { GeoStamp, PhotoEvidence, PhotoKind } from '@/lib/evidence/types';
 
 interface CameraUploadProps {
   onUploadComplete: (url: string, publicId: string) => void;
@@ -23,6 +27,10 @@ interface CameraUploadProps {
   liveCameraOnly?: boolean;
   isImmutable?: boolean;
   defaultFacingMode?: 'environment' | 'user';
+  /** Set for agents: stamps the location and keeps the untouched original for evidence */
+  evidenceKind?: PhotoKind;
+  /** Called just before onUploadComplete. Resolves to null if the original could not be kept. */
+  onEvidence?: (work: Promise<PhotoEvidence | null>) => void;
 }
 
 export function CameraUpload({
@@ -36,6 +44,8 @@ export function CameraUpload({
   liveCameraOnly = true,
   isImmutable = false,
   defaultFacingMode = 'environment',
+  evidenceKind,
+  onEvidence,
 }: CameraUploadProps) {
   const [mounted, setMounted] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -47,6 +57,9 @@ export function CameraUpload({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [permissionDenied, setPermissionDenied] = useState(false);
+
+  const [isSnapping, setIsSnapping] = useState(false);
+  const pendingOriginal = useRef<{ file: Blob; method: PhotoEvidence['method']; camera: string | null; stamp: Promise<GeoStamp> } | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -157,7 +170,24 @@ export function CameraUpload({
     startCamera(nextMode);
   };
 
-  const snapFrame = () => {
+  const snapFrame = async () => {
+    if (!videoRef.current || !canvasRef.current || isSnapping) return;
+    // The camera has no picture yet, so this would save a blank image
+    if (!videoRef.current.videoWidth) return;
+    pendingOriginal.current = null;
+    if (evidenceKind) {
+      setIsSnapping(true);
+      const stamp = takeStamp();
+      const shot = await captureOriginal(videoRef.current, stream).catch(() => null);
+      setIsSnapping(false);
+      if (shot) {
+        pendingOriginal.current = { ...shot, stamp };
+        setPendingSnap(shot.preview);
+        stream?.getTracks().forEach((track) => track.stop());
+        setStream(null);
+        return;
+      }
+    }
     if (!videoRef.current || !canvasRef.current) return;
     const video = videoRef.current;
     const canvas = canvasRef.current;
@@ -187,6 +217,12 @@ export function CameraUpload({
   const handleConfirmPhoto = async () => {
     if (!pendingSnap) return;
     setCapturedPreview(pendingSnap);
+    const original = pendingOriginal.current;
+    pendingOriginal.current = null;
+    if (evidenceKind && original) {
+      const { file, method, camera, stamp } = original;
+      onEvidence?.(stamp.then((captured) => keepOriginal(file, { kind: evidenceKind, method, camera, captured })));
+    }
     handleCloseModal();
     await uploadToCloudinary(pendingSnap);
   };
@@ -766,13 +802,14 @@ export function CameraUpload({
                     ) : (
                       <>
                         <span style={{ fontSize: '11px', color: 'rgba(250, 248, 242, 0.7)' }}>
-                          Tap shutter button to snap high-resolution frame
+                          {isSnapping ? 'Taking photo. Hold still...' : 'Tap shutter button to snap high-resolution frame'}
                         </span>
                         <button
                           id="btn-camera-shutter"
                           data-testid="camera-shutter-btn"
                           type="button"
                           onClick={snapFrame}
+                          disabled={isSnapping}
                           style={{
                             width: 54,
                             height: 54,

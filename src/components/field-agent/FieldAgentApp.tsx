@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
   FieldAlert,
@@ -12,6 +12,9 @@ import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
 import { resultBelongsToElection, type SubmissionStatus } from '@/lib/results/active-election';
+import { checkClock, locationState, onLocationChange, takeStamp, watchLocation, type LocationState } from '@/lib/evidence/geo';
+import { sendOriginals } from '@/lib/evidence/photos';
+import type { PhotoEvidence, PhotoKind } from '@/lib/evidence/types';
 import { shrinkPhotos, submitResult, uploadPhoto } from '@/lib/results/results-api';
 import { whatsAppLink } from '@/lib/phone';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -56,6 +59,8 @@ import { PuMobileResultWizard, PuSubmissionReceipt } from './mobile/PuMobileResu
 
 type AgentViewTab = 'workspace' | 'results' | 'history';
 
+const NO_LOCATION: LocationState = { problem: null, accuracy_m: null };
+
 interface FieldAgentAppProps {
   currentAgent: DemoAccount;
   /** The election open to this agent now, decided by the server */
@@ -84,7 +89,7 @@ function AgentConsole({
   supervisor,
   activePu,
 }: FieldAgentAppProps & { activePu: PollingUnit }) {
-  const { isOnline, pendingCount, failedItems, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
+  const { isOnline, pendingCount, failedItems, syncNow, isSyncing, refreshQueueStats, waitingOriginals } = useConnectivity();
   const { results, elections, refreshResults } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
@@ -207,10 +212,12 @@ function AgentConsole({
     }
   }, []);
 
-  // Polling Unit GPS Coordinates Check (Task: If INEC does not give GPS or cannot determine, drop completely)
-  const puLatitude = activePu.latitude ?? null;
-  const puLongitude = activePu.longitude ?? null;
-  const hasGpsCoordinates = Boolean(puLatitude && puLongitude && puLatitude !== 0 && puLongitude !== 0);
+  // Keep the location ready, so a stamp is available the moment the agent submits, even offline
+  const location = useSyncExternalStore(onLocationChange, locationState, () => NO_LOCATION);
+  useEffect(() => watchLocation(), []);
+  useEffect(() => {
+    if (isOnline) checkClock();
+  }, [isOnline]);
 
   useEffect(() => {
     setMounted(true);
@@ -231,6 +238,29 @@ function AgentConsole({
   // Dual-Selfie State (Task 18) - Clean initial uncaptured state
   const morningStorageKey = `oyo_morning_selfie_${currentAgent.id}_${new Date().toISOString().slice(0, 10)}`;
   const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(null);
+
+  // Original photos, each still being fingerprinted and location-stamped until it resolves
+  const photoWork = React.useRef<Partial<Record<PhotoKind, Promise<PhotoEvidence | null>>>>({});
+  const morningEvidenceKey = `${morningStorageKey}_evidence`;
+  const addEvidence = (kind: PhotoKind, work: Promise<PhotoEvidence | null>) => {
+    photoWork.current[kind] = work;
+    work.then((photo) => {
+      if (photo && kind === 'MORNING_SELFIE') localStorage.setItem(morningEvidenceKey, JSON.stringify(photo));
+      refreshQueueStats();
+      if (navigator.onLine) sendOriginals().then(refreshQueueStats);
+    }).catch(() => {});
+  };
+  const collectPhotos = async (): Promise<PhotoEvidence[]> => {
+    const { MORNING_SELFIE, EC8A, CLOSING_SELFIE } = photoWork.current;
+    const photos = await Promise.all([MORNING_SELFIE, EC8A, CLOSING_SELFIE].map((work) => work?.catch(() => null)));
+    if (!photos[0]) {
+      // Taken before the page was reloaded
+      try {
+        photos[0] = JSON.parse(localStorage.getItem(morningEvidenceKey) || 'null');
+      } catch { /* nothing saved */ }
+    }
+    return photos.filter((p): p is PhotoEvidence => Boolean(p));
+  };
   const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(false);
   const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
 
@@ -407,6 +437,8 @@ function AgentConsole({
     setIsSubmitting(true);
     setSubmitError(null);
     const id = (submissionId.current ??= `agent-res-${Date.now()}-${activePu.id}`);
+    // The first location stamp: here, now, with or without internet
+    const [stamp, photos] = await Promise.all([takeStamp(), collectPhotos()]);
 
     const payload: Partial<Result> = await shrinkPhotos({
       id,
@@ -419,7 +451,8 @@ function AgentConsole({
       result_sheet_url: ec8aPhotoUrl,
       selfie_url: submissionSelfieUrl,
       morning_selfie_url: morningSelfieUrl,
-      device_timestamp: new Date().toISOString(),
+      device_timestamp: stamp.device_at,
+      evidence: { submission: stamp, upload: null, photos },
       entries: Object.entries(partyVotes).map(([party, votes]) => ({
         id: `${id}-${party}`,
         result_id: id,
@@ -481,7 +514,10 @@ function AgentConsole({
     });
     submissionId.current = null;
     setIsSubmitting(false);
-    if (!error) refreshResults();
+    if (!error) {
+      refreshResults();
+      syncNow(); // the original photos follow in the background
+    }
   };
 
   const handleTriggerSOS = async () => {
@@ -561,14 +597,17 @@ function AgentConsole({
                     </div>
                   </>
                 )}
-                {hasGpsCoordinates && (
-                  <>
-                    <div style={{ height: 12, width: 1, background: 'rgba(255,255,255,0.2)' }} />
-                    <div style={{ color: '#FAF8F2' }}>
-                      GPS: <strong>On file</strong>
-                    </div>
-                  </>
-                )}
+                <div style={{ height: 12, width: 1, background: 'rgba(255,255,255,0.2)' }} />
+                <div style={{ color: '#FAF8F2' }}>
+                  GPS:{' '}
+                  <strong>
+                    {location.problem === 'DENIED' || location.problem === 'UNSUPPORTED'
+                      ? 'Off'
+                      : location.accuracy_m !== null
+                        ? `Ready (±${location.accuracy_m} m)`
+                        : 'Searching...'}
+                  </strong>
+                </div>
               </div>
 
               {/* Emergency SOS Button - Hidden on mobile screens to prevent 820px horizontal overflow; accessible via mobile FAB */}
@@ -613,6 +652,20 @@ function AgentConsole({
       {failedItems.length > 0 && (
         <div role="alert" style={{ padding: '12px clamp(16px, 2.5vw, 32px)', fontSize: '13px', fontWeight: 600, backgroundColor: '#FEF2F2', color: '#B91C1C' }}>
           {failedItems.length} saved item(s) not sent yet: {failedItems[0].error_message || 'waiting for connection'}
+        </div>
+      )}
+
+      {(location.problem === 'DENIED' || location.problem === 'UNSUPPORTED') && (
+        <div role="alert" style={{ padding: '12px clamp(16px, 2.5vw, 32px)', fontSize: '13px', fontWeight: 600, backgroundColor: '#FFFBEB', color: '#92400E' }}>
+          Location is off. You can still submit, but your result will be marked as having no location. To fix this, turn on
+          Location on your phone, allow it for this site in your browser settings, then reload this page.
+        </div>
+      )}
+      {pendingCount === 0 && waitingOriginals > 0 && (
+        <div role="status" style={{ padding: '12px clamp(16px, 2.5vw, 32px)', fontSize: '13px', fontWeight: 600, backgroundColor: '#EFF6FF', color: '#1D4ED8' }}>
+          {isOnline
+            ? `Sending ${waitingOriginals} original photo(s) as evidence. Keep this page open until this message goes away.`
+            : `${waitingOriginals} original photo(s) will be sent as evidence when you are back online. Do not clear your browser data.`}
         </div>
       )}
 
@@ -673,14 +726,6 @@ function AgentConsole({
                     {activePu.code}
                   </div>
                 </div>
-                {hasGpsCoordinates && (
-                  <>
-                    <div>
-                      <span style={{ color: 'var(--text-muted)' }}>GPS Target:</span>
-                      <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{puLatitude}, {puLongitude}</div>
-                    </div>
-                  </>
-                )}
               </div>
 
             </div>
@@ -1047,6 +1092,7 @@ function AgentConsole({
                   submissionSelfieUrl={submissionSelfieUrl}
                   setSubmissionSelfieUrl={setSubmissionSelfieUrl}
                   submissionSelfieTaken={submissionSelfieTaken}
+                  onEvidence={addEvidence}
                   setSubmissionSelfieTaken={setSubmissionSelfieTaken}
                   isSubmitting={isSubmitting}
                   submittedReceipt={submittedReceipt}
@@ -1333,6 +1379,8 @@ function AgentConsole({
                     helperText="Snap clear photographic evidence of disruption, queue, or BVAS alert if safe to do so."
                     initialImageUrl={incidentPhotoUrl || undefined}
                     folder="oyo_incidents"
+                    evidenceKind="INCIDENT"
+                    onEvidence={(work) => addEvidence('INCIDENT', work)}
                     onUploadComplete={(url) => {
                       setIncidentPhotoUrl(url);
                     }}
@@ -1676,6 +1724,8 @@ function AgentConsole({
                   helperText="You must complete your live morning attendance selfie before accessing your polling unit workspace."
                   initialImageUrl={morningSelfieUrl || undefined}
                   folder="oyo_agent_selfies"
+                  evidenceKind="MORNING_SELFIE"
+                  onEvidence={(work) => addEvidence('MORNING_SELFIE', work)}
                   required
                   onUploadComplete={(url) => {
                     setMorningSelfieUrl(url);

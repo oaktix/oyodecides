@@ -34,7 +34,7 @@ export default function OyoElectionMonitorLandingPage() {
     },
     {
       q: 'Where do the Form EC8A results come from?',
-      a: 'Form EC8A result sheets are captured and uploaded directly at polling units by accredited civil society observers, verified with timestamped GPS coordinates, and cross-examined against public collation return transcripts.',
+      a: 'Form EC8A result sheets are captured and uploaded directly at polling units by accredited civil society observers, recorded with the time and, when the phone provides it, the location, and cross-examined against public collation return transcripts.',
     },
     {
       q: 'Can election figures on this platform be retroactively altered?',

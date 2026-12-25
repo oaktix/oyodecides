@@ -227,7 +227,7 @@ export function PublicPortalView() {
           <div style={{ padding: '14px', background: 'var(--bg-surface)', border: '1px solid var(--border-default)', borderRadius: 'var(--radius-md)' }}>
             <span className="badge badge-info" style={{ marginBottom: 8 }}>2. System Verified</span>
             <p style={{ fontSize: '12px', color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-              Automated GPS geo-fence proximity validation, timestamp sync, and math checks.
+              Automated arithmetic checks. The time and, when the phone provides it, the location are recorded.
             </p>
           </div>
 

@@ -5,6 +5,7 @@ import {
   type ElectionModes,
 } from '@/lib/results/active-election';
 import type { Result } from '@/types';
+import { logEvidence, type EvidenceActor } from './evidence';
 import {
   findSettingsByField,
   getSetting,
@@ -21,6 +22,9 @@ const PAGE_SIZE = 500;
 const prefixFor = (electionId: string, training: boolean) => `result:${training ? 'T' : 'L'}:${electionId}:`;
 const keyFor = (r: Result) =>
   prefixFor(normalizeElectionId(r.election_id), Boolean(r.is_training)) + r.polling_unit_id;
+
+/** Names a polling unit's result, across all its corrections, in the evidence log. */
+export const resultSubject = keyFor;
 
 /** Drops joined data the browser already has, which keeps statewide pages small. */
 function slim(result: Result): Result {
@@ -80,23 +84,31 @@ export const needsCorrection = (r: Result) =>
  */
 export async function saveResult(
   input: Result,
-  { overwrite = false }: { overwrite?: boolean } = {},
+  { overwrite = false, actor = null }: { overwrite?: boolean; actor?: EvidenceActor | null } = {},
 ): Promise<{ saved: Result; conflict?: undefined } | { conflict: Result }> {
   const result = slim(input);
   const key = keyFor(result);
+  const by = actor ?? { id: result.agent_id, phone: result.agent_phone ?? undefined, role: result.source ?? 'API' };
 
   let existing = await getSetting<Result>(key);
   if (!existing) {
-    if (await insertSetting(key, result)) return { saved: result };
+    if (await insertSetting(key, result)) {
+      await logEvidence('RESULT_SUBMITTED', key, by, { result });
+      return { saved: result };
+    }
     existing = await getSetting<Result>(key); // someone else got there first
   }
   if (existing?.idempotency_key === result.idempotency_key) return { saved: existing };
-  if (existing && !overwrite && !needsCorrection(existing)) return { conflict: existing };
+  if (existing && !overwrite && !needsCorrection(existing)) {
+    await logEvidence('RESULT_REFUSED_DUPLICATE', key, by, { result });
+    return { conflict: existing };
+  }
 
   const saved: Result = existing
     ? { ...result, revision_number: (existing.revision_number || 1) + 1, previous_revision_id: existing.id }
     : result;
   await setSetting(key, saved);
+  await logEvidence('RESULT_CORRECTED', key, by, { result: saved });
   return { saved };
 }
 
@@ -105,7 +117,11 @@ export async function findResultById(id: string): Promise<Result | null> {
   return row?.value ?? null;
 }
 
-export async function updateStoredResult(current: Result, updates: Partial<Result>): Promise<Result> {
+export async function updateStoredResult(
+  current: Result,
+  updates: Partial<Result>,
+  actor: EvidenceActor,
+): Promise<Result> {
   const updated = slim({
     ...current,
     ...updates,
@@ -118,6 +134,7 @@ export async function updateStoredResult(current: Result, updates: Partial<Resul
     updated_at: new Date().toISOString(),
   });
   await setSetting(keyFor(updated), updated);
+  await logEvidence('RESULT_REVIEWED', keyFor(updated), actor, { changes: updates, result: updated });
   return updated;
 }
 
@@ -134,5 +151,9 @@ export function redactResult(result: Result): Result {
     selfie_url: null,
     morning_selfie_url: null,
     ai_analysis: null,
+    evidence: null,
+    latitude: null,
+    longitude: null,
+    location_available: false,
   };
 }

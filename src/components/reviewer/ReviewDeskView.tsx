@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
@@ -26,6 +27,7 @@ import {
   IconCamera,
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
+import { EvidencePanel } from './EvidencePanel';
 
 const COMMON_REJECTION_REASONS = [
   'Form EC8A photograph is blurry or illegible',
@@ -1287,7 +1289,7 @@ export function ReviewDeskView({
       )}
 
       {/* 6. FORM EC8A HIGH-RES VIEWER MODAL */}
-      {viewImageResult && (
+      {viewImageResult && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -1560,11 +1562,12 @@ export function ReviewDeskView({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* 7. DETAILED DUAL-AUDIT INSPECTION MODAL */}
-      {inspectedResult && (
+      {inspectedResult && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -1710,6 +1713,8 @@ export function ReviewDeskView({
                 )}
               </div>
             </div>
+
+            <EvidencePanel key={inspectedResult.id} result={inspectedResult} />
 
             {/* Side-by-Side: Form EC8A Photo | Results & Arithmetic */}
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: 20, marginBottom: 20 }}>
@@ -1999,11 +2004,12 @@ export function ReviewDeskView({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
 
       {/* 8. REJECTION / CLARIFICATION REASON MODAL */}
-      {rejectionModalResult && (
+      {rejectionModalResult && createPortal(
         <div
           style={{
             position: 'fixed',
@@ -2124,7 +2130,8 @@ export function ReviewDeskView({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {/* 9. MANUAL RESULT ENTRY MODAL (Form EC8A optional — can upload later) */}
       {isManualEntryOpen && (

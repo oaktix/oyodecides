@@ -4,6 +4,10 @@ import React, { useState, useRef, useMemo } from 'react';
 import { PollingUnit, Ward, LGA } from '@/types';
 import { MOCK_PARTIES } from '@/data/oyo-data';
 import { CameraUpload } from '@/components/common/CameraUpload';
+import { takeStamp } from '@/lib/evidence/geo';
+import { keepOriginal } from '@/lib/evidence/photos';
+import type { PhotoEvidence, PhotoKind } from '@/lib/evidence/types';
+import { shrinkPhoto } from '@/lib/results/results-api';
 import {
   IconCamera,
   IconCheck,
@@ -50,6 +54,8 @@ export interface PuMobileResultWizardProps {
   setSubmissionSelfieUrl: (url: string | null) => void;
   submissionSelfieTaken: boolean;
   setSubmissionSelfieTaken: (val: boolean) => void;
+  /** Receives each original photo while it is being fingerprinted and stamped */
+  onEvidence: (kind: PhotoKind, work: Promise<PhotoEvidence | null>) => void;
   isSubmitting: boolean;
   submittedReceipt?: PuSubmissionReceipt | null;
   onSubmit: (e: React.FormEvent) => void;
@@ -85,6 +91,7 @@ export function PuMobileResultWizard({
   setSubmissionSelfieUrl,
   submissionSelfieTaken,
   setSubmissionSelfieTaken,
+  onEvidence,
   isSubmitting,
   submittedReceipt,
   onSubmit,
@@ -121,16 +128,20 @@ export function PuMobileResultWizard({
   const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
+      // The camera's own file, EXIF included, is kept as evidence. Only a smaller copy is shown.
+      onEvidence('EC8A', takeStamp().then((captured) => keepOriginal(file, { kind: 'EC8A', method: 'CAMERA_APP', captured })));
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         if (typeof reader.result === 'string') {
-          setEc8aPhotoUrl(reader.result);
+          const original = reader.result;
+          setEc8aPhotoUrl(await shrinkPhoto(original).catch(() => original));
           setEc8aPhotoUploaded(true);
           // Immediately prompt agent selfie verification after Form EC8A photo
           setCurrentStep(2);
         }
       };
       reader.readAsDataURL(file);
+      e.target.value = ''; // so the same photo can be chosen again
     }
   };
 
@@ -753,6 +764,8 @@ export function PuMobileResultWizard({
                     liveCameraOnly={true}
                     defaultFacingMode="user"
                     folder="oyo_selfies"
+                    evidenceKind="CLOSING_SELFIE"
+                    onEvidence={(work) => onEvidence('CLOSING_SELFIE', work)}
                     label="Retake Live Verification Selfie"
                     helperText="Live front camera only — file uploads are disabled"
                     buttonText="Retake Live Camera Selfie"
@@ -768,6 +781,8 @@ export function PuMobileResultWizard({
                 liveCameraOnly={true}
                 defaultFacingMode="user"
                 folder="oyo_selfies"
+                evidenceKind="CLOSING_SELFIE"
+                onEvidence={(work) => onEvidence('CLOSING_SELFIE', work)}
                 required={true}
                 label="Live Agent Verification Selfie"
                 helperText="Strictly live camera capture at the polling unit (desktop/gallery uploads disabled)"

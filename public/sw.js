@@ -1,5 +1,7 @@
 // Oyo State Election Monitoring & Verification Platform - Service Worker (sw.js)
-const CACHE_NAME = 'oyo-election-monitor-v1';
+const CACHE_NAME = 'oyo-election-monitor-v2';
+// The agent portal and every file it needs, so it opens with no internet
+const PORTAL_CACHE = 'oyo-portal-v1';
 const PRECACHE_ASSETS = [
   '/',
   '/favicon.ico',
@@ -10,9 +12,8 @@ const PRECACHE_ASSETS = [
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(PRECACHE_ASSETS).catch((err) => {
-        console.warn('Pre-cache error (sw):', err);
-      });
+      // One at a time, so one missing file does not stop the others being saved
+      return Promise.all(PRECACHE_ASSETS.map((asset) => cache.add(asset).catch(() => {})));
     }).then(() => self.skipWaiting())
   );
 });
@@ -22,7 +23,7 @@ self.addEventListener('activate', (event) => {
     caches.keys().then((keys) => {
       return Promise.all(
         keys.map((key) => {
-          if (key !== CACHE_NAME) {
+          if (key !== CACHE_NAME && key !== PORTAL_CACHE) {
             return caches.delete(key);
           }
         })
@@ -30,6 +31,28 @@ self.addEventListener('activate', (event) => {
     }).then(() => self.clients.claim())
   );
 });
+
+// The portal page sends the list of files it loaded. The first visit happens before this worker
+// is in control, so without this a phone that went offline early could not reopen the page.
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'SAVE_PORTAL') return;
+  event.waitUntil(savePortal(event.data.files));
+});
+
+async function savePortal(files) {
+  const cache = await caches.open(PORTAL_CACHE);
+  await Promise.all(
+    files.map(async (file) => {
+      if (!(await cache.match(file, { ignoreVary: true }))) await cache.add(file);
+    })
+  );
+  // Saved last: the page is only replaced once everything it needs is here
+  await cache.add(new Request('/portal', { cache: 'reload' }));
+  const wanted = new Set([...files, '/portal'].map((file) => new URL(file, self.location.origin).href));
+  for (const request of await cache.keys()) {
+    if (!wanted.has(request.url)) await cache.delete(request);
+  }
+}
 
 self.addEventListener('fetch', (event) => {
   // Only cache GET requests
@@ -54,12 +77,19 @@ self.addEventListener('fetch', (event) => {
         return networkResponse;
       })
       .catch(() => {
-        return caches.match(event.request).then((cachedResponse) => {
+        if (event.request.mode === 'navigate' && url.pathname === '/portal') {
+          return caches
+            .match('/portal', { cacheName: PORTAL_CACHE, ignoreVary: true })
+            .then((page) => page || caches.match(event.request, { ignoreVary: true }))
+            .then((page) => page || Response.error());
+        }
+        return caches.match(event.request, { ignoreVary: true }).then((cachedResponse) => {
           if (cachedResponse) return cachedResponse;
           // Fallback to cached home page if HTML navigation
-          if (event.request.headers.get('accept')?.includes('text/html')) {
-            return caches.match('/');
+          if (event.request.mode === 'navigate') {
+            return caches.match('/', { ignoreVary: true }).then((page) => page || Response.error());
           }
+          return Response.error();
         });
       })
   );

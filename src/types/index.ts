@@ -1,3 +1,5 @@
+import type { ResultEvidence } from '@/lib/evidence/types';
+
 // ============================================================
 // OYO ELECTION MONITOR — Type Definitions
 // ============================================================
@@ -621,6 +623,8 @@ export interface Result {
   clarification_responded_at?: string | null;
   clarification_escalated_at?: string | null;
   clarification_escalated_to?: string | null;
+  /** Location stamps and original photo fingerprints from the agent's phone */
+  evidence?: ResultEvidence | null;
   sync_status: SyncStatus;
   created_at: string;
   updated_at: string;
