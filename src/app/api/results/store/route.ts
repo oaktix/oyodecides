@@ -22,6 +22,7 @@ import {
   updateStoredResult,
 } from '@/lib/server/results-repo';
 import { NO_STORE, denied, getSession, hasRole, type Session } from '@/lib/server/session';
+import { logActivity } from '@/lib/server/staff-activity';
 
 export const dynamic = 'force-dynamic';
 
@@ -203,6 +204,7 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     return fail('A result has already been submitted for this polling unit. Contact your LGA Reviewer to correct it.', 409);
   }
   addIncomingResults([outcome.saved]);
+  if (!isAgent) await logActivity(account, 'Entered or corrected a result', { lgaId: pu.lga_id, subject: pu.name, training });
   return NextResponse.json({ result: outcome.saved }, { headers: NO_STORE });
 }
 
@@ -212,6 +214,16 @@ const REVIEW_FIELDS = [
   'clarification_requested_at', 'clarification_requested_by', 'clarification_response',
   'clarification_responded_at', 'clarification_escalated_at', 'clarification_escalated_to',
 ] as const;
+
+function describeUpdate(updates: Partial<Result>): string {
+  if (updates.clarification_escalated_at) return 'Got no answer to a correction after 10 minutes';
+  if (updates.status === 'PUBLISHED') return 'Approved a result';
+  if (updates.status === 'CLARIFICATION_REQUIRED') return 'Asked for a correction';
+  if (updates.status === 'REJECTED') return 'Rejected a result';
+  if (updates.status === 'SUBMITTED') return 'Withdrew an approval';
+  if (updates.result_sheet_url) return 'Added a Form EC8A photo';
+  return 'Updated a result';
+}
 
 async function update(session: Session, id: string, updates: Partial<Result>) {
   if (!hasRole(session, 'REVIEWER', 'SUPER_ADMIN')) return denied(session);
@@ -237,5 +249,7 @@ async function update(session: Session, id: string, updates: Partial<Result>) {
 
   const updated = await updateStoredResult(current, allowed);
   addIncomingResults([updated]);
+  const pu = puById.get(updated.polling_unit_id);
+  await logActivity(session.account, describeUpdate(allowed), { lgaId: pu?.lga_id, subject: pu?.name, training: updated.is_training });
   return NextResponse.json({ result: updated }, { headers: NO_STORE });
 }

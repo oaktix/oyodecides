@@ -22,6 +22,8 @@ import {
 export interface MobileBottomNavProps {
   currentRole?: UserRole;
   activeTab?: MainTab;
+  /** State Field Supervisor */
+  isStatewide?: boolean;
   onTabChange?: (tab: MainTab) => void;
   onOpenMenu?: () => void;
 }
@@ -29,6 +31,7 @@ export interface MobileBottomNavProps {
 export function MobileBottomNav({
   currentRole,
   activeTab,
+  isStatewide = false,
   onTabChange,
   onOpenMenu,
 }: MobileBottomNavProps = {}) {
@@ -50,7 +53,8 @@ export function MobileBottomNav({
           ];
         case 'SUPERVISOR':
           return [
-            { id: 'supervisor', label: 'My Roster', icon: IconUsers },
+            ...(isStatewide ? [{ id: 'oversight' as const, label: 'Oversight', icon: IconShield }] : []),
+            { id: 'supervisor', label: isStatewide ? 'Agents' : 'My Roster', icon: IconUsers },
             { id: 'lga-desks', label: 'LGA Hub', icon: IconMapPin },
             { id: 'incidents', label: 'Incidents', icon: IconAlertTriangle },
           ];

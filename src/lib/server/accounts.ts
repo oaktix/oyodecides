@@ -1,5 +1,6 @@
 import { OYO_LGAS, OYO_POLLING_UNITS, OYO_WARDS, type DemoAccount } from '@/data/oyo-data';
 import { formatPhone, isUsablePhone, phoneKey } from '@/lib/phone';
+import { assignedLgas } from '@/lib/roles';
 import type { PollingUnit } from '@/types';
 import {
   deleteSettings,
@@ -95,9 +96,8 @@ export function isSuspended(account: DemoAccount): boolean {
 /** Whether a staff member's assignment includes this LGA. */
 export function coversLga(account: DemoAccount, lgaId: string | null | undefined): boolean {
   if (account.role === 'SUPER_ADMIN' || account.role === 'OWNER') return true;
-  if (!lgaId) return false;
-  const assigned = account.assigned_lga_ids?.length ? account.assigned_lga_ids : [account.assigned_lga_id];
-  return assigned.includes('all') || assigned.includes(lgaId);
+  const assigned = assignedLgas(account);
+  return assigned.includes('all') || (Boolean(lgaId) && assigned.includes(lgaId!));
 }
 
 // ─── Staff changes ───────────────────────────────────────────────────────────

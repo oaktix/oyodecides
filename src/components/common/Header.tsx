@@ -26,6 +26,7 @@ import {
 interface HeaderProps {
   currentRole: UserRole;
   accountName?: string;
+  roleLabel?: string;
   activeViewTitle?: string;
   onToggleSidebar?: () => void;
   onOpenSearch?: () => void;
@@ -35,6 +36,7 @@ interface HeaderProps {
 export function Header({
   currentRole,
   accountName,
+  roleLabel,
   activeViewTitle,
   onToggleSidebar,
   onOpenSearch,
@@ -105,6 +107,7 @@ export function Header({
 
   const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[1];
   const CurrentIcon = currentRoleObj.icon;
+  const currentLabel = roleLabel ?? currentRoleObj.label;
 
   return (
     <header className="topbar">
@@ -192,7 +195,7 @@ export function Header({
             }}
           >
             <span className="live-dot" style={{ width: 5, height: 5 }} />
-            <span>{currentRoleObj.label} · 2027</span>
+            <span>{currentLabel} · 2027</span>
           </span>
         </div>
 
@@ -219,7 +222,7 @@ export function Header({
           </button>
         ) : (
           <div
-            title={`Active role: ${currentRoleObj.label}`}
+            title={`Active role: ${currentLabel}`}
             style={{
               width: 36,
               height: 36,
@@ -417,7 +420,7 @@ export function Header({
           >
             <span className="live-dot" />
             <CurrentIcon size={14} style={{ color: 'var(--color-mustard)' }} />
-            <span>{currentRoleObj.label}</span>
+            <span>{currentLabel}</span>
           </div>
 
           {/* Sign Out Button */}

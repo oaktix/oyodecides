@@ -4,11 +4,13 @@ import React, { useState, useEffect } from 'react';
 import { UserRole } from '@/types';
 import { DemoAccount, OYO_LGAS } from '@/data/oyo-data';
 import type { SubmissionStatus } from '@/lib/results/active-election';
+import { isStateSupervisor } from '@/lib/roles';
 import { Header } from '@/components/common/Header';
 import { Sidebar, MainTab } from '@/components/common/Sidebar';
 import { MobileBottomNav } from '@/components/common/MobileBottomNav';
 import { CommandSearch } from '@/components/common/CommandSearch';
 import { ErrorBoundary } from '@/components/common/ErrorBoundary';
+import { OversightView } from '@/components/supervisor/OversightView';
 import { SituationRoomView } from '@/components/situation-room/SituationRoomView';
 import { LGADesksView } from '@/components/lga/LGADesksView';
 import { ReviewDeskView } from '@/components/reviewer/ReviewDeskView';
@@ -33,8 +35,9 @@ import {
   IconCheckCircle,
 } from '@/components/common/Icons';
 
-function getDefaultTab(role: UserRole): MainTab {
-  switch (role) {
+function getDefaultTab(user: DemoAccount): MainTab {
+  if (isStateSupervisor(user)) return 'oversight';
+  switch (user.role) {
     case 'FIELD_AGENT':
       return 'field-agent';
     case 'SUPERVISOR':
@@ -71,7 +74,7 @@ export default function SituationRoomPortal() {
   useEffect(() => {
     let current: string | null = null;
     const apply = (next: SignedIn | null) => {
-      if (next && next.user.id !== current) setActiveTab(getDefaultTab(next.user.role));
+      if (next && next.user.id !== current) setActiveTab(getDefaultTab(next.user));
       current = next?.user.id ?? null;
       setSignedIn(next);
       setMounted(true);
@@ -159,6 +162,8 @@ export default function SituationRoomPortal() {
 
   const getTabLabel = (tab: MainTab): string => {
     switch (tab) {
+      case 'oversight':
+        return 'State Oversight';
       case 'situation-room':
         return 'Election Results';
       case 'field-agent':
@@ -202,7 +207,7 @@ export default function SituationRoomPortal() {
       setActiveTab(prevTab);
       if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
     } else {
-      const defaultTab = getDefaultTab(currentRole);
+      const defaultTab = signedIn ? getDefaultTab(signedIn.user) : 'field-agent';
       if (activeTab !== defaultTab) {
         setActiveTab(defaultTab);
         if (typeof window !== 'undefined') window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -313,6 +318,8 @@ export default function SituationRoomPortal() {
     // 2. Supervisor: Field supervision capabilities
     if (currentRole === 'SUPERVISOR') {
       switch (activeTab) {
+        case 'oversight':
+          return <OversightView onOpenIncidents={() => handleTabSelect('incidents')} />;
         case 'supervisor':
           return <ReviewerAgentManagementView assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
         case 'incidents':
@@ -369,6 +376,8 @@ export default function SituationRoomPortal() {
       switch (activeTab) {
         case 'admin':
           return <AdminView />;
+        case 'oversight':
+          return <OversightView onOpenIncidents={() => handleTabSelect('incidents')} />;
         case 'reviewer-desk':
           return <ReviewDeskView />;
         case 'lga-desks':
@@ -770,6 +779,7 @@ export default function SituationRoomPortal() {
           <Header
             currentRole={currentRole}
             accountName={currentDemoAccount?.name}
+            roleLabel={isStateSupervisor(currentDemoAccount) ? 'State Supervisor' : undefined}
             activeViewTitle={getTabLabel(activeTab)}
             onOpenSearch={() => setIsSearchOpen(true)}
             onToggleSidebar={handleToggleSidebar}
@@ -788,6 +798,7 @@ export default function SituationRoomPortal() {
 
       {/* 5-Item Mobile Bottom Navigation Bar */}
       <MobileBottomNav
+        isStatewide={isStateSupervisor(currentDemoAccount)}
         currentRole={currentRole}
         activeTab={activeTab}
         onTabChange={handleTabSelect}

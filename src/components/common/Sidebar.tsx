@@ -46,6 +46,7 @@ export type MainTab =
   | 'corrections'
   | 'admin'
   | 'supervisor'
+  | 'oversight'
   | 'evidence'
   | 'public-portal'
   | 'field-agent';
@@ -125,6 +126,20 @@ export function Sidebar({
         ];
 
       case 'SUPERVISOR':
+        if (isAllLgas) {
+          return [
+            {
+              title: 'STATE SUPERVISION (ALL LGAS)',
+              items: [
+                { id: 'oversight', label: 'State Oversight', icon: IconEye },
+                { id: 'incidents', label: 'SOS & Incidents', icon: IconAlertTriangle },
+                { id: 'supervisor', label: 'All Field Agents', icon: IconUsers },
+                { id: 'lga-desks', label: 'LGA Desks', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
+                { id: 'situation-room', label: 'Election Results', icon: IconBarChart2 },
+              ],
+            },
+          ];
+        }
         return [
           {
             title: `FIELD SUPERVISION (${activeLgaName.toUpperCase()})`,
@@ -156,6 +171,7 @@ export function Sidebar({
             title: 'GOVERNANCE & SYSTEM',
             items: [
               { id: 'admin', label: 'System Master Data & CMS', icon: IconSettings, badge: 'Full', badgeType: 'mustard' },
+              { id: 'oversight', label: 'State Oversight', icon: IconUsers },
               { id: 'reviewer-desk', label: 'Review Queue', icon: IconEye, badge: pendingReviewCount > 0 ? `${pendingReviewCount}` : null, badgeType: 'review' },
               { id: 'lga-desks', label: 'Local Governments', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
               { id: 'incidents', label: 'Incidents Stream', icon: IconAlertTriangle },

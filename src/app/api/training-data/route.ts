@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, denied, getSession, hasRole } from '@/lib/server/session';
 import { deleteSettings, listSettings } from '@/lib/server/settings-store';
+import { trainingActivityKeys } from '@/lib/server/staff-activity';
 import { recentPhotoLog } from '@/lib/server/whatsapp-photos';
 
 export const dynamic = 'force-dynamic';
@@ -25,7 +26,8 @@ export async function DELETE(req: NextRequest) {
     const session = await getSession(req, await getElectionModes());
     if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
 
-    const [results, chats, sos, reports, photos] = await Promise.all([
+    const [activity, results, chats, sos, reports, photos] = await Promise.all([
+      trainingActivityKeys(),
       listSettings('result:T:'),
       listSettings<{ training?: boolean }>('wa-session:'),
       listSettings<{ drill?: boolean }>('sos:'),
@@ -33,6 +35,7 @@ export async function DELETE(req: NextRequest) {
       listSettings('photo-log:'),
     ]);
     await deleteSettings([
+      ...activity,
       ...results.map((r) => r.key),
       ...chats.filter((r) => r.value.training !== false).map((r) => r.key),
       ...[...sos, ...reports].filter((r) => r.value.drill).map((r) => r.key),

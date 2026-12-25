@@ -257,9 +257,11 @@ function AgentConsole({
   useEffect(() => {
     batteryRef.current = batteryLevel;
   }, [batteryLevel]);
+  // One at a time, so an older check-in can never arrive after a newer one
+  const checkInQueue = React.useRef<Promise<void>>(Promise.resolve());
   useEffect(() => {
     if (!isOnline) return;
-    const send = async () => {
+    const post = async () => {
       try {
         const selfie = morningSelfieUrl && (await uploadPhoto(morningSelfieUrl));
         if (selfie && selfie !== morningSelfieUrl) {
@@ -274,6 +276,9 @@ function AgentConsole({
       } catch {
         // Sent again at the next interval
       }
+    };
+    const send = () => {
+      checkInQueue.current = checkInQueue.current.then(post);
     };
     const first = setTimeout(send, 1500);
     const timer = setInterval(send, 5 * 60 * 1000);

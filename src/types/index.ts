@@ -523,6 +523,18 @@ export interface FieldAlert {
   handled_at?: string;
 }
 
+/** Something a staff member did, shown to the State Field Supervisor */
+export interface StaffActivity {
+  at: string;
+  staff_id: string;
+  name: string;
+  role: UserRole;
+  action: string;
+  lga_id: string | null;
+  subject: string | null;
+  training: boolean;
+}
+
 export interface IncidentUpdate {
   id: string;
   incident_id: string;

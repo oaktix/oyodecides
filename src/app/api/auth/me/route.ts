@@ -1,9 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getSubmissionStatus } from '@/lib/results/active-election';
 import { isUsablePhone } from '@/lib/phone';
+import { isStateSupervisor } from '@/lib/roles';
 import { coversLga, isSuspended, listStaff } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, endSession, getSession } from '@/lib/server/session';
+import { markSeen } from '@/lib/server/staff-activity';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,11 +17,16 @@ export async function GET(request: NextRequest) {
     if (!session) return endSession(NextResponse.json({ user: null, modes }, { headers: NO_STORE }));
 
     const { account, registered } = session;
-    if (account.role !== 'FIELD_AGENT') return NextResponse.json({ user: account, modes }, { headers: NO_STORE });
+    if (account.role !== 'FIELD_AGENT') {
+      await markSeen(account.id);
+      return NextResponse.json({ user: account, modes }, { headers: NO_STORE });
+    }
 
-    const supervisor = (await listStaff()).find(
+    const supervisors = (await listStaff()).filter(
       (a) => a.role === 'SUPERVISOR' && !isSuspended(a) && isUsablePhone(a.phone) && coversLga(a, account.assigned_lga_id),
     );
+    // The agent's own LGA supervisor if there is one, otherwise the State Field Supervisor
+    const supervisor = supervisors.find((a) => !isStateSupervisor(a)) ?? supervisors[0];
     return NextResponse.json(
       {
         user: account,

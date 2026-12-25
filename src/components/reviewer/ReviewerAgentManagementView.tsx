@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, useMemo } from 'react';
 import { DemoAccount, UserRole } from '@/types';
-import { OYO_LGAS, OYO_WARDS } from '@/data/oyo-data';
+import { OYO_LGAS, OYO_POLLING_UNITS, OYO_WARDS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
   IconUsers,
@@ -25,9 +25,11 @@ function wardNameForId(wardId?: string | null): string {
   return OYO_WARDS.find((w) => w.id === wardId)?.name || 'Unknown Ward';
 }
 
-function pollingUnitForId(puId?: string | null, pollingUnits: { id: string; name: string; code: string | null; delimitation_code: string | null; lga_id?: string | null }[] = []) {
-  if (!puId) return null;
-  return pollingUnits.find((p) => p.id === puId) || null;
+const PU_BY_ID = new Map(OYO_POLLING_UNITS.map((p) => [p.id, p]));
+const ROWS_SHOWN = 200;
+
+function pollingUnitForId(puId?: string | null) {
+  return PU_BY_ID.get(puId ?? '') ?? null;
 }
 
 function batteryColor(level?: number | null) {
@@ -56,7 +58,7 @@ export function ReviewerAgentManagementView({
   assignedLgaName,
 }: ReviewerAgentManagementViewProps = {}) {
   const [searchTerm, setSearchTerm] = useState('');
-  const { users, pollingUnits, refreshUsers } = useElectionData();
+  const { users, refreshUsers } = useElectionData();
   useEffect(() => {
     const timer = setInterval(refreshUsers, 60000);
     return () => clearInterval(timer);
@@ -79,12 +81,12 @@ export function ReviewerAgentManagementView({
     return agents.filter((a) => {
       const name = (a.full_name || a.name || '').toLowerCase();
       const phone = (a.phone || '').toLowerCase();
-      const pu = pollingUnitForId(a.assigned_polling_unit_id, pollingUnits || []);
+      const pu = pollingUnitForId(a.assigned_polling_unit_id);
       const puName = pu?.name?.toLowerCase() || '';
       const puCode = (pu?.delimitation_code || pu?.code || '').toLowerCase();
-      return name.includes(q) || phone.includes(q) || puName.includes(q) || puCode.includes(q);
+      return name.includes(q) || phone.includes(q) || puName.includes(q) || puCode.includes(q) || (a.jurisdiction || '').toLowerCase().includes(q);
     });
-  }, [agents, searchTerm, pollingUnits]);
+  }, [agents, searchTerm]);
 
   const totalAgents = agents.length;
   const onlineCount = agents.filter((a) => a.is_online).length;
@@ -351,8 +353,8 @@ export function ReviewerAgentManagementView({
             </tr>
           </thead>
           <tbody>
-            {filteredAgents.map((agent) => {
-              const pu = pollingUnitForId(agent.assigned_polling_unit_id, pollingUnits || []);
+            {filteredAgents.slice(0, ROWS_SHOWN).map((agent) => {
+              const pu = pollingUnitForId(agent.assigned_polling_unit_id);
               const ward = wardNameForId(agent.assigned_ward_id);
               const battery = agent.battery_percentage;
               const hasBattery = battery != null;
@@ -556,6 +558,12 @@ export function ReviewerAgentManagementView({
           </tbody>
         </table>
       </div>
+
+      {filteredAgents.length > ROWS_SHOWN && (
+        <p style={{ fontSize: '13px', color: 'var(--text-secondary)', marginTop: 12 }}>
+          Showing {ROWS_SHOWN} of {filteredAgents.length.toLocaleString()}. Search by name, phone, polling unit, ward or LGA to find others.
+        </p>
+      )}
 
       {filteredAgents.length === 0 && agents.length === 0 && (
         <EmptyState

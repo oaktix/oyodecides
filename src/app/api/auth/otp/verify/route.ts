@@ -6,6 +6,7 @@ import { agentAccount, findAccountByPhone, isSuspended } from '@/lib/server/acco
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, hasTraining, startSession } from '@/lib/server/session';
 import { deleteSettings, getSetting, setSetting } from '@/lib/server/settings-store';
+import { logActivity } from '@/lib/server/staff-activity';
 
 const MAX_ATTEMPTS = 5;
 
@@ -50,6 +51,7 @@ export async function POST(request: NextRequest) {
     if (found && isSuspended(found)) return fail('This account is suspended. Contact the Super Admin.', 403);
 
     if (found) {
+      if (found.role !== 'FIELD_AGENT') await logActivity(found, 'Signed in');
       return startSession(NextResponse.json({ user: found }, { headers: NO_STORE }), {
         uid: found.id,
         phone,
