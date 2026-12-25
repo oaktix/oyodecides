@@ -23,7 +23,7 @@ interface IncidentsViewProps {
 export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: IncidentsViewProps = {}) {
   // Infer assigned LGA from props or active persona
   const effectiveAssignedLga = assignedLgaId || (
-    typeof window !== 'undefined' && localStorage.getItem('oyo_active_role') === 'SUPERVISOR'
+    typeof window !== 'undefined' && localStorage.getItem('oyo_session_role') === 'SUPERVISOR'
       ? 'lga-ibadan-north'
       : (currentRole === 'SUPERVISOR' || currentRole === 'FIELD_AGENT' ? 'lga-ibadan-north' : undefined)
   );

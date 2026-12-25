@@ -43,6 +43,9 @@ import {
   IconChevronRight,
 } from '@/components/common/Icons';
 import { AdminPushDispatcher } from '@/components/admin/AdminPushDispatcher';
+import { AgentRosterPanel } from '@/components/admin/AgentRosterPanel';
+import { normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { isUsablePhone } from '@/lib/phone';
 import { subscribeToLiveEvents, broadcastLiveEvent } from '@/lib/sync/live-sync';
 
 export interface LiveAuditEntry {
@@ -71,6 +74,7 @@ export type AdminTab =
   | 'results'
   | 'lga_collation'
   | 'users'
+  | 'agents'
   | 'audit_logs'
   | 'push_dispatcher';
 
@@ -134,10 +138,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     toggleAnnouncement,
 
     users,
-    addUser,
-    updateUser,
+    saveUser,
     deleteUser,
-    resetUsers,
     wards,
     pollingUnits,
   } = useElectionData();
@@ -477,15 +479,13 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
   // ============================================================
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [resultForm, setResultForm] = useState({
-    puCode: '30/01/01/001',
-    puName: 'Agodi Post Office Court',
-    lgaName: 'Ibadan North',
-    apmVotes: 210,
-    apcVotes: 150,
-    pdpVotes: 60,
-    accordVotes: 25,
-    invalidVotes: 10,
-    accreditedVoters: 460,
+    puCode: '',
+    apmVotes: 0,
+    apcVotes: 0,
+    pdpVotes: 0,
+    accordVotes: 0,
+    invalidVotes: 0,
+    accreditedVoters: 0,
   });
 
   const totalCalculatedValid =
@@ -496,92 +496,41 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
   const totalCalculatedCast = totalCalculatedValid + Number(resultForm.invalidVotes);
   const isMathBalanced = totalCalculatedCast <= Number(resultForm.accreditedVoters);
 
-  const handleSaveManualResult = (e: React.FormEvent) => {
+  const handleSaveManualResult = async (e: React.FormEvent) => {
     e.preventDefault();
-    const newRes: Result = {
-      id: `res-${Date.now()}`,
-      idempotency_key: `idem-${Date.now()}`,
-      agent_id: 'user-admin-1',
+    const code = resultForm.puCode.trim().replace(/[\s_/]+/g, '-');
+    const pu = OYO_POLLING_UNITS.find((p) => [p.code, p.delimitation_code].some((c) => c?.replace(/\//g, '-') === code));
+    if (!pu) {
+      showToast(`Polling unit code "${resultForm.puCode}" was not found`);
+      return;
+    }
+    const id = `res-admin-${Date.now()}`;
+    const now = new Date().toISOString();
+    const votes = { APM: resultForm.apmVotes, APC: resultForm.apcVotes, PDP: resultForm.pdpVotes, A: resultForm.accordVotes };
+    const newRes = {
+      id,
+      idempotency_key: `idem-${id}`,
       election_id: selectedElectionId,
-      polling_unit_id: 'pu-manual',
-      assignment_id: 'assign-manual',
+      polling_unit_id: pu.id,
       accredited_voters: Number(resultForm.accreditedVoters),
-      total_votes_cast: totalCalculatedCast,
-      valid_votes: totalCalculatedValid,
       invalid_votes: Number(resultForm.invalidVotes),
-      selfie_url: null,
-      selfie_cloudinary_id: null,
-      result_sheet_url: 'https://res.cloudinary.com/skd2fhuz/image/upload/v1792487656/oyo_election_monitor/ec8a_result_sheet_audit_2.jpg',
-      result_sheet_cloudinary_id: 'ec8a_manual',
-      latitude: 7.4112,
-      longitude: 3.9059,
-      location_available: true,
-      device_timestamp: new Date().toISOString(),
-      server_received_at: new Date().toISOString(),
-      status: 'PUBLISHED',
-      verification_level: 'PUBLISHED',
-      has_mathematical_discrepancy: !isMathBalanced,
-      discrepancy_explanation: isMathBalanced ? null : 'Accredited count exceeded',
-      is_consistent_with_other_agents: true,
-      ai_analysis: { math_audit: isMathBalanced ? 'PASS' : 'FAIL' },
-      reviewer_notes: 'Entered manually via System Admin Console',
-      reviewed_by: 'Super Admin',
-      reviewed_at: new Date().toISOString(),
-      published_at: new Date().toISOString(),
-      published_by: 'Super Admin',
-      revision_number: 1,
-      is_latest_revision: true,
-      previous_revision_id: null,
-      sync_status: 'SYNCED',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-      polling_unit: {
-        id: 'pu-manual',
-        delimitation_code: resultForm.puCode,
-        code: resultForm.puCode,
-        name: resultForm.puName,
-        ward_id: 'ward-01',
-        lga_id: 'lga-ibadan-north',
-        state_id: 'oyo',
-        federal_constituency_id: 'fc-ibadan-north',
-        senatorial_district_id: 'sd-south',
-        address: 'Agodi, Ibadan',
-        latitude: 7.4112,
-        longitude: 3.9059,
-        registered_voters: 650,
-        is_active: true,
-        created_at: '2026-01-01',
-        updated_at: '2026-01-01',
-      },
-      entries: [
-        {
-          id: `re-${Date.now()}-1`,
-          result_id: `res-${Date.now()}`,
-          candidate_id: 'cand-apm',
-          party_id: 'party-apm',
-          votes: Number(resultForm.apmVotes),
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: `re-${Date.now()}-2`,
-          result_id: `res-${Date.now()}`,
-          candidate_id: 'cand-1',
-          party_id: 'party-apc',
-          votes: Number(resultForm.apcVotes),
-          created_at: new Date().toISOString(),
-        },
-        {
-          id: `re-${Date.now()}-3`,
-          result_id: `res-${Date.now()}`,
-          candidate_id: 'cand-2',
-          party_id: 'party-pdp',
-          votes: Number(resultForm.pdpVotes),
-          created_at: new Date().toISOString(),
-        },
-      ],
-    };
+      created_at: now,
+      updated_at: now,
+      entries: Object.entries(votes).map(([party, count]) => ({
+        id: `${id}-${party}`,
+        result_id: id,
+        candidate_id: '',
+        party_id: `party-${normalizePartyAcronym(party).toLowerCase()}`,
+        votes: Number(count),
+        created_at: now,
+      })),
+    } as Result;
 
-    addResult(newRes);
+    const error = await addResult(newRes);
+    if (error) {
+      showToast(`Not saved: ${error}`);
+      return;
+    }
     showToast(`Saved Form EC8A for PU: ${resultForm.puCode}`);
     setIsResultModalOpen(false);
   };
@@ -644,12 +593,10 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     email: '',
     role: 'FIELD_AGENT' as UserRole,
     title: 'PU Observation Agent',
-    password: 'Oyo2027Secure!',
-    phone: '+234 803 000 0000',
+    phone: '',
     assigned_lga_id: 'lga-ibadan-north',
     assigned_ward_id: '',
     assigned_polling_unit_id: '',
-    assigned_election_ids: ['all'] as string[],
   });
 
   const handleOpenAddUser = () => {
@@ -664,12 +611,10 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       email: '',
       role: 'FIELD_AGENT',
       title: 'PU Observation Agent',
-      password: 'Oyo2027Secure!',
-      phone: '+234 803 000 0000',
+      phone: '',
       assigned_lga_id: 'lga-ibadan-north',
       assigned_ward_id: firstWardId,
       assigned_polling_unit_id: firstPuId,
-      assigned_election_ids: ['all'],
     });
     setIsUserModalOpen(true);
   };
@@ -679,28 +624,22 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     const lgaId = u.assigned_lga_id || 'lga-ibadan-north';
     const wardId = u.assigned_ward_id || (wards.filter((w) => w.lga_id === lgaId)[0]?.id || '');
     const puId = u.assigned_polling_unit_id || (pollingUnits.filter((pu) => pu.ward_id === wardId)[0]?.id || '');
-    const electionIds = u.assigned_election_ids && u.assigned_election_ids.length > 0
-      ? u.assigned_election_ids
-      : ['all'];
-
     setUserForm({
       name: u.name,
       email: u.email,
       role: u.role,
       title: u.title,
-      password: u.password || 'password123',
-      phone: u.phone || '+234 803 000 0000',
+      phone: isUsablePhone(u.phone) ? u.phone : '',
       assigned_lga_id: lgaId,
       assigned_ward_id: wardId,
       assigned_polling_unit_id: puId,
-      assigned_election_ids: electionIds,
     });
     setIsUserModalOpen(true);
   };
 
-  const handleSaveUser = (e: React.FormEvent) => {
+  const handleSaveUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!userForm.name.trim() || !userForm.email.trim()) return;
+    if (!userForm.name.trim()) return;
 
     const assignedLga = OYO_LGAS.find((l) => l.id === userForm.assigned_lga_id);
     const assignedWard = wards.find((w) => w.id === userForm.assigned_ward_id);
@@ -724,19 +663,22 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     }
 
     if (editingUser) {
-      updateUser(editingUser.id, {
+      const error = await saveUser({
+        ...editingUser,
         name: userForm.name.trim(),
         email: userForm.email.trim().toLowerCase(),
         role: userForm.role,
         title: userForm.title.trim() || `${userForm.role} Officer`,
-        password: userForm.password,
         phone: userForm.phone.trim(),
         assigned_lga_id: userForm.assigned_lga_id,
         assigned_ward_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_ward_id : null,
         assigned_polling_unit_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_polling_unit_id : null,
-        assigned_election_ids: userForm.assigned_election_ids,
         jurisdiction: jurisdictionDesc,
       });
+      if (error) {
+        window.alert(error);
+        return;
+      }
       showToast(`Updated account: ${userForm.name}`);
     } else {
       const newUser: DemoAccount = {
@@ -745,23 +687,29 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
         name: userForm.name.trim(),
         title: userForm.title.trim() || `${userForm.role} Officer`,
         email: userForm.email.trim().toLowerCase(),
-        password: userForm.password,
         phone: userForm.phone.trim(),
         assigned_lga_id: userForm.assigned_lga_id,
         assigned_ward_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_ward_id : null,
         assigned_polling_unit_id: userForm.role === 'FIELD_AGENT' ? userForm.assigned_polling_unit_id : null,
-        assigned_election_ids: userForm.assigned_election_ids,
         jurisdiction: jurisdictionDesc,
       };
-      addUser(newUser);
+      const error = await saveUser(newUser);
+      if (error) {
+        window.alert(error);
+        return;
+      }
       showToast(`Provisioned new account: ${userForm.name} (${userForm.role})`);
     }
     setIsUserModalOpen(false);
   };
 
-  const handleDeleteUser = (userId: string, name: string) => {
+  const handleDeleteUser = async (userId: string, name: string) => {
     if (confirm(`Are you sure you want to delete user account "${name}"?`)) {
-      deleteUser(userId);
+      const error = await deleteUser(userId);
+      if (error) {
+        window.alert(error);
+        return;
+      }
       showToast(`Deleted user account: ${name}`);
     }
   };
@@ -1067,6 +1015,29 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
               </div>
               <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
                 <span>Configure Collation</span>
+                <IconChevronRight size={16} />
+              </div>
+            </div>
+
+            {/* TRAINING / LIVE SWITCH AND AGENTS */}
+            <div
+              onClick={() => setActiveTab('agents')}
+              style={{ backgroundColor: '#FFFFFF', border: '1.5px solid var(--color-mustard, #C99A27)', borderRadius: 'var(--radius-purity-card, 20px)', padding: '24px', cursor: 'pointer', boxShadow: 'var(--shadow-purity-card)', display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}
+              className="purity-card hover-lift"
+            >
+              <div>
+                <div className="purity-icon-box" style={{ background: 'rgba(201, 154, 39, 0.12)', color: 'var(--color-mustard)', marginBottom: 16 }}>
+                  <IconUsers size={20} />
+                </div>
+                <h3 style={{ fontSize: '1.15rem', fontWeight: 700, color: 'var(--text-primary)', margin: '0 0 6px 0' }}>
+                  Training / Live &amp; PU Agents
+                </h3>
+                <p style={{ fontSize: '13px', color: 'var(--text-secondary)', margin: 0, lineHeight: 1.4 }}>
+                  Switch each election between training and live, and upload the agent for each polling unit.
+                </p>
+              </div>
+              <div style={{ marginTop: 20, paddingTop: 14, borderTop: '1px solid #ECE6DC', display: 'flex', alignItems: 'center', justifyContent: 'space-between', color: 'var(--color-primary)', fontWeight: 600, fontSize: '13px' }}>
+                <span>Open</span>
                 <IconChevronRight size={16} />
               </div>
             </div>
@@ -2417,16 +2388,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                 <span>Create User Account</span>
               </button>
 
-              <button
-                type="button"
-                onClick={resetUsers}
-                className="btn btn-secondary"
-                style={{ height: 40, padding: '0 12px', fontSize: '12px', gap: 6 }}
-                title="Restore initial system users"
-              >
-                <IconRefresh size={14} />
-                <span>Reset Users</span>
-              </button>
             </div>
           </div>
 
@@ -2438,8 +2399,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <th>Official Email</th>
                   <th>Role</th>
                   <th>Assigned Jurisdiction (LGA / Ward / PU)</th>
-                  <th>Assigned Election(s)</th>
-                  <th>Access Password</th>
+                  <th>WhatsApp Login Number</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
@@ -2450,7 +2410,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     if (!q) return true;
                     return (
                       u.name.toLowerCase().includes(q) ||
-                      u.email.toLowerCase().includes(q) ||
+                      u.email?.toLowerCase().includes(q) ||
+                      u.phone?.replace(/\s/g, '').includes(q) ||
                       u.role.toLowerCase().includes(q) ||
                       (u.assigned_lga_id && u.assigned_lga_id.toLowerCase().includes(q)) ||
                       (u.jurisdiction && u.jurisdiction.toLowerCase().includes(q))
@@ -2561,31 +2522,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           )}
                         </td>
                         <td>
-                          {(!u.assigned_election_ids || u.assigned_election_ids.includes('all') || u.assigned_election_ids.length === 0) ? (
-                            <span className="badge badge-neutral" style={{ fontSize: '12px', fontWeight: 600 }}>
-                              All Elections
-                            </span>
-                          ) : (
-                            <div className="flex items-center gap-1 flex-wrap">
-                              {u.assigned_election_ids.slice(0, 2).map((eid) => {
-                                const el = elections.find((e) => e.id === eid);
-                                return (
-                                  <span key={eid} className="badge badge-neutral" style={{ fontSize: '12px' }}>
-                                    {el ? el.name.split(' ')[0] : eid}
-                                  </span>
-                                );
-                              })}
-                              {u.assigned_election_ids.length > 2 && (
-                                <span className="badge badge-neutral" style={{ fontSize: '12px' }}>
-                                  +{u.assigned_election_ids.length - 2} more
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </td>
-                        <td>
                           <span className="font-mono text-muted" style={{ fontSize: '12px' }}>
-                            {u.password}
+                            {isUsablePhone(u.phone) ? u.phone : 'Missing: cannot sign in'}
                           </span>
                         </td>
                         <td style={{ textAlign: 'right' }}>
@@ -2623,6 +2561,21 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       {/* ============================================================ */}
       {/* TAB 8: LIVE AUDIT TRAIL */}
       {/* ============================================================ */}
+      {activeTab === 'agents' && (
+        <div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('home')}
+            className="btn btn-secondary"
+            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 700, fontSize: '13px', borderRadius: 9999, marginBottom: 16 }}
+          >
+            <IconArrowLeft size={16} />
+            <span>Back to Dashboard Home</span>
+          </button>
+          <AgentRosterPanel />
+        </div>
+      )}
+
       {activeTab === 'audit_logs' && (
         <div className="card" style={{ padding: 24 }}>
           {/* Sub-view Navigation Bar */}
@@ -3299,6 +3252,15 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     />
                   </div>
                   <div>
+                    <label style={{ fontSize: '12px', fontWeight: 700 }}>Accord Votes</label>
+                    <input
+                      type="number"
+                      className="form-input"
+                      value={resultForm.accordVotes}
+                      onChange={(e) => setResultForm({ ...resultForm, accordVotes: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div>
                     <label style={{ fontSize: '12px', fontWeight: 700 }}>Rejected Ballots</label>
                     <input
                       type="number"
@@ -3490,14 +3452,14 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
 
               <div className="grid grid-cols-2 gap-3 mt-3">
                 <div className="form-group">
-                  <label className="form-label">Official Email (Login ID) *</label>
+                  <label className="form-label">WhatsApp Number (used to sign in) *</label>
                   <input
-                    type="email"
+                    type="tel"
                     required
                     className="form-input"
-                    value={userForm.email}
-                    onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
-                    placeholder="user@oyomonitor.org"
+                    value={userForm.phone}
+                    onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
+                    placeholder="08031234567"
                   />
                 </div>
                 <div className="form-group">
@@ -3514,101 +3476,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     <option value="OWNER">Situation Room Director (Statewide)</option>
                   </select>
                 </div>
-              </div>
-
-              {/* ============================================================ */}
-              {/* ASSIGNED ELECTIONS MULTI-SELECT (Task: Single/Multiple Election Assignment) */}
-              {/* ============================================================ */}
-              <div className="form-group mt-3">
-                <div className="flex items-center justify-between" style={{ marginBottom: 6 }}>
-                  <label className="form-label" style={{ marginBottom: 0 }}>
-                    Assigned Election(s) *
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (userForm.assigned_election_ids.includes('all')) {
-                        setUserForm({ ...userForm, assigned_election_ids: [elections[0]?.id || 'elec-oyo-gov-2027'] });
-                      } else {
-                        setUserForm({ ...userForm, assigned_election_ids: ['all'] });
-                      }
-                    }}
-                    className="btn btn-ghost btn-sm"
-                    style={{ fontSize: '12px', padding: '2px 8px', color: 'var(--color-mustard)' }}
-                  >
-                    {userForm.assigned_election_ids.includes('all') ? 'Customize Elections' : 'Select All Elections (Statewide)'}
-                  </button>
-                </div>
-
-                {userForm.assigned_election_ids.includes('all') ? (
-                  <div
-                    style={{
-                      padding: '10px 14px',
-                      borderRadius: 10,
-                      backgroundColor: 'rgba(201, 154, 39, 0.08)',
-                      border: '1px solid rgba(201, 154, 39, 0.25)',
-                      fontSize: '11.5px',
-                      color: 'var(--text-primary)',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                    }}
-                  >
-                    <span>🌟 <strong>All Elections Attached:</strong> Governorship, Ibadan North LGA &amp; Saki East LGA</span>
-                    <span className="badge badge-mustard" style={{ fontSize: '12px' }}>3 Elections</span>
-                  </div>
-                ) : (
-                  <div
-                    style={{
-                      maxHeight: 140,
-                      overflowY: 'auto',
-                      padding: 8,
-                      borderRadius: 10,
-                      backgroundColor: 'var(--bg-elevated, rgba(0,0,0,0.02))',
-                      border: '1px solid var(--border-subtle)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: 4,
-                    }}
-                  >
-                    {elections.map((elec) => {
-                      const isChecked = userForm.assigned_election_ids.includes(elec.id);
-                      return (
-                        <label
-                          key={elec.id}
-                          className="flex items-center gap-2"
-                          style={{
-                            fontSize: '11.5px',
-                            cursor: 'pointer',
-                            padding: '4px 8px',
-                            borderRadius: 6,
-                            backgroundColor: isChecked ? 'rgba(201, 154, 39, 0.12)' : 'transparent',
-                          }}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={isChecked}
-                            onChange={(e) => {
-                              const checked = e.target.checked;
-                              let updated = userForm.assigned_election_ids.filter((id) => id !== 'all');
-                              if (checked) {
-                                updated = [...updated, elec.id];
-                              } else {
-                                updated = updated.filter((id) => id !== elec.id);
-                              }
-                              if (updated.length === 0) updated = [elec.id];
-                              setUserForm({ ...userForm, assigned_election_ids: updated });
-                            }}
-                          />
-                          <span style={{ fontWeight: isChecked ? 700 : 400 }}>{elec.name}</span>
-                          <span className="badge badge-neutral" style={{ fontSize: '9.5px', marginLeft: 'auto' }}>
-                            {elec.type.split('_')[0]}
-                          </span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                )}
               </div>
 
               {/* ============================================================ */}
@@ -3836,26 +3703,15 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Phone Number</label>
+                  <label className="form-label">Email (optional)</label>
                   <input
-                    type="text"
+                    type="email"
                     className="form-input"
-                    value={userForm.phone}
-                    onChange={(e) => setUserForm({ ...userForm, phone: e.target.value })}
-                    placeholder="+234 803 000 0000"
+                    value={userForm.email}
+                    onChange={(e) => setUserForm({ ...userForm, email: e.target.value })}
+                    placeholder="user@oyomonitor.org"
                   />
                 </div>
-              </div>
-
-              <div className="form-group mt-3">
-                <label className="form-label">Demo Access Password</label>
-                <input
-                  type="text"
-                  required
-                  className="form-input"
-                  value={userForm.password}
-                  onChange={(e) => setUserForm({ ...userForm, password: e.target.value })}
-                />
               </div>
 
               <div className="flex items-center justify-end gap-3 mt-4 pt-3" style={{ borderTop: '1px solid var(--border-subtle)' }}>

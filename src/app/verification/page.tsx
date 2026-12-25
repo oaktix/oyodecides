@@ -21,7 +21,6 @@ export default function ReviewerDeskPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="REVIEWER"
-          onRoleChange={() => {}}
           activeViewTitle="Results Verification &amp; Audit Desk"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

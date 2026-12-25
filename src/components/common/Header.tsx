@@ -1,9 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
-import { UserRole, DemoAccount } from '@/types';
-import { DEMO_ACCOUNTS } from '@/data/oyo-data';
-import { DemoAccountModal } from './DemoAccountModal';
+import { UserRole } from '@/types';
 import { useTheme } from '@/contexts/ThemeContext';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import {
@@ -26,7 +24,7 @@ import {
 
 interface HeaderProps {
   currentRole: UserRole;
-  onRoleChange: (role: UserRole) => void;
+  accountName?: string;
   activeViewTitle?: string;
   onToggleSidebar?: () => void;
   onOpenSearch?: () => void;
@@ -35,7 +33,7 @@ interface HeaderProps {
 
 export function Header({
   currentRole,
-  onRoleChange,
+  accountName,
   activeViewTitle,
   onToggleSidebar,
   onOpenSearch,
@@ -91,7 +89,6 @@ export function Header({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
 
-  const [isCapabilitiesModalOpen, setIsCapabilitiesModalOpen] = useState(false);
 
   const rolesConfig: Array<{
     role: UserRole;
@@ -101,15 +98,15 @@ export function Header({
     jurisdiction: string;
     icon: React.ComponentType<{ size?: number; className?: string; style?: React.CSSProperties }>;
   }> = [
+      { role: 'FIELD_AGENT', label: 'PU Agent', description: 'Polling unit reporting', personaName: '', jurisdiction: 'Assigned polling unit', icon: IconFileText },
       { role: 'OWNER', label: 'Situation Room', description: 'Statewide command & central matrix', personaName: 'Engr. Taiwo Adeleke', jurisdiction: 'Statewide 33 LGAs', icon: IconBarChart2 },
       { role: 'REVIEWER', label: 'Reviewer Desk', description: 'Form EC8A result audit & certification', personaName: 'Dr. Kehinde Ojo', jurisdiction: 'Central Verification Desk', icon: IconEye },
       { role: 'SUPERVISOR', label: 'Supervisor Desk', description: 'Collation supervision & incidents triage', personaName: 'Mrs. Folake Adesina', jurisdiction: 'Ibadan North LGA (12 Wards)', icon: IconUsers },
       { role: 'SUPER_ADMIN', label: 'System Admin', description: 'Governance, audit & configuration', personaName: 'Olufunke Williams', jurisdiction: 'Security & Electoral Governance', icon: IconSettings },
     ];
 
-  const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[0];
+  const currentRoleObj = rolesConfig.find((r) => r.role === currentRole) || rolesConfig[1];
   const CurrentIcon = currentRoleObj.icon;
-  const currentAccount = DEMO_ACCOUNTS.find((a) => a.role === currentRole) || DEMO_ACCOUNTS[0];
 
   return (
     <header className="topbar">
@@ -408,6 +405,7 @@ export function Header({
 
           {/* Active Role Badge (non-interactive; role determined by login) */}
           <div
+            title={accountName ? `Signed in as ${accountName}` : undefined}
             className="btn btn-live"
             style={{
               height: 44,
@@ -447,13 +445,6 @@ export function Header({
         </div>
       </div>
 
-      {/* Differentiated Capabilities Matrix Modal */}
-      <DemoAccountModal
-        isOpen={isCapabilitiesModalOpen}
-        onClose={() => setIsCapabilitiesModalOpen(false)}
-        currentRole={currentRole}
-        onSelectAccount={(account) => onRoleChange(account.role)}
-      />
     </header>
   );
 }

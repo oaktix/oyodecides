@@ -63,7 +63,7 @@ export function ReviewDeskView({
   assignedLgaId?: string;
   currentRole?: UserRole;
 } = {}) {
-  const { results, updateResult, addResult, parties, candidatesMap } = useElectionData();
+  const { results, updateResult, addResult, parties, candidatesMap, refreshResults } = useElectionData();
   const fileInputId = useId();
   const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
@@ -146,7 +146,7 @@ export function ReviewDeskView({
     [manualWardId],
   );
 
-  const handleManualEntrySubmit = (e: React.FormEvent) => {
+  const handleManualEntrySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const pu = OYO_POLLING_UNITS.find((p) => p.id === manualPuId);
     if (!pu) return;
@@ -223,7 +223,11 @@ export function ReviewDeskView({
       entries,
     };
 
-    addResult(newResult);
+    const error = await addResult(newResult);
+    if (error) {
+      showToast(`Not saved: ${error}`);
+      return;
+    }
     setIsManualEntryOpen(false);
     setManualBvas('');
     setManualRejected('0');
@@ -246,10 +250,8 @@ export function ReviewDeskView({
       verification_level: 'PUBLISHED',
       status: 'PUBLISHED',
       has_mathematical_discrepancy: false,
-      reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
       reviewed_at: new Date().toISOString(),
       published_at: new Date().toISOString(),
-      published_by: 'Dr. Kehinde Ojo',
       reviewer_notes: target.reviewer_notes || 'Form EC8A photographic returns verified and certified by Review Desk.',
     });
 
@@ -257,7 +259,6 @@ export function ReviewDeskView({
       resultId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
-    broadcastLiveEvent('RESULTS_UPDATED', results);
 
     showToast(`✓ Certified & Published: ${target.polling_unit?.name || 'PU Result'}. Active in statutory collation.`);
 
@@ -269,10 +270,8 @@ export function ReviewDeskView({
             verification_level: 'PUBLISHED',
             status: 'PUBLISHED',
             has_mathematical_discrepancy: false,
-            reviewed_by: 'Dr. Kehinde Ojo (Verification Lead)',
             reviewed_at: new Date().toISOString(),
             published_at: new Date().toISOString(),
-            published_by: 'Dr. Kehinde Ojo',
           }
           : null
       );
@@ -298,7 +297,6 @@ export function ReviewDeskView({
       resultId,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
     });
-    broadcastLiveEvent('RESULTS_UPDATED', results);
 
     showToast(`↩ Approval rescinded: ${target.polling_unit?.name || 'PU Result'} returned to awaiting audit.`);
 
@@ -317,16 +315,18 @@ export function ReviewDeskView({
     const resultId = rejectionModalResult.id;
     const finalReason = rejectionReason.trim() || 'Arithmetic discrepancy or unclear Form EC8A photograph';
 
-    await SupabaseDataService.requestClarification({
+    const error = await SupabaseDataService.requestClarification({
       resultId,
       reason: finalReason,
       notes: rejectionNotes.trim() || null,
-      requestedBy: 'Dr. Kehinde Ojo (Verification Lead)',
       agentPhone: rejectionModalResult.agent_phone ?? undefined,
       puName: rejectionModalResult.polling_unit?.name || 'Polling Unit',
     });
-
-    broadcastLiveEvent('RESULTS_UPDATED', results);
+    if (error) {
+      showToast(`Not sent: ${error}`);
+      return;
+    }
+    refreshResults();
 
     showToast(`⚠ Clarification requested: Field agent notified. Status: Clarification Required.`);
 
@@ -359,7 +359,6 @@ export function ReviewDeskView({
       reviewer_notes: 'High-resolution Form EC8A verified and attached by Review Desk.',
     });
 
-    broadcastLiveEvent('RESULTS_UPDATED', results);
     showToast('✓ Form EC8A document scan updated.');
     setViewImageResult(null);
     setCustomImageUrl('');
@@ -1656,7 +1655,7 @@ export function ReviewDeskView({
             >
               <div>
                 <span style={{ color: 'var(--text-muted)' }}>Reporting Field Agent:</span>{' '}
-                <strong>{inspectedResult.agent?.full_name || 'Abayomi Balogun (Accredited Agent)'}</strong>
+                <strong>{inspectedResult.agent?.full_name || 'Not recorded'}</strong>
               </div>
               <div className="font-mono text-muted">
                 {inspectedResult.device_timestamp

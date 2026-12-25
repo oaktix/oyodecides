@@ -1,9 +1,6 @@
-'use client';
+import { redirect } from 'next/navigation';
 
-import React from 'react';
-import { FieldAgentApp } from '@/components/field-agent/FieldAgentApp';
-
+// Agents sign in through the portal, which opens their polling unit console
 export default function FieldAgentPage() {
-  return <FieldAgentApp />;
+  redirect('/portal');
 }
-

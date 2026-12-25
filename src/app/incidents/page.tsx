@@ -11,16 +11,11 @@ export default function IncidentsPage() {
   const [currentRole, setCurrentRole] = useState<UserRole>('SUPERVISOR');
 
   useEffect(() => {
-    const savedRole = localStorage.getItem('oyo_active_role') as UserRole;
+    const savedRole = localStorage.getItem('oyo_session_role') as UserRole;
     if (savedRole) {
       setCurrentRole(savedRole);
     }
   }, []);
-
-  const handleRoleChange = (newRole: UserRole) => {
-    setCurrentRole(newRole);
-    localStorage.setItem('oyo_active_role', newRole);
-  };
 
   return (
     <div className="layout-desktop">
@@ -35,7 +30,6 @@ export default function IncidentsPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole={currentRole}
-          onRoleChange={handleRoleChange}
           activeViewTitle="Live Incidents Stream"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

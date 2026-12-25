@@ -1,0 +1,69 @@
+import { NextResponse, type NextRequest } from 'next/server';
+import type { DemoAccount } from '@/data/oyo-data';
+import type { ElectionModes } from '@/lib/results/active-election';
+import type { UserRole } from '@/types';
+import { agentAccount, findAccountByPhone, isSuspended, puById } from './accounts';
+import {
+  SESSION_COOKIE,
+  SESSION_MAX_AGE_SECONDS,
+  createSessionToken,
+  readSessionToken,
+  type SessionToken,
+} from './session-token';
+
+export const NO_STORE = { 'Cache-Control': 'private, no-store' };
+
+export interface Session {
+  account: DemoAccount;
+  registered: boolean;
+}
+
+/**
+ * The signed-in user. The account is looked up on every request, so removing, suspending
+ * or reassigning someone takes effect immediately.
+ */
+export async function getSession(req: NextRequest, modes: ElectionModes): Promise<Session | null> {
+  const token = readSessionToken(req.cookies.get(SESSION_COOKIE)?.value);
+  if (!token) return null;
+
+  const found = await findAccountByPhone(token.phone);
+  if (found) {
+    if (found.account.id !== token.uid || isSuspended(found.account)) return null;
+    if (!found.registered && !hasTraining(modes)) return null;
+    return found;
+  }
+
+  const pu = token.traineePuId ? puById.get(token.traineePuId) : undefined;
+  if (!pu || !hasTraining(modes)) return null;
+  return { account: agentAccount(token.uid, 'Trainee Agent', token.phone, pu), registered: false };
+}
+
+export function hasTraining(modes: ElectionModes): boolean {
+  return modes.lga === 'training' || modes.governorship === 'training';
+}
+
+export function hasRole(session: Session | null, ...roles: UserRole[]): session is Session {
+  return session !== null && roles.includes(session.account.role);
+}
+
+export function startSession(res: NextResponse, token: Omit<SessionToken, 'exp'>): NextResponse {
+  res.cookies.set(SESSION_COOKIE, createSessionToken(token), {
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: process.env.NODE_ENV === 'production',
+    path: '/',
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  });
+  return res;
+}
+
+export function endSession(res: NextResponse): NextResponse {
+  res.cookies.set(SESSION_COOKIE, '', { path: '/', maxAge: 0 });
+  return res;
+}
+
+export function denied(session: Session | null): NextResponse {
+  return session
+    ? NextResponse.json({ error: 'Your account does not have permission to do this.' }, { status: 403, headers: NO_STORE })
+    : NextResponse.json({ error: 'Please sign in again.' }, { status: 401, headers: NO_STORE });
+}

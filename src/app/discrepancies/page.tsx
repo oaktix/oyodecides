@@ -21,7 +21,6 @@ export default function DiscrepanciesPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="REVIEWER"
-          onRoleChange={() => {}}
           activeViewTitle="Result Discrepancy Workspace"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

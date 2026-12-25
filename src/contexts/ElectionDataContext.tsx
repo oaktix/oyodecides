@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect, useCallback, ReactNode } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef, ReactNode } from 'react';
 import {
   PublicElectionEvent,
   PUBLIC_ELECTIONS,
@@ -24,7 +24,13 @@ import { Result, Ward, PollingUnit, LGA } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { createClient } from '@/lib/supabase/client';
 import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
-import { GOVERNORSHIP_ELECTION_ID, isLgaElection, normalizeElectionId } from '@/lib/results/active-election';
+import {
+  GOVERNORSHIP_ELECTION_ID,
+  getElectionMode,
+  isLgaElection,
+  type ElectionModes,
+} from '@/lib/results/active-election';
+import { fetchAllResults, mergeResults, submitResult, updateResultOnServer } from '@/lib/results/results-api';
 
 type RealtimeChannel = {
   on: (event: string, filter: Record<string, unknown>, callback: (payload: unknown) => void) => RealtimeChannel;
@@ -99,7 +105,12 @@ interface ElectionDataContextType {
 
   // Results (PU forms)
   results: Result[];
-  addResult: (result: Result) => void;
+  /** Saves on the server first. Resolves to an error message, or null when saved. */
+  addResult: (result: Result) => Promise<string | null>;
+  refreshResults: () => Promise<void>;
+  /** Training/Live switch per election; null until loaded */
+  modes: ElectionModes | null;
+  setModes: (modes: ElectionModes) => void;
   updateResult: (id: string, updates: Partial<Result>) => void;
   deleteResult: (id: string) => void;
   resetResults: () => void;
@@ -120,10 +131,10 @@ interface ElectionDataContextType {
 
   // Users & Accounts Management
   users: DemoAccount[];
-  addUser: (user: DemoAccount) => void;
-  updateUser: (id: string, updates: Partial<DemoAccount>) => void;
-  deleteUser: (id: string) => void;
-  resetUsers: () => void;
+  /** Saves an account. Resolves to an error message, or null when saved. */
+  saveUser: (user: DemoAccount) => Promise<string | null>;
+  refreshUsers: () => Promise<void>;
+  deleteUser: (id: string) => Promise<string | null>;
 
   // Administrative Hierarchy (Supabase Source of Truth)
   lgas: LGA[];
@@ -171,6 +182,11 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [parties, setParties] = useState<Party[]>(MOCK_PARTIES);
   const [lgaStatuses, setLgaStatuses] = useState<LGAStatusRow[]>(MOCK_LGA_STATUS_ROWS);
   const [results, setResults] = useState<Result[]>([]);
+  const [modes, setModes] = useState<ElectionModes | null>(null);
+  const modesRef = useRef<ElectionModes | null>(null);
+  useEffect(() => {
+    modesRef.current = modes;
+  }, [modes]);
   const [siteContent, setSiteContent] = useState<SiteContent>(DEFAULT_SITE_CONTENT);
   const [announcements, setAnnouncements] = useState<AnnouncementItem[]>(DEFAULT_ANNOUNCEMENTS);
   const [users, setUsers] = useState<DemoAccount[]>(DEMO_ACCOUNTS);
@@ -185,6 +201,19 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       console.warn('Could not save to localStorage:', e);
     }
   };
+
+  const refreshResults = useCallback(async () => {
+    const latest = await fetchAllResults();
+    if (!latest) return;
+    setModes(latest.modes);
+    setResults(latest.results);
+    saveToStorage(STORAGE_KEYS.RESULTS, latest.results);
+  }, []);
+
+  const refreshUsers = useCallback(async () => {
+    const remoteUsers = await SupabaseDataService.fetchUsers();
+    if (remoteUsers) setUsers(remoteUsers);
+  }, []);
 
   // Load from localStorage & Supabase
   useEffect(() => {
@@ -229,8 +258,8 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         const storedAnnouncements = localStorage.getItem(STORAGE_KEYS.ANNOUNCEMENTS);
         if (storedAnnouncements) setAnnouncements(JSON.parse(storedAnnouncements));
 
-        const storedUsers = localStorage.getItem(STORAGE_KEYS.USERS);
-        if (storedUsers) setUsers(JSON.parse(storedUsers));
+        // Accounts hold phone numbers, so they are never kept in the browser
+        localStorage.removeItem(STORAGE_KEYS.USERS);
       });
 
       // Asynchronously fetch from Supabase (sole source of truth when configured)
@@ -264,12 +293,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         }
       });
 
-      SupabaseDataService.fetchUsers().then((remoteUsers) => {
-        if (remoteUsers && remoteUsers.length > 0) {
-          setUsers(remoteUsers);
-          saveToStorage(STORAGE_KEYS.USERS, remoteUsers);
-        }
-      });
+      refreshUsers();
 
       SupabaseDataService.fetchLGAs().then((remoteLGAs) => {
         if (remoteLGAs && remoteLGAs.length > 0) {
@@ -286,12 +310,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       // Polling units start from the complete bundled INEC list (6,390). Do not replace it
       // with a partial fetch: every coverage total is computed from this pool.
 
-      SupabaseDataService.fetchResults().then((remoteResults) => {
-        if (Array.isArray(remoteResults)) {
-          setResults(remoteResults);
-          saveToStorage(STORAGE_KEYS.RESULTS, remoteResults);
-        }
-      });
+      refreshResults();
     } catch (e) {
       console.warn('Initialization error in ElectionDataContext:', e);
     } finally {
@@ -303,19 +322,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       switch (event.type) {
         case 'RESULTS_UPDATED':
           if (Array.isArray(event.payload)) {
-            setResults((prev) => {
-              const next = [...prev];
-              for (const inc of event.payload) {
-                const idx = next.findIndex((r) => r.id === inc.id);
-                if (idx === -1) {
-                  next.unshift(inc);
-                } else {
-                  next[idx] = { ...next[idx], ...inc, updated_at: inc.updated_at || next[idx].updated_at };
-                }
-              }
-              saveToStorage(STORAGE_KEYS.RESULTS, next);
-              return next;
-            });
+            setResults((prev) => mergeResults(prev, event.payload, modesRef.current));
           }
           break;
         case 'ELECTIONS_UPDATED':
@@ -331,7 +338,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
           if (event.payload) setAnnouncements(event.payload);
           break;
         case 'USERS_UPDATED':
-          if (event.payload) setUsers(event.payload);
+          refreshUsers();
           break;
         case 'LGA_STATUS_UPDATED':
           if (event.payload) setLgaStatuses(event.payload);
@@ -383,24 +390,29 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     let sseActive = true;
     let reconnectTimeout: NodeJS.Timeout | null = null;
     let reconnectDelay = 1000;
+    let hasConnected = false;
     const supabase = createClient();
     let resultsChannel: RealtimeChannel | null = null;
 
     function applyDeltaResults(incoming: Result[] | null) {
       if (!Array.isArray(incoming) || incoming.length === 0) return;
       setResults((prev) => {
-        const next = [...prev];
-        for (const inc of incoming) {
-          const idx = next.findIndex((r) => r.id === inc.id);
-          if (idx === -1) {
-            next.unshift(inc);
-          } else {
-            next[idx] = { ...next[idx], ...inc, updated_at: inc.updated_at || next[idx].updated_at };
-          }
-        }
+        const next = mergeResults(prev, incoming, modesRef.current);
         saveToStorage(STORAGE_KEYS.RESULTS, next);
         return next;
       });
+    }
+
+    // Staff see details (agent, phone, selfie) that public updates leave out, so reload
+    // shortly after a change. At most one reload every 15 seconds.
+    let staffReload: NodeJS.Timeout | null = null;
+    function reloadForStaff() {
+      const role = localStorage.getItem('oyo_session_role');
+      if (!role || role === 'FIELD_AGENT' || staffReload) return;
+      staffReload = setTimeout(() => {
+        staffReload = null;
+        refreshResults();
+      }, 15000);
     }
 
     function initSupabaseRealtime() {
@@ -462,6 +474,12 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
       try {
         eventSource = new EventSource('/api/results/live-feed?stream=true');
+        const isReconnect = hasConnected;
+        eventSource.onopen = () => {
+          reconnectDelay = 1000;
+          hasConnected = true;
+          if (isReconnect) refreshResults(); // catch up on anything missed
+        };
 
         eventSource.onmessage = (msg) => {
           if (!sseActive || !msg.data || msg.data.startsWith(':')) return;
@@ -471,11 +489,8 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
             if (data.type === 'INIT' && Array.isArray(data.payload)) {
               applyDeltaResults(data.payload);
             } else if (data.type === 'RESULTS_UPDATED') {
-              if (data.delta === true && Array.isArray(data.payload)) {
-                applyDeltaResults(data.payload);
-              } else if (Array.isArray(data.payload) && data.payload.length > 0) {
-                applyDeltaResults(data.payload);
-              }
+              applyDeltaResults(data.payload);
+              reloadForStaff();
             }
           } catch {
             // Ignore heartbeat / malformed
@@ -506,6 +521,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       if (document.visibilityState === 'hidden') {
         sseActive = false;
         if (eventSource) eventSource.close();
+        eventSource = null;
         if (reconnectTimeout) clearTimeout(reconnectTimeout);
         if (resultsChannel) {
           (supabase as unknown as RealtimeSupabase).removeChannel(resultsChannel);
@@ -523,6 +539,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       sseActive = false;
       if (eventSource) eventSource.close();
       if (reconnectTimeout) clearTimeout(reconnectTimeout);
+      if (staffReload) clearTimeout(staffReload);
       if (resultsChannel) {
         (supabase as unknown as RealtimeSupabase).removeChannel(resultsChannel);
         resultsChannel = null;
@@ -530,7 +547,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       document.removeEventListener('visibilitychange', handleVisibilityChange);
       unsubscribe();
     };
-  }, []);
+  }, [refreshResults, refreshUsers]);
 
   // ------------------------------------------------------------
   // ELECTIONS CRUD
@@ -724,68 +741,34 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   // RESULTS
   // ------------------------------------------------------------
-  const addResult = useCallback((result: Result) => {
+  const addResult = useCallback(async (result: Result): Promise<string | null> => {
+    const training = modesRef.current
+      ? getElectionMode(result.election_id, modesRef.current) === 'training'
+      : true;
+    const { result: saved, error } = await submitResult({ ...result, is_training: result.is_training ?? training });
+    if (!saved) return error ?? 'The result could not be saved.';
     setResults((prev) => {
-      const targetElection = normalizeElectionId(result.election_id);
-      const filtered = prev.filter(
-        r => r.polling_unit_id !== result.polling_unit_id || normalizeElectionId(r.election_id) !== targetElection
-      );
-      const next = [result, ...filtered];
+      const next = mergeResults(prev, [saved], modesRef.current);
       saveToStorage(STORAGE_KEYS.RESULTS, next);
-      broadcastLiveEvent('RESULTS_UPDATED', next);
       return next;
     });
-
-    // Real-time broadcast to server store so other clients & public pages receive it over SSE
-    if (typeof window !== 'undefined') {
-      fetch('/api/results/live-feed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'ADD_RESULT', result }),
-      }).catch(() => {});
-    }
-
-    // Persist to Supabase database using the exact same result.id
-    SupabaseDataService.submitResult({
-      id: result.id,
-      election_id: result.election_id,
-      polling_unit_id: result.polling_unit_id,
-      accredited_voters: result.accredited_voters || 0,
-      valid_votes: result.valid_votes || 0,
-      invalid_votes: result.invalid_votes || 0,
-      total_votes_cast: result.total_votes_cast || 0,
-      party_votes: result.entries?.reduce((acc: Record<string, number>, e) => ({ ...acc, [e.party_id]: e.votes }), {}) || {},
-      result_sheet_url: result.result_sheet_url || undefined,
-      selfie_url: result.selfie_url || undefined,
-      morning_selfie_url: result.morning_selfie_url || undefined,
-      agent_id: result.agent_id || 'usr-ag-001',
-      polling_unit: result.polling_unit,
-      agent: result.agent,
-      source: result.source,
-      agent_phone: result.agent_phone,
-    });
+    broadcastLiveEvent('RESULTS_UPDATED', [saved]);
+    return null;
   }, []);
 
-  const updateResult = useCallback((id: string, updates: Partial<Result>) => {
-    setResults((prev) => {
-      const next = prev.map((r) => (r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r));
-      saveToStorage(STORAGE_KEYS.RESULTS, next);
-      broadcastLiveEvent('RESULTS_UPDATED', next);
-      return next;
-    });
-
-    // Real-time broadcast to server store so other clients & public pages receive it over SSE
-    if (typeof window !== 'undefined') {
-      fetch('/api/results/live-feed', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'UPDATE_RESULT', id, updates }),
-      }).catch(() => {});
+  const updateResult = useCallback(async (id: string, updates: Partial<Result>) => {
+    setResults((prev) =>
+      prev.map((r) => (r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r))
+    );
+    const { result: saved, error } = await updateResultOnServer(id, updates);
+    if (saved) {
+      setResults((prev) => mergeResults(prev.filter((r) => r.id !== id), [saved], modesRef.current));
+      broadcastLiveEvent('RESULTS_UPDATED', [saved]);
+    } else {
+      window.alert(`This change was not saved: ${error}`);
+      refreshResults();
     }
-
-    // Persist updates to Supabase database
-    SupabaseDataService.updateResult(id, updates);
-  }, []);
+  }, [refreshResults]);
 
   const deleteResult = useCallback((id: string) => {
     setResults((prev) => {
@@ -886,42 +869,26 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   // USERS / ACCOUNTS FULL CRUD
   // ------------------------------------------------------------
-  const addUser = useCallback((user: DemoAccount) => {
-    setUsers((prev) => {
-      const next = [user, ...prev];
-      saveToStorage(STORAGE_KEYS.USERS, next);
-      broadcastLiveEvent('USERS_UPDATED', next);
-      return next;
-    });
-    SupabaseDataService.saveUser(user);
-  }, []);
+  const saveUser = useCallback(async (user: DemoAccount): Promise<string | null> => {
+    let outcome = await SupabaseDataService.postUserAction({ action: 'upsert', user });
+    if (outcome.needsReplace && window.confirm(`${outcome.error}\n\nReplace them with ${user.name}?`)) {
+      outcome = await SupabaseDataService.postUserAction({ action: 'upsert', user, replace: true });
+    }
+    if (!outcome.error) {
+      await refreshUsers();
+      broadcastLiveEvent('USERS_UPDATED', null);
+    }
+    return outcome.error;
+  }, [refreshUsers]);
 
-  const updateUser = useCallback((id: string, updates: Partial<DemoAccount>) => {
-    setUsers((prev) => {
-      const next = prev.map((u) => (u.id === id ? { ...u, ...updates } : u));
-      saveToStorage(STORAGE_KEYS.USERS, next);
-      broadcastLiveEvent('USERS_UPDATED', next);
-      const updated = next.find((u) => u.id === id);
-      if (updated) SupabaseDataService.saveUser(updated);
-      return next;
-    });
-  }, []);
-
-  const deleteUser = useCallback((id: string) => {
-    setUsers((prev) => {
-      const next = prev.filter((u) => u.id !== id);
-      saveToStorage(STORAGE_KEYS.USERS, next);
-      broadcastLiveEvent('USERS_UPDATED', next);
-      return next;
-    });
-    SupabaseDataService.deleteUser(id);
-  }, []);
-
-  const resetUsers = useCallback(() => {
-    setUsers(DEMO_ACCOUNTS);
-    saveToStorage(STORAGE_KEYS.USERS, DEMO_ACCOUNTS);
-    broadcastLiveEvent('USERS_UPDATED', DEMO_ACCOUNTS);
-  }, []);
+  const deleteUser = useCallback(async (id: string): Promise<string | null> => {
+    const { error } = await SupabaseDataService.postUserAction({ action: 'delete', id });
+    if (!error) {
+      await refreshUsers();
+      broadcastLiveEvent('USERS_UPDATED', null);
+    }
+    return error;
+  }, [refreshUsers]);
 
   // ------------------------------------------------------------
   // HIERARCHY HELPER QUERIES (351 Wards, 6,390 Polling Units)
@@ -1000,6 +967,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
         results,
         addResult,
+        refreshResults,
+        modes,
+        setModes,
         updateResult,
         deleteResult,
         resetResults,
@@ -1017,10 +987,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         resetAnnouncements,
 
         users,
-        addUser,
-        updateUser,
+        saveUser,
         deleteUser,
-        resetUsers,
+        refreshUsers,
 
         lgas,
         wards,

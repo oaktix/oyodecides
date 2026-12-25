@@ -10,37 +10,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import { TRAINING_RESULTS } from '@/data/training-results';
-import type { Result } from '@/types';
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+import { readLegacyResults as getLiveResults, writeLegacyResults as saveResults } from '@/lib/server/results-repo';
 
 const API_KEY = process.env.EXTERNAL_RESULTS_API_KEY;
 
 function unauthorized() {
   return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
-}
-
-async function getLiveResults(): Promise<Result[]> {
-  const { data } = await supabaseAdmin
-    .from('system_settings')
-    .select('value')
-    .eq('key', 'live_submitted_results')
-    .maybeSingle();
-
-  if (data && Array.isArray(data.value)) return data.value as Result[];
-  return [];
-}
-
-async function saveResults(results: Result[]): Promise<void> {
-  await supabaseAdmin.from('system_settings').upsert(
-    { key: 'live_submitted_results', value: results },
-    { onConflict: 'key' },
-  );
 }
 
 export async function POST(request: NextRequest) {

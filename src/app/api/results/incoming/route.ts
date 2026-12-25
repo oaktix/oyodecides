@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
-import { Result, ResultEntry, ElectionType, ReportStatus, VerificationLevel, PollingUnit, Candidate, Party } from '@/types';
-import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES, MOCK_CANDIDATES } from '@/data/oyo-data';
+import { Result, ResultEntry, ElectionType, ReportStatus, VerificationLevel } from '@/types';
+import { OYO_LGAS } from '@/data/oyo-data';
 import { getCandidatesForElectionType, resolvePartyAndCandidate } from '@/data/authoritative-candidates';
-import { createClient as createServerClient } from '@/lib/supabase/server';
 import { addIncomingResults } from '@/lib/results/server-store';
-import { getElectionForLga, isLgaElection, normalizeElectionId, GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS } from '@/lib/results/active-election';
+import { getElectionMode, getElectionScope, getSubmissionStatus, getSubmissionWindow, isLgaElection, normalizeElectionId, GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS } from '@/lib/results/active-election';
+import { findPollingUnitByCode } from '@/lib/server/accounts';
+import { electionNow, getElectionModes } from '@/lib/server/election-modes';
+import { saveResult } from '@/lib/server/results-repo';
 
 export interface IncomingPUResultPayload {
   external_id?: string;
@@ -37,7 +38,7 @@ export async function POST(req: NextRequest) {
     const apiKey = req.headers.get('x-api-key') || req.headers.get('authorization')?.replace('Bearer ', '');
     const configuredKey = process.env.EXTERNAL_RESULTS_API_KEY;
 
-    if (configuredKey && apiKey !== configuredKey) {
+    if (!configuredKey || apiKey !== configuredKey) {
       return NextResponse.json(
         { error: 'Unauthorized: Invalid or missing API key header (x-api-key)' },
         { status: 401 }
@@ -54,6 +55,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const modes = await getElectionModes();
     const processedResults: Result[] = [];
 
     for (const item of items) {
@@ -87,47 +89,15 @@ export async function POST(req: NextRequest) {
         discrepancyNotes = `Over-accreditation: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`;
       }
 
-      // 2. Resolve LGA, Ward, PU from existing data or create matching reference
-      const matchedLga = OYO_LGAS.find(
-        (l) =>
-          l.name.toLowerCase() === item.lga_name.toLowerCase() ||
-          (item.lga_code && l.code?.toLowerCase() === item.lga_code.toLowerCase())
-      ) || OYO_LGAS[0];
-
-      const matchedWard = OYO_WARDS.find(
-        (w) =>
-          w.name.toLowerCase().includes(item.ward_name.toLowerCase()) ||
-          (item.ward_code && w.code?.toLowerCase() === item.ward_code.toLowerCase())
-      ) || {
-        id: `ward-ext-${item.ward_code || '01'}`,
-        lga_id: matchedLga.id,
-        name: item.ward_name,
-        code: item.ward_code || '01',
-        created_at: new Date().toISOString(),
-      };
-
-      const matchedPu: PollingUnit = OYO_POLLING_UNITS.find(
-        (p) =>
-          p.delimitation_code?.toLowerCase() === item.pu_code.toLowerCase() ||
-          p.code?.toLowerCase() === item.pu_code.toLowerCase()
-      ) || {
-        id: `pu-ext-${item.pu_code.replace(/[^a-zA-Z0-9]/g, '-')}`,
-        ward_id: matchedWard.id,
-        lga_id: matchedLga.id,
-        state_id: 'state-oyo',
-        federal_constituency_id: null,
-        senatorial_district_id: matchedLga.senatorial_district_id || null,
-        name: item.pu_name,
-        code: item.pu_code,
-        delimitation_code: item.pu_code,
-        address: `${item.pu_name}, ${item.ward_name}, ${item.lga_name}`,
-        latitude: null,
-        longitude: null,
-        registered_voters: registeredVoters,
-        is_active: true,
-        created_at: new Date().toISOString(),
-        updated_at: new Date().toISOString(),
-      };
+      // 2. The polling unit code decides the ward and LGA
+      const matchedPu = findPollingUnitByCode(item.pu_code);
+      if (!matchedPu) {
+        return NextResponse.json(
+          { error: `Unknown polling unit code: ${item.pu_code}`, rejected_item: item },
+          { status: 422 }
+        );
+      }
+      const matchedLga = OYO_LGAS.find((l) => l.id === matchedPu.lga_id)!;
 
       const resultId = `res-ext-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
 
@@ -142,7 +112,8 @@ export async function POST(req: NextRequest) {
             ? GOVERNORSHIP_ELECTION_ID
             : null;
       } else {
-        electionId = getElectionForLga(matchedPu.lga_id)?.electionId ?? null;
+        const status = getSubmissionStatus(matchedPu.lga_id, modes, true, electionNow());
+        electionId = status.open ? status.electionId : null;
       }
 
       const isKnownElection =
@@ -153,6 +124,12 @@ export async function POST(req: NextRequest) {
           { error: `No matching election for ${item.pu_code} (${matchedLga.name} LGA)`, rejected_item: item },
           { status: 422 }
         );
+      }
+
+      const isTraining = getElectionMode(electionId, modes) === 'training';
+      const opensAt = getSubmissionWindow(getElectionScope(electionId)).opensAt;
+      if (!isTraining && electionNow() < opensAt) {
+        return NextResponse.json({ error: 'This election is not open for results yet', rejected_item: item }, { status: 409 });
       }
 
       const electionType: ElectionType = isLgaElection(electionId)
@@ -185,7 +162,8 @@ export async function POST(req: NextRequest) {
       // 4. Construct Full Result Record
       const resultRecord: Result = {
         id: resultId,
-        idempotency_key: `ext-${item.pu_code}-${electionType}`,
+        is_training: isTraining,
+        idempotency_key: `ext-${item.external_id || resultId}`,
         agent_id: 'api-feed-external',
         election_id: electionId,
         polling_unit_id: matchedPu.id,
@@ -234,41 +212,13 @@ export async function POST(req: NextRequest) {
         entries: entries,
       };
 
-      // 5. If Supabase is active, persist to database
-      try {
-        const supabase = await createServerClient();
-        if (supabase) {
-          await supabase.from('results').insert({
-            id: resultRecord.id,
-            idempotency_key: resultRecord.idempotency_key,
-            agent_id: resultRecord.agent_id,
-            election_id: resultRecord.election_id,
-            polling_unit_id: resultRecord.polling_unit_id,
-            accredited_voters: resultRecord.accredited_voters,
-            total_votes_cast: resultRecord.total_votes_cast,
-            valid_votes: resultRecord.valid_votes,
-            invalid_votes: resultRecord.invalid_votes,
-            status: resultRecord.status,
-            verification_level: resultRecord.verification_level,
-            has_mathematical_discrepancy: resultRecord.has_mathematical_discrepancy,
-            discrepancy_explanation: resultRecord.discrepancy_explanation,
-            ai_analysis: resultRecord.ai_analysis,
-            created_at: resultRecord.created_at,
-          });
-
-          // Insert entries
-          for (const ent of entries) {
-            await supabase.from('result_entries').insert({
-              id: ent.id,
-              result_id: ent.result_id,
-              candidate_id: ent.candidate_id,
-              party_id: ent.party_id,
-              votes: ent.votes,
-            });
-          }
-        }
-      } catch (dbErr) {
-        console.warn('Note: Supabase persistence skipped or not configured in environment:', dbErr);
+      // 5. Persist. A result already received for this polling unit is never overwritten here.
+      const outcome = await saveResult(resultRecord);
+      if (outcome.conflict) {
+        return NextResponse.json(
+          { error: `A result already exists for ${item.pu_code}`, accepted: processedResults.length, rejected_item: item },
+          { status: 409 }
+        );
       }
 
       processedResults.push(resultRecord);
@@ -277,27 +227,6 @@ export async function POST(req: NextRequest) {
     // Broadcast newly ingested results to all live clients across the website in real time
     if (processedResults.length > 0) {
       addIncomingResults(processedResults);
-    }
-
-    // Also persist to system_settings.live_submitted_results so fetchResults() can read them
-    try {
-      const supabaseAdmin = createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.SUPABASE_SERVICE_ROLE_KEY!,
-      );
-      const { data: existing } = await supabaseAdmin
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'live_submitted_results')
-        .maybeSingle();
-      const current: Result[] = Array.isArray(existing?.value) ? existing.value : [];
-      const next = [...processedResults, ...current];
-      await supabaseAdmin.from('system_settings').upsert(
-        { key: 'live_submitted_results', value: next, updated_at: new Date().toISOString() },
-        { onConflict: 'key' },
-      );
-    } catch (err) {
-      console.warn('[incoming] failed to persist to system_settings:', err);
     }
 
     return NextResponse.json({
@@ -320,7 +249,7 @@ export async function GET() {
     endpoint: '/api/results/incoming',
     description: 'External API Ingestion endpoint for Polling Unit Results',
     method: 'POST',
-    authentication: 'Optional Header: x-api-key or Bearer Token',
+    authentication: 'Required header: x-api-key or Bearer token',
     samplePayload: {
       pu_code: '30/14/01/002',
       pu_name: 'Court of Appeal Gate',

@@ -54,7 +54,6 @@ interface SidebarProps {
   activeTab: string;
   onTabChange: (tab: MainTab) => void;
   currentRole: UserRole;
-  onRoleChange?: (role: UserRole) => void;
   assignedLgaId?: string;
   assignedLgaName?: string;
   activeIncidentsCount?: number;
@@ -83,7 +82,6 @@ export function Sidebar({
   activeTab,
   onTabChange,
   currentRole,
-  onRoleChange,
   assignedLgaId = 'lga-ibadan-north',
   assignedLgaName,
   activeIncidentsCount = 14,

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { sendRejectionNotice } from '@/lib/numa/client';
+import { getElectionModes } from '@/lib/server/election-modes';
+import { denied, getSession, hasRole } from '@/lib/server/session';
 
 /**
  * POST /api/whatsapp/notify
@@ -10,6 +12,9 @@ import { sendRejectionNotice } from '@/lib/numa/client';
  */
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession(req, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN', 'REVIEWER')) return denied(session);
+
     const body = await req.json();
     const { phone, puName, reason, reviewerNotes } = body as {
       phone?: string;

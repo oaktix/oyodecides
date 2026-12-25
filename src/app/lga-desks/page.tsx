@@ -21,7 +21,6 @@ export default function LGADesksPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="OWNER"
-          onRoleChange={() => {}}
           activeViewTitle="All 33 Local Governments"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

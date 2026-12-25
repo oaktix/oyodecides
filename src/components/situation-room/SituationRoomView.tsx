@@ -20,6 +20,7 @@ import {
 import { CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
+import { TrainingBanner } from '@/components/common/TrainingBanner';
 import { GOVERNORSHIP_ELECTION_ID, getLgaIdForElection, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconBarChart2,
@@ -262,6 +263,7 @@ export function SituationRoomView({
         minHeight: isTvWallMode ? '100vh' : 'auto',
       }}
     >
+      <TrainingBanner electionId={electionId} />
       {/* ============================================================
           TOP LEVEL BAR: BRANDING + ELECTION SELECTOR + TV WALL TOGGLE
          ============================================================ */}

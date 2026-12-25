@@ -25,7 +25,8 @@ import {
   IncidentCategory,
   IncidentSeverity,
 } from '@/types';
-import { GOVERNORSHIP_ELECTION_ID, normalizeElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID } from '@/lib/results/active-election';
+import { updateResultOnServer } from '@/lib/results/results-api';
 
 const supabase = createClient();
 
@@ -232,38 +233,20 @@ export const SupabaseDataService = {
     return null;
   },
 
-  async saveUser(user: DemoAccount): Promise<boolean> {
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/users/store', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'upsert', user }),
-        });
-        return res.ok;
-      } catch (err) {
-        console.warn('API saveUser error:', err);
-        return false;
-      }
+  /** Returns an error message, or null when saved. */
+  async postUserAction(body: Record<string, unknown>): Promise<{ error: string | null; needsReplace?: boolean }> {
+    try {
+      const res = await fetch('/api/users/store', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (res.ok) return { error: null };
+      const json = await res.json().catch(() => ({}));
+      return { error: json.error || 'The account could not be saved.', needsReplace: json.needsReplace };
+    } catch {
+      return { error: 'No connection. Please try again.' };
     }
-    return false;
-  },
-
-  async deleteUser(userId: string): Promise<boolean> {
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/users/store', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'delete', id: userId }),
-        });
-        return res.ok;
-      } catch (err) {
-        console.warn('API deleteUser error:', err);
-        return false;
-      }
-    }
-    return false;
   },
 
   // ============================================================
@@ -624,410 +607,45 @@ export const SupabaseDataService = {
   },
 
   // ============================================================
-  // FORM EC8A RESULTS SUBMISSION & PERSISTENCE
-  // ============================================================
-  async fetchResults(): Promise<Result[]> {
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch(`/api/results/store?_t=${Date.now()}`, {
-          cache: 'no-store',
-          headers: {
-            'Cache-Control': 'no-cache, no-store, must-revalidate',
-            Pragma: 'no-cache',
-          },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (Array.isArray(json?.results)) {
-            return json.results as Result[];
-          }
-        }
-      } catch (err) {
-        console.warn('API fetchResults error:', err);
-      }
-
-      const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-      if (stored) {
-        try {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) return parsed;
-        } catch { }
-      }
-      return [];
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('system_settings')
-        .select('value')
-        .eq('key', 'live_submitted_results')
-        .maybeSingle();
-
-      if (!error && data && Array.isArray(data.value)) {
-        return data.value as Result[];
-      }
-    } catch (err) {
-      console.warn('Supabase fetchResults error:', err);
-    }
-
-    return [];
-  },
-
-  async updateResult(id: string, updates: Partial<Result>): Promise<any> {
-    let updatedResults: Result[] = [];
-
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-        if (stored) {
-          const list: Result[] = JSON.parse(stored);
-          updatedResults = list.map(r => r.id === id ? { ...r, ...updates, updated_at: new Date().toISOString() } : r);
-          localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updatedResults));
-        }
-      } catch { }
-
-      try {
-        const res = await fetch('/api/results/store', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'update', id, updates }),
-        });
-        if (res.ok) {
-          const json = await res.json();
-          return json.result || null;
-        }
-      } catch (err) {
-        console.warn('API updateResult error:', err);
-      }
-      return updatedResults.find(r => r.id === id) || null;
-    }
-
-    return null;
-  },
-
-  async submitResult(resultData: {
-    id?: string;
-    election_id?: string;
-    polling_unit_id: string;
-    accredited_voters: number;
-    valid_votes: number;
-    invalid_votes: number;
-    total_votes_cast: number;
-    party_votes: Record<string, number>;
-    result_sheet_url?: string;
-    selfie_url?: string;
-    morning_selfie_url?: string;
-    agent_id: string;
-    polling_unit?: any;
-    agent?: any;
-    source?: 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
-    agent_phone?: string | null;
-    previous_revision_id?: string | null;
-    revision_number?: number;
-    clarification_response?: string | null;
-  }): Promise<any> {
-    const resultId = resultData.id || `res-${Date.now()}-${resultData.polling_unit_id}`;
-    const registeredVoters = resultData.polling_unit?.registered_voters ?? null;
-    const accredited = resultData.accredited_voters ?? 0;
-    const valid = resultData.valid_votes ?? 0;
-    const invalid = resultData.invalid_votes ?? 0;
-    const totalCast = resultData.total_votes_cast ?? 0;
-
-    const isClarificationResubmit = Boolean(resultData.previous_revision_id);
-    const previousRevision = resultData.previous_revision_id || null;
-    const nextRevisionNumber = (resultData.revision_number || 1);
-
-    const accreditedExceedsRegistered = registeredVoters != null && accredited > registeredVoters;
-    const votesExceedAccredited = valid + invalid > accredited;
-    const totalCastExceedsAccredited = totalCast > accredited;
-    const totalCastNotEqualAccredited = totalCast !== accredited && totalCast > 0;
-
-    const hasMathMismatch =
-      accredited <= 0 ||
-      accreditedExceedsRegistered ||
-      votesExceedAccredited ||
-      totalCastExceedsAccredited ||
-      totalCastNotEqualAccredited;
-
-    const discrepancyExplanation =
-      accreditedExceedsRegistered
-        ? `Accredited voters (${accredited}) exceed registered voters for this polling unit (${registeredVoters}).`
-        : votesExceedAccredited
-          ? `Valid votes (${valid}) plus rejected/invalid votes (${invalid}) = ${valid + invalid}, which exceeds BVAS accredited voters (${accredited}).`
-          : totalCastExceedsAccredited
-            ? `Over-voting: Total votes cast (${totalCast}) exceeds BVAS accredited voters (${accredited}).`
-            : totalCastNotEqualAccredited
-              ? `Arithmetic mismatch: Total votes cast (${totalCast}) does not equal BVAS accredited voters (${accredited}).`
-              : accredited <= 0
-                ? 'BVAS accredited voters count is 0 or missing.'
-                : null;
-
-    const newResult: Result = {
-      id: resultId,
-      idempotency_key: `idem-${resultId}`,
-      agent_id: resultData.agent_id,
-      election_id: normalizeElectionId(resultData.election_id),
-      polling_unit_id: resultData.polling_unit_id,
-      assignment_id: `assign-${resultData.polling_unit_id}`,
-      source: resultData.source || 'WEBAPP',
-      agent_phone: resultData.agent_phone ?? null,
-      polling_unit: resultData.polling_unit,
-      agent: resultData.agent,
-      accredited_voters: resultData.accredited_voters,
-      total_votes_cast: resultData.total_votes_cast,
-      valid_votes: resultData.valid_votes,
-      invalid_votes: resultData.invalid_votes,
-      selfie_url: resultData.selfie_url || null,
-      selfie_cloudinary_id: null,
-      result_sheet_url: resultData.result_sheet_url || null,
-      result_sheet_cloudinary_id: null,
-      latitude: null,
-      longitude: null,
-      location_available: false,
-      device_timestamp: new Date().toISOString(),
-      server_received_at: new Date().toISOString(),
-      status: isClarificationResubmit ? 'SUBMITTED' : (hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED'),
-      verification_level: 'AGENT_REPORTED',
-      has_mathematical_discrepancy: hasMathMismatch,
-      discrepancy_explanation: isClarificationResubmit ? null : discrepancyExplanation,
-      is_consistent_with_other_agents: true,
-      ai_analysis: {
-        ocr_match: true,
-        math_audit: `${hasMathMismatch ? 'FAIL' : 'PASS'}: ${resultData.valid_votes} valid + ${resultData.invalid_votes} rejected = ${resultData.total_votes_cast} total cast`,
-        bvas_accredited_check: `${hasMathMismatch ? 'FAIL' : 'PASS'} (${resultData.accredited_voters} accredited)`,
-      },
-      entries: Object.entries(resultData.party_votes).map(([partyId, votes], idx) => ({
-        id: `entry-${resultId}-${idx}`,
-        result_id: resultId,
-        candidate_id: `cand-${partyId.toLowerCase().replace('party-', '')}`,
-        party_id: partyId.startsWith('party-') ? partyId : `party-${partyId.toLowerCase()}`,
-        votes: Number(votes),
-        created_at: new Date().toISOString(),
-      })),
-      reviewer_notes: null,
-      reviewed_by: null,
-      reviewed_at: null,
-      published_at: null,
-      published_by: null,
-      revision_number: nextRevisionNumber,
-      is_latest_revision: true,
-      previous_revision_id: previousRevision,
-      clarification_response: resultData.clarification_response ?? null,
-      clarification_responded_at: isClarificationResubmit ? new Date().toISOString() : null,
-      sync_status: 'SYNCED',
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    };
-
-    // Save to local cache immediately
-    if (typeof window !== 'undefined') {
-      try {
-        const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-        const list: Result[] = stored ? JSON.parse(stored) : [];
-        const targetElection = normalizeElectionId(newResult.election_id);
-        const filtered = list.filter(
-          r => r.polling_unit_id !== resultData.polling_unit_id || normalizeElectionId(r.election_id) !== targetElection
-        );
-        filtered.unshift(newResult);
-        localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(filtered));
-      } catch { }
-    }
-
-    if (typeof window !== 'undefined') {
-      try {
-        const res = await fetch('/api/results/store', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'submit', result: newResult }),
-        });
-        if (res.ok) {
-          return newResult;
-        }
-      } catch (err) {
-        console.warn('API submitResult error:', err);
-      }
-    }
-    return newResult;
-  },
-
-  // ============================================================
   // CLARIFICATION WORKFLOW
   // ============================================================
+  /** Returns an error message, or null when the request was saved. */
   async requestClarification(params: {
     resultId: string;
     reason: string;
     notes?: string | null;
-    requestedBy?: string | null;
     agentPhone?: string | null;
     puName?: string | null;
-  }): Promise<any> {
-    const now = new Date().toISOString();
-    try {
-      const { data, error } = await supabase
-        .from('results')
-        .update({
-          status: 'CLARIFICATION_REQUIRED',
-          has_mathematical_discrepancy: true,
-          discrepancy_explanation: params.reason,
-          reviewer_notes: params.notes ?? null,
-          clarification_requested_at: now,
-          clarification_requested_by: params.requestedBy ?? null,
-          updated_at: now,
-        })
-        .eq('id', params.resultId)
-        .select()
-        .single();
+  }): Promise<string | null> {
+    const { error } = await updateResultOnServer(params.resultId, {
+      status: 'CLARIFICATION_REQUIRED',
+      has_mathematical_discrepancy: true,
+      discrepancy_explanation: params.reason,
+      reviewer_notes: params.notes ?? null,
+      clarification_requested_at: new Date().toISOString(),
+    });
+    if (error) return error;
 
-      if (!error && data) {
-        // Mark older revisions of this PU as not latest
-        try {
-          await supabase
-            .from('results')
-            .update({ is_latest_revision: false, updated_at: now })
-            .eq('polling_unit_id', (data as any).polling_unit_id)
-            .neq('id', params.resultId);
-        } catch { }
-
-        // Update localStorage cache for immediate consistency so the result
-        // appears in the Clarification Sent filter without a page reload
-        if (typeof window !== 'undefined') {
-          try {
-            const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-            if (stored) {
-              const list: Result[] = JSON.parse(stored);
-              const updated = list.map((r) =>
-                r.id === params.resultId
-                  ? {
-                      ...r,
-                      status: 'CLARIFICATION_REQUIRED',
-                      has_mathematical_discrepancy: true,
-                      discrepancy_explanation: params.reason,
-                      reviewer_notes: params.notes ?? null,
-                      clarification_requested_at: now,
-                      clarification_requested_by: params.requestedBy ?? null,
-                      updated_at: now,
-                    }
-                  : r
-              );
-              localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updated));
-            }
-          } catch { }
-
-          // Also update system_settings.live_submitted_results so fetchResults()
-          // returns the clarified status on the next load (reviewer dashboard)
-          try {
-            await fetch('/api/results/store', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                action: 'update',
-                id: params.resultId,
-                updates: {
-                  status: 'CLARIFICATION_REQUIRED',
-                  has_mathematical_discrepancy: true,
-                  discrepancy_explanation: params.reason,
-                  reviewer_notes: params.notes ?? null,
-                  clarification_requested_at: now,
-                  clarification_requested_by: params.requestedBy ?? null,
-                  updated_at: now,
-                },
-              }),
-            }).catch((err) => console.warn('[requestClarification] store update failed:', err));
-          } catch { }
-        }
-      }
-
-      // Always notify the agent regardless of submission source
-      if (params.agentPhone) {
-        try {
-          await fetch('/api/whatsapp/notify', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              phone: params.agentPhone,
-              puName: params.puName || 'Polling Unit',
-              reason: params.reason,
-              reviewerNotes: params.notes ?? null,
-            }),
-          }).catch((err) => console.warn('[requestClarification] WhatsApp notify failed:', err));
-        } catch { }
-      }
-
-      // Broadcast live event so online agents receive it regardless of source
-      try {
-        if (typeof window !== 'undefined') {
-          fetch('/api/results/live-feed', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              action: 'CLARIFICATION_REQUESTED',
-              resultId: params.resultId,
-              reason: params.reason,
-              notes: params.notes ?? null,
-              timestamp: now,
-            }),
-          }).catch(() => {});
-        }
-      } catch { }
-
-      // Auto-escalate after 10 minutes if the agent has not responded
-      try {
-        setTimeout(async () => {
-          try {
-            const stored = localStorage.getItem('oyo_election_monitor_results_v4');
-            if (stored) {
-              const list: Result[] = JSON.parse(stored);
-              const result = list.find((r) => r.id === params.resultId);
-              if (result && result.status === 'CLARIFICATION_REQUIRED' && !result.clarification_escalated_at) {
-                const escalatedAt = new Date().toISOString();
-                const updated = list.map((r) =>
-                  r.id === params.resultId
-                    ? {
-                      ...r,
-                      clarification_escalated_at: escalatedAt,
-                      clarification_escalated_to: 'supervisor',
-                      updated_at: escalatedAt,
-                    }
-                    : r
-                );
-                localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(updated));
-
-                // Sync escalation to server
-                try {
-                  await supabase
-                    .from('results')
-                    .update({
-                      clarification_escalated_at: escalatedAt,
-                      clarification_escalated_to: 'supervisor',
-                      updated_at: escalatedAt,
-                    })
-                    .eq('id', params.resultId);
-                } catch { }
-
-                // Broadcast escalation event
-                if (typeof window !== 'undefined') {
-                  fetch('/api/results/live-feed', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                      action: 'CLARIFICATION_ESCALATED',
-                      resultId: params.resultId,
-                      reason: params.reason,
-                      escalatedAt,
-                      escalatedTo: 'supervisor',
-                    }),
-                  }).catch(() => {});
-                }
-              }
-            }
-          } catch { }
-        }, 10 * 60 * 1000);
-      } catch { }
-
-      if (!error && data) return data;
-    } catch (err) {
-      console.warn('Supabase requestClarification error:', err);
+    if (params.agentPhone) {
+      await fetch('/api/whatsapp/notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          phone: params.agentPhone,
+          puName: params.puName || 'Polling Unit',
+          reason: params.reason,
+          reviewerNotes: params.notes ?? null,
+        }),
+      }).catch((err) => console.warn('[requestClarification] WhatsApp notify failed:', err));
     }
+
+    // Escalate to the supervisor if the agent has not responded after 10 minutes
+    setTimeout(() => {
+      updateResultOnServer(params.resultId, {
+        clarification_escalated_at: new Date().toISOString(),
+        clarification_escalated_to: 'supervisor',
+      });
+    }, 10 * 60 * 1000);
     return null;
   },
 };

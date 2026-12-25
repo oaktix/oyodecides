@@ -565,7 +565,7 @@ export function PollingUnitInspectionModal({
                     &ldquo;{result.reviewer_notes || 'Form EC8A is sharp and legible. Numbers reconcile with BVAS accreditation report. All party agents co-signed.'}&rdquo;
                   </div>
                   <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                    Certified by Review Lead: Dr. Kehinde Ojo (Verification Lead)
+                    {result.reviewed_by ? `Reviewed by ${result.reviewed_by}` : 'Not reviewed yet'}
                   </div>
                 </div>
               </div>

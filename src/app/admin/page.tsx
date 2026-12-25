@@ -21,7 +21,6 @@ export default function AdminPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="SUPER_ADMIN"
-          onRoleChange={() => {}}
           activeViewTitle="System Administration & Audit Governance"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

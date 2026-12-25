@@ -2,7 +2,8 @@
 
 import React, { useState, useEffect } from 'react';
 import { UserRole } from '@/types';
-import { DEMO_ACCOUNTS, DemoAccount, MOCK_USERS } from '@/data/oyo-data';
+import { DemoAccount, OYO_LGAS } from '@/data/oyo-data';
+import type { SubmissionStatus } from '@/lib/results/active-election';
 import { Header } from '@/components/common/Header';
 import { Sidebar, MainTab } from '@/components/common/Sidebar';
 import { MobileBottomNav } from '@/components/common/MobileBottomNav';
@@ -35,31 +36,81 @@ import {
   IconCheckCircle,
 } from '@/components/common/Icons';
 
+function getDefaultTab(role: UserRole): MainTab {
+  switch (role) {
+    case 'FIELD_AGENT':
+      return 'field-agent';
+    case 'SUPERVISOR':
+      return 'supervisor';
+    case 'REVIEWER':
+      return 'reviewer-desk';
+    case 'SUPER_ADMIN':
+      return 'admin';
+    default:
+      return 'situation-room';
+  }
+}
+
+interface SignedIn {
+  user: DemoAccount;
+  submission?: SubmissionStatus;
+  supervisor?: { name: string; phone: string } | null;
+}
+
+const SIGNED_IN_CACHE = 'oyo_signed_in';
+
 export default function SituationRoomPortal() {
   const [mounted, setMounted] = useState<boolean>(false);
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
-  const [authenticatedAccount, setAuthenticatedAccount] = useState<DemoAccount | null>(null);
-  const [currentRole, setCurrentRole] = useState<UserRole>('OWNER');
+  const [signedIn, setSignedIn] = useState<SignedIn | null>(null);
+  const currentRole: UserRole = signedIn?.user.role ?? 'FIELD_AGENT';
   const [activeTab, setActiveTab] = useState<MainTab>('situation-room');
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [isCollapsedDesktop, setIsCollapsedDesktop] = useState<boolean>(false);
   const [isSearchOpen, setIsSearchOpen] = useState<boolean>(false);
   const [isLoggingIn, setIsLoggingIn] = useState<boolean>(false);
 
+  // The server decides who is signed in and what they can submit. It is asked again every
+  // minute and when the tab is reopened, so elections open and close without a reload.
   useEffect(() => {
-    setMounted(true);
-    try {
-      const saved = localStorage.getItem('oyo_auth_user');
-      if (saved) {
-        const parsed = JSON.parse(saved) as DemoAccount;
-        if (parsed && parsed.role) {
-          setAuthenticatedAccount(parsed);
-          setCurrentRole(parsed.role);
-          setActiveTab(getDefaultTab(parsed.role));
-          setIsAuthenticated(true);
+    let current: string | null = null;
+    const apply = (next: SignedIn | null) => {
+      if (next && next.user.id !== current) setActiveTab(getDefaultTab(next.user.role));
+      current = next?.user.id ?? null;
+      setSignedIn(next);
+      setMounted(true);
+    };
+    const check = async () => {
+      try {
+        const res = await fetch('/api/auth/me', { cache: 'no-store' });
+        if (!res.ok) throw new Error('unavailable');
+        const json = await res.json();
+        const next: SignedIn | null = json.user ? json : null;
+        if (next) {
+          localStorage.setItem(SIGNED_IN_CACHE, JSON.stringify(next));
+          localStorage.setItem('oyo_session_role', next.user.role);
+        } else {
+          localStorage.removeItem(SIGNED_IN_CACHE);
+          localStorage.removeItem('oyo_session_role');
         }
+        apply(next);
+      } catch {
+        // Offline: agents can keep working from the last known sign-in; results are queued
+        if (current) return;
+        const cached = localStorage.getItem(SIGNED_IN_CACHE);
+        apply(cached ? (JSON.parse(cached) as SignedIn) : null);
       }
-    } catch { }
+    };
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') check();
+    };
+    localStorage.removeItem('oyo_auth_user');
+    check();
+    const timer = setInterval(check, 60000);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, []);
 
   // WhatsApp OTP Login state
@@ -90,11 +141,9 @@ export default function SituationRoomPortal() {
     return () => clearInterval(timer);
   }, [otpMessageId, otpDeliveryStatus]);
 
-  // Current active user details (from live login, fallback to role default)
-  const currentDemoAccount =
-    authenticatedAccount ||
-    DEMO_ACCOUNTS.find((a) => a.role === currentRole) ||
-    DEMO_ACCOUNTS[0];
+  const currentDemoAccount = signedIn?.user;
+  const assignedLgaId = currentDemoAccount?.assigned_lga_id || 'none';
+  const assignedLgaName = OYO_LGAS.find((l) => l.id === assignedLgaId)?.name;
 
   // Global Ctrl+K / Cmd+K listener
   useEffect(() => {
@@ -110,22 +159,6 @@ export default function SituationRoomPortal() {
 
   // Navigation history stack for mobile / iPhone back button support
   const [navHistory, setNavHistory] = useState<MainTab[]>([]);
-
-  const getDefaultTab = (role: UserRole): MainTab => {
-    switch (role) {
-      case 'FIELD_AGENT':
-        return 'field-agent';
-      case 'SUPERVISOR':
-        return 'supervisor';
-      case 'REVIEWER':
-        return 'reviewer-desk';
-      case 'SUPER_ADMIN':
-        return 'admin';
-      case 'OWNER':
-      default:
-        return 'situation-room';
-    }
-  };
 
   const getTabLabel = (tab: MainTab): string => {
     switch (tab) {
@@ -154,13 +187,6 @@ export default function SituationRoomPortal() {
       default:
         return String(tab);
     }
-  };
-
-  // Handle role persona change
-  const handleRoleChange = (newRole: UserRole) => {
-    setCurrentRole(newRole);
-    setNavHistory([]);
-    setActiveTab(getDefaultTab(newRole));
   };
 
   const handleTabSelect = (tab: MainTab) => {
@@ -263,14 +289,8 @@ export default function SituationRoomPortal() {
         return;
       }
 
-      const loggedInUser = json.user as DemoAccount;
-      setAuthenticatedAccount(loggedInUser);
-      handleRoleChange(loggedInUser.role);
-      setIsAuthenticated(true);
-      try {
-        localStorage.setItem('oyo_auth_user', JSON.stringify(loggedInUser));
-        localStorage.setItem('oyo_session_role', loggedInUser.role);
-      } catch { }
+      // Reload so every list is fetched again with this person's access
+      window.location.reload();
     } catch {
       setLoginError('Network error while verifying OTP. Please try again.');
     } finally {
@@ -300,8 +320,11 @@ export default function SituationRoomPortal() {
     if (currentRole === 'FIELD_AGENT') {
       return (
         <FieldAgentApp
-          currentAgent={currentDemoAccount}
-          assignedElectionIds={currentDemoAccount?.assigned_election_ids}
+          // Start a clean form if the open election, mode or polling unit changes
+          key={JSON.stringify([signedIn?.submission?.open && [signedIn.submission.electionId, signedIn.submission.training], currentDemoAccount?.assigned_polling_unit_id])}
+          currentAgent={currentDemoAccount!}
+          submission={signedIn!.submission!}
+          supervisor={signedIn?.supervisor}
         />
       );
     }
@@ -312,9 +335,9 @@ export default function SituationRoomPortal() {
         case 'supervisor':
           return <SupervisorView />;
         case 'incidents':
-          return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
+          return <IncidentsView currentRole={currentRole} assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
         case 'lga-desks':
-          return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
+          return <LGADesksView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
         case 'situation-room':
         default:
           return <SituationRoomView key="situation-room" />;
@@ -329,27 +352,27 @@ export default function SituationRoomPortal() {
           return (
             <ReviewDeskView
               currentRole={currentRole}
-              assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
+              assignedLgaId={assignedLgaId}
             />
           );
         case 'agent-management':
           return (
             <ReviewerAgentManagementView
               currentRole={currentRole}
-              assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
-              assignedLgaName={currentDemoAccount?.jurisdiction?.split('•')[0]?.trim() || undefined}
+              assignedLgaId={assignedLgaId}
+              assignedLgaName={assignedLgaName}
             />
           );
         case 'corrections':
           return (
             <ReviewerCorrectionsView
               currentRole={currentRole}
-              assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
-              assignedLgaName={currentDemoAccount?.jurisdiction?.split('•')[0]?.trim() || undefined}
+              assignedLgaId={assignedLgaId}
+              assignedLgaName={assignedLgaName}
             />
           );
         case 'lga-desks':
-          return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
+          return <LGADesksView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
         case 'discrepancies':
           return <DiscrepancyWorkspaceView />;
         case 'situation-room':
@@ -377,8 +400,6 @@ export default function SituationRoomPortal() {
 
     // 5. Owner: Results Display Command Center
     switch (activeTab) {
-      case 'field-agent':
-        return <FieldAgentApp />;
       case 'lga-desks':
         return <SituationRoomView key="lga-desks" initialLevel="EC8C" />;
       case 'situation-room':
@@ -394,7 +415,7 @@ export default function SituationRoomPortal() {
   // ============================================================
   // A. AUTHENTICATION SCREEN (APPLE HIG MINIMAL DESIGN)
   // ============================================================
-  if (!isAuthenticated) {
+  if (!signedIn) {
     return (
       <div
         style={{
@@ -475,7 +496,7 @@ export default function SituationRoomPortal() {
               <p style={{ fontSize: '13.5px', color: '#6E6E73', margin: '6px 0 0 0', lineHeight: 1.4 }}>
                 {otpSentTo
                   ? `Enter the 6-digit OTP sent to ${otpSentTo} on WhatsApp`
-                  : 'Enter your WhatsApp phone number to receive a login OTP'}
+                  : 'Enter your registered WhatsApp number to receive a login OTP'}
               </p>
               {otpSentTo && otpDeliveryStatus && (
                 <div
@@ -752,8 +773,7 @@ export default function SituationRoomPortal() {
         {/* Role-gated Purity Floating White Sidebar */}
         <Sidebar
           currentRole={currentRole}
-          onRoleChange={handleRoleChange}
-          assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'}
+          assignedLgaId={assignedLgaId}
           activeTab={activeTab}
           onTabChange={handleTabSelect}
           isOpen={isSidebarOpen}
@@ -767,18 +787,14 @@ export default function SituationRoomPortal() {
           {/* Purity UI Floating Top Header inside Content Area */}
           <Header
             currentRole={currentRole}
-            onRoleChange={handleRoleChange}
+            accountName={currentDemoAccount?.name}
             activeViewTitle={getTabLabel(activeTab)}
             onOpenSearch={() => setIsSearchOpen(true)}
             onToggleSidebar={handleToggleSidebar}
             onSignOut={() => {
-              try {
-                localStorage.removeItem('oyo_auth_user');
-                localStorage.removeItem('oyo_session_role');
-              } catch { }
-              setAuthenticatedAccount(null);
-              setIsSidebarOpen(false);
-              setIsAuthenticated(false);
+              localStorage.removeItem(SIGNED_IN_CACHE);
+              localStorage.removeItem('oyo_session_role');
+              fetch('/api/auth/me', { method: 'DELETE' }).finally(() => window.location.reload());
             }}
           />
 

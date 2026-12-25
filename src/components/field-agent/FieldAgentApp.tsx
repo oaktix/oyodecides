@@ -6,14 +6,16 @@ import {
   IncidentCategory,
   IncidentSeverity,
   Message,
+  PollingUnit,
   Result
 } from '@/types';
-import { DEMO_AGENT_ASSIGNMENT, DemoAccount, MOCK_USERS, MOCK_PARTIES, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { DemoAccount, MOCK_USERS, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
-import { GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS, getElectionForLga } from '@/lib/results/active-election';
+import { resultBelongsToElection, type SubmissionStatus } from '@/lib/results/active-election';
+import { shrinkPhotos, submitResult } from '@/lib/results/results-api';
 import { EmptyState } from '@/components/common/EmptyState';
 
 interface ReadinessItem {
@@ -58,113 +60,60 @@ import { broadcastLiveEvent, subscribeToLiveEvents } from '@/lib/sync/live-sync'
 
 type AgentViewTab = 'workspace' | 'results' | 'messages' | 'history';
 
-export function FieldAgentApp({
-  externalTab,
-  assignedElectionIds,
-  currentAgent,
-}: {
+interface FieldAgentAppProps {
+  currentAgent: DemoAccount;
+  /** The election open to this agent now, decided by the server */
+  submission: SubmissionStatus;
+  supervisor?: { name: string; phone: string } | null;
   externalTab?: AgentViewTab;
-  assignedElectionIds?: string[];
-  currentAgent?: DemoAccount | null;
-} = {}) {
-  const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
-  const { addResult, results, lgas, wards, pollingUnits, elections, users } = useElectionData();
+}
+
+export function FieldAgentApp(props: FieldAgentAppProps) {
+  const pu = OYO_POLLING_UNITS.find((p) => p.id === props.currentAgent.assigned_polling_unit_id);
+  if (!pu) {
+    return (
+      <EmptyState
+        title="No polling unit assigned"
+        description="Your phone number is not linked to a polling unit yet. Please contact your LGA Supervisor."
+      />
+    );
+  }
+  return <AgentConsole {...props} activePu={pu} />;
+}
+
+function AgentConsole({
+  externalTab,
+  currentAgent,
+  submission,
+  supervisor,
+  activePu,
+}: FieldAgentAppProps & { activePu: PollingUnit }) {
+  const { isOnline, pendingCount, failedItems, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
+  const { results, elections, refreshResults } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
-  const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string; resultId?: string; revisionNumber?: number } | null>(null);
 
-  // Live Polling Unit Assignment State (initialized from logged-in agent account)
-  const [selectedLgaId, setSelectedLgaId] = useState<string>(
-    currentAgent?.assigned_lga_id || DEMO_AGENT_ASSIGNMENT.lga_id
-  );
-  const [selectedWardId, setSelectedWardId] = useState<string>(
-    currentAgent?.assigned_ward_id || DEMO_AGENT_ASSIGNMENT.ward_id
-  );
-  const [selectedPuId, setSelectedPuId] = useState<string>(
-    currentAgent?.assigned_polling_unit_id || DEMO_AGENT_ASSIGNMENT.polling_unit_id
-  );
+  const activeWard = OYO_WARDS.find((w) => w.id === activePu.ward_id);
+  const activeLga = OYO_LGAS.find((l) => l.id === activePu.lga_id);
+  const supervisorName = supervisor?.name ?? 'your LGA Supervisor';
+  const activeElection = submission.open ? elections.find((e) => e.id === submission.electionId) : undefined;
 
-  useEffect(() => {
-    if (currentAgent?.assigned_lga_id) setSelectedLgaId(currentAgent.assigned_lga_id);
-    if (currentAgent?.assigned_ward_id) setSelectedWardId(currentAgent.assigned_ward_id);
-    if (currentAgent?.assigned_polling_unit_id) setSelectedPuId(currentAgent.assigned_polling_unit_id);
-  }, [currentAgent?.id, currentAgent?.assigned_lga_id, currentAgent?.assigned_ward_id, currentAgent?.assigned_polling_unit_id]);
-
-  // An agent can only report for the governorship or their own LGA's election.
-  // The one being voted in now is the default; the selector shows only if both are assigned.
-  const assignedElections = React.useMemo(() => {
-    const agentAccount =
-      currentAgent ||
-      users?.find((u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT');
-    const assignedIds = assignedElectionIds && assignedElectionIds.length > 0
-      ? assignedElectionIds
-      : agentAccount?.assigned_election_ids || [];
-    const currentId = getElectionForLga(selectedLgaId)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
-    const possibleIds = [GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS[selectedLgaId]];
-    return elections
-      .filter((e) => e.id === currentId || (possibleIds.includes(e.id) && assignedIds.includes(e.id)))
-      .sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId));
-  }, [currentAgent, assignedElectionIds, users, elections, selectedLgaId]);
-
-  const [selectedElectionId, setSelectedElectionId] = useState<string | null>(null);
-  // A correction must stay in the election of the return being corrected
-  const correctedElectionId = rejectionNotice?.resultId
-    ? results.find((r) => r.id === rejectionNotice.resultId)?.election_id
+  // This polling unit's own return for the open election, and any correction asked for
+  const ownResult = submission.open
+    ? results.find((r) => r.polling_unit_id === activePu.id && resultBelongsToElection(r, submission.electionId))
     : undefined;
-  const activeElection =
-    elections.find((e) => e.id === correctedElectionId) ||
-    assignedElections.find((e) => e.id === selectedElectionId) ||
-    assignedElections[0];
-  const activeElectionId = activeElection?.id || GOVERNORSHIP_ELECTION_ID;
-
-  const availableLgas = lgas && lgas.length > 0 ? lgas : OYO_LGAS;
-  const availableWards = React.useMemo(() => {
-    const list = wards && wards.length > 0 ? wards : OYO_WARDS;
-    return list.filter((w) => w.lga_id === selectedLgaId);
-  }, [wards, selectedLgaId]);
-
-  const availablePUs = React.useMemo(() => {
-    const list = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
-    return list.filter((p) => p.ward_id === selectedWardId);
-  }, [pollingUnits, selectedWardId]);
-
-  const activePu = React.useMemo(() => {
-    const list = pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
-    return list.find((p) => p.id === selectedPuId) || availablePUs[0] || (DEMO_AGENT_ASSIGNMENT.polling_unit as any);
-  }, [pollingUnits, selectedPuId, availablePUs]);
-
-  const activeLga = React.useMemo(() => {
-    return availableLgas.find((l) => l.id === selectedLgaId) || DEMO_AGENT_ASSIGNMENT.lga;
-  }, [availableLgas, selectedLgaId]);
-
-  const activeWard = React.useMemo(() => {
-    const list = wards && wards.length > 0 ? wards : OYO_WARDS;
-    return list.find((w) => w.id === selectedWardId) || DEMO_AGENT_ASSIGNMENT.ward;
-  }, [wards, selectedWardId]);
-
-  const handleLgaChange = (newLgaId: string) => {
-    setSelectedLgaId(newLgaId);
-    const wardList = (wards && wards.length > 0 ? wards : OYO_WARDS).filter((w) => w.lga_id === newLgaId);
-    if (wardList.length > 0) {
-      setSelectedWardId(wardList[0].id);
-      const puList = (pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS).filter((p) => p.ward_id === wardList[0].id);
-      if (puList.length > 0) {
-        setSelectedPuId(puList[0].id);
-      }
-    }
-  };
-
-  const handleWardChange = (newWardId: string) => {
-    setSelectedWardId(newWardId);
-    const puList = (pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS).filter((p) => p.ward_id === newWardId);
-    if (puList.length > 0) {
-      setSelectedPuId(puList[0].id);
-    }
-  };
+  const rejectionNotice =
+    ownResult?.status === 'CLARIFICATION_REQUIRED' || ownResult?.status === 'REJECTED'
+      ? {
+          reason: ownResult.discrepancy_explanation || 'The Review Desk asked for a correction',
+          notes: ownResult.reviewer_notes ?? undefined,
+        }
+      : null;
+  const alreadySubmitted = submission.open && !submission.training && Boolean(ownResult) && !rejectionNotice;
 
   // Interactive Station Readiness Checklist state (unchecked by default; persisted per agent)
-  const checklistStorageKey = `oyo_readiness_checklist_v2_${currentAgent?.id || 'default'}`;
+  const checklistStorageKey = `oyo_readiness_checklist_v3_${currentAgent.id}_${new Date().toISOString().slice(0, 10)}`;
   const [readinessChecklist, setReadinessChecklist] = useState<ReadinessItem[]>(() => {
     if (typeof window !== 'undefined') {
       try {
@@ -199,7 +148,7 @@ export function FieldAgentApp({
         itemId: id,
         itemName: toggled?.item,
         status: toggled?.ok ? 'VERIFIED' : 'PENDING',
-        puId: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+        puId: activePu.id,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
       return updated;
@@ -213,12 +162,7 @@ export function FieldAgentApp({
     time: string;
     payload: string;
     status: 'SYNCED' | 'QUEUED';
-  }>>([
-    { id: 'sub-1', title: 'Agent Arrival Check-In', time: '07:22 AM WAT', payload: 'Verified at PU 001', status: 'SYNCED' },
-    { id: 'sub-2', title: 'Materials & Setup Checklist', time: '07:55 AM WAT', payload: 'BVAS Functional • Ballot Boxes Sealed', status: 'SYNCED' },
-    { id: 'sub-3', title: 'Voting Commenced Observation', time: '08:30 AM WAT', payload: 'Queue: 64 voters • Ad-hoc staff prompt', status: 'SYNCED' },
-    { id: 'sub-4', title: 'Hourly Queue Assessment 01', time: '09:30 AM WAT', payload: 'Queue: 112 voters • 88 accredited', status: 'QUEUED' },
-  ]);
+  }>>([]);
 
   useEffect(() => {
     const handleQueueSynced = () => {
@@ -230,10 +174,12 @@ export function FieldAgentApp({
 
   const handleManualSync = async () => {
     try {
-      await syncNow();
-      setLocalSubmissions((prev) => prev.map((s) => ({ ...s, status: 'SYNCED' })));
-      setSubmittedSuccess('Queue synced — 0 items remaining');
-      setTimeout(() => setSubmittedSuccess(null), 3000);
+      const remaining = await syncNow();
+      if (remaining === 0) {
+        setSubmittedSuccess('Everything has been sent');
+        setTimeout(() => setSubmittedSuccess(null), 3000);
+        refreshResults();
+      }
     } catch (err) {
       console.error('Manual sync error:', err);
     }
@@ -261,8 +207,8 @@ export function FieldAgentApp({
   }, []);
 
   // Polling Unit GPS Coordinates Check (Task: If INEC does not give GPS or cannot determine, drop completely)
-  const puLatitude = DEMO_AGENT_ASSIGNMENT.polling_unit?.latitude ?? null;
-  const puLongitude = DEMO_AGENT_ASSIGNMENT.polling_unit?.longitude ?? null;
+  const puLatitude = activePu.latitude ?? null;
+  const puLongitude = activePu.longitude ?? null;
   const hasGpsCoordinates = Boolean(puLatitude && puLongitude && puLatitude !== 0 && puLongitude !== 0);
 
   useEffect(() => {
@@ -275,25 +221,14 @@ export function FieldAgentApp({
     }
   }, [externalTab]);
 
+  // Open the results form when the Review Desk asks for a correction
+  const hasCorrection = Boolean(rejectionNotice);
   useEffect(() => {
-    const unsub = subscribeToLiveEvents((event) => {
-      if (event.type === 'SUBMISSION_REJECTED' || event.type === 'CLARIFICATION_REQUESTED') {
-        const payload = event.payload || {};
-        setRejectionNotice({
-          reason: payload.reason || 'Rejection reported by Review Desk',
-          notes: payload.notes,
-          resultId: payload.resultId,
-          revisionNumber: payload.revisionNumber,
-        });
-        setActiveTab('results');
-        // EC8A photographic record is sealed and immutable to avoid fraud; agent can only revise tallies
-      }
-    });
-    return () => unsub();
-  }, []);
+    if (hasCorrection) setActiveTab('results');
+  }, [hasCorrection]);
 
   // Dual-Selfie State (Task 18) - Clean initial uncaptured state
-  const morningStorageKey = `oyo_morning_selfie_${currentAgent?.id || 'default'}_${new Date().toISOString().slice(0, 10)}`;
+  const morningStorageKey = `oyo_morning_selfie_${currentAgent.id}_${new Date().toISOString().slice(0, 10)}`;
   const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(null);
   const [morningSelfieTaken, setMorningSelfieTaken] = useState<boolean>(false);
   const [showMorningSelfieModal, setShowMorningSelfieModal] = useState<boolean>(false);
@@ -327,6 +262,7 @@ export function FieldAgentApp({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedSuccess, setSubmittedSuccess] = useState<string | null>(null);
   const [submittedReceipt, setSubmittedReceipt] = useState<PuSubmissionReceipt | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Result sheet entry state - Clean zeroed-out state for training & live submission
   const [accreditedVoters, setAccreditedVoters] = useState<number>(0);
@@ -339,7 +275,6 @@ export function FieldAgentApp({
 
   // Emergency SOS modal
   const [isSosModalOpen, setIsSosModalOpen] = useState(false);
-  const [sosSent, setSosSent] = useState(false);
 
   // Prevent background scroll and touch bleeding while any full-screen popup modal is visible
   useEffect(() => {
@@ -404,261 +339,148 @@ export function FieldAgentApp({
   const totalVotesCast = totalValidVotes + (Number(invalidVotes) || 0);
   const hasArithmeticViolation = totalVotesCast > accreditedVoters;
 
+  const callSupervisor = supervisor
+    ? `Please call ${supervisor.name} on ${supervisor.phone}.`
+    : 'Please call your LGA Supervisor.';
+
   const handleQuickReport = async (category: string) => {
     setIsSubmitting(true);
-    const key = `agent-rpt-${Date.now()}`;
-    const payload = {
-      agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
-      category,
-      notes: reportNote,
-      photo_url: incidentPhotoUrl,
-      latitude: hasGpsCoordinates ? (puLatitude ?? undefined) : undefined,
-      longitude: hasGpsCoordinates ? (puLongitude ?? undefined) : undefined,
-      device_timestamp: new Date().toISOString(),
-    };
-
-    let submissionStatus: 'SYNCED' | 'QUEUED' = 'SYNCED';
-
-    if (isOnline) {
-      try {
-        await SupabaseDataService.recordIncident({
-          polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
-          category: (category as any) || 'OTHER',
-          severity: category === 'SECURITY' ? 'CRITICAL' : 'MEDIUM',
-          description: reportNote || `${category} reported by field agent`,
-          reported_by_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-          evidence_url: incidentPhotoUrl || undefined,
-        });
-      } catch (e) {
-        submissionStatus = 'QUEUED';
-        await enqueueSubmission({
-          id: key,
-          idempotency_key: key,
-          type: 'REPORT',
-          endpoint: '/api/reports',
-          payload,
-          created_at: new Date().toISOString(),
-        });
-        await refreshQueueStats();
-      }
-    } else {
-      submissionStatus = 'QUEUED';
-      await enqueueSubmission({
-        id: key,
-        idempotency_key: key,
-        type: 'REPORT',
-        endpoint: '/api/reports',
-        payload,
-        created_at: new Date().toISOString(),
-      });
-      await refreshQueueStats();
+    const recorded = await SupabaseDataService.recordIncident({
+      polling_unit_id: activePu.id,
+      category: category as IncidentCategory,
+      severity: category === 'SECURITY' ? 'CRITICAL' : 'MEDIUM',
+      description: reportNote || `${category} reported by field agent`,
+      reported_by_id: currentAgent.id,
+      evidence_url: incidentPhotoUrl || undefined,
+    });
+    setIsSubmitting(false);
+    if (!recorded) {
+      // Leave the form open so nothing the agent typed is lost
+      window.alert(`This report was NOT sent. ${callSupervisor}`);
+      return;
     }
 
+    const label = category.replace(/_/g, ' ');
     setLocalSubmissions((prev) => [
       {
-        id: key,
-        title: `${category.replace(/_/g, ' ')} Observation`,
+        id: `agent-rpt-${Date.now()}`,
+        title: `${label} Observation`,
         time: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
-        payload: reportNote || `${category} logged at PU 001`,
-        status: submissionStatus,
+        payload: reportNote || `${category} logged at ${activePu.code}`,
+        status: 'SYNCED',
       },
       ...prev,
     ]);
-
-    setIsSubmitting(false);
-    broadcastLiveEvent('INCIDENT_RECORDED', { category, notes: reportNote, photo_url: incidentPhotoUrl });
-    setSubmittedSuccess(isOnline ? `Report "${category.replace(/_/g, ' ')}" transmitted to Command Center` : `Report "${category.replace(/_/g, ' ')}" saved to queue`);
+    broadcastLiveEvent('INCIDENT_RECORDED', { category, notes: reportNote, photo_url: incidentPhotoUrl, polling_unit_id: activePu.id });
+    setSubmittedSuccess(`Report "${label}" received`);
     setReportingCategory(null);
     setReportNote('');
     setIncidentPhotoUrl(null);
     setTimeout(() => setSubmittedSuccess(null), 4000);
   };
 
+  // Kept across retries so the server can recognise a resend of the same return
+  const submissionId = React.useRef<string | null>(null);
+
   const handleResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!submission.open) return;
     setIsSubmitting(true);
-    const key = `agent-res-${Date.now()}`;
-    const payload: any = {
-      agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-      election_id: activeElectionId,
+    setSubmitError(null);
+    const id = (submissionId.current ??= `agent-res-${Date.now()}-${activePu.id}`);
+
+    const payload: Partial<Result> = await shrinkPhotos({
+      id,
+      idempotency_key: `idem-${id}`,
+      is_training: submission.training,
+      election_id: submission.electionId,
       polling_unit_id: activePu.id,
       accredited_voters: accreditedVoters,
-      valid_votes: totalValidVotes,
-      invalid_votes: invalidVotes,
-      total_votes_cast: totalVotesCast,
-      party_votes: partyVotes,
-      photo_attached: !!ec8aCloudinaryId || ec8aPhotoUploaded,
+      invalid_votes: Number(invalidVotes) || 0,
       result_sheet_url: ec8aPhotoUrl,
-      result_sheet_cloudinary_id: ec8aCloudinaryId,
+      selfie_url: submissionSelfieUrl,
       morning_selfie_url: morningSelfieUrl,
-      submission_selfie_url: submissionSelfieUrl,
       device_timestamp: new Date().toISOString(),
-    };
-
-    // When resubmitting after a clarification request, chain the revision
-    if (rejectionNotice?.resultId) {
-      payload.previous_revision_id = rejectionNotice.resultId;
-      payload.revision_number = (rejectionNotice.revisionNumber || 1) + 1;
-    }
-
-    if (!isOnline) {
-      await enqueueSubmission({
-        id: key,
-        idempotency_key: key,
-        type: 'RESULT',
-        endpoint: '/api/results',
-        payload,
+      entries: Object.entries(partyVotes).map(([party, votes]) => ({
+        id: `${id}-${party}`,
+        result_id: id,
+        party_id: `party-${party.replace(/^party-/i, '').toLowerCase()}`,
+        candidate_id: '',
+        votes: Number(votes) || 0,
         created_at: new Date().toISOString(),
-      });
-      await refreshQueueStats();
+      })),
+    });
+
+    const { error, retryable } = isOnline
+      ? await submitResult(payload)
+      : { error: 'You are offline.', retryable: true };
+
+    if (error && !retryable) {
+      setSubmitError(error);
+      setIsSubmitting(false);
+      return;
+    }
+    if (error) {
+      try {
+        await enqueueSubmission({
+          id,
+          idempotency_key: `idem-${id}`,
+          type: 'RESULT',
+          endpoint: '/api/results/store',
+          payload,
+          created_at: new Date().toISOString(),
+        });
+        await refreshQueueStats();
+      } catch {
+        setSubmitError('This result could not be sent or saved on your phone. Keep this page open and try again.');
+        setIsSubmitting(false);
+        return;
+      }
     }
 
+    const time = `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`;
     setLocalSubmissions((prev) => [
       {
-        id: key,
-        title: 'Form EC8A Result Submission',
-        time: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
+        id,
+        title: submission.training ? 'Training result' : 'Form EC8A result',
+        time,
         payload: `Total Votes: ${totalVotesCast} • Accredited: ${accreditedVoters}`,
-        status: isOnline ? 'SYNCED' : 'QUEUED',
+        status: error ? 'QUEUED' : 'SYNCED',
       },
-      ...prev,
+      ...prev.filter((s) => s.id !== id),
     ]);
-
-    const registeredVoters = activePu.registered_voters ?? 0;
-    const accreditedExceedsRegistered = accreditedVoters > 0 && registeredVoters > 0 && accreditedVoters > registeredVoters;
-    const votesExceedAccredited = totalValidVotes + invalidVotes > accreditedVoters;
-
-    const hasMathMismatch =
-      accreditedVoters <= 0 ||
-      accreditedExceedsRegistered ||
-      votesExceedAccredited ||
-      totalVotesCast !== accreditedVoters ||
-      totalValidVotes + invalidVotes !== totalVotesCast;
-    const mismatchMsg =
-      accreditedExceedsRegistered
-        ? `Accredited voters (${accreditedVoters}) exceed registered voters for this polling unit (${registeredVoters}).`
-        : votesExceedAccredited
-          ? `Valid votes (${totalValidVotes}) plus rejected/invalid votes (${invalidVotes}) = ${totalValidVotes + invalidVotes}, which exceeds BVAS accredited voters (${accreditedVoters}).`
-          : totalVotesCast > accreditedVoters
-            ? `Over-voting: Total votes cast (${totalVotesCast}) exceeds BVAS accredited voters (${accreditedVoters}).`
-            : totalVotesCast < accreditedVoters
-              ? `Arithmetic mismatch: Total votes cast (${totalVotesCast}) does not equal BVAS accredited voters (${accreditedVoters}).`
-              : accreditedVoters <= 0
-                ? 'BVAS accredited voters count is 0 or missing.'
-                : null;
-
-    const submittedResult: Result = {
-      id: key,
-      idempotency_key: `idem-${key}`,
-      agent_id: currentAgent?.id || DEMO_AGENT_ASSIGNMENT.agent_id,
-      election_id: activeElectionId,
-      polling_unit_id: activePu.id,
-      assignment_id: `assign-${activePu.id}`,
-      accredited_voters: accreditedVoters,
-      valid_votes: totalValidVotes,
-      invalid_votes: invalidVotes,
-      total_votes_cast: totalVotesCast,
-      result_sheet_url: ec8aPhotoUrl || null,
-      selfie_url: submissionSelfieUrl || null,
-      morning_selfie_url: morningSelfieUrl || null,
-      status: hasMathMismatch ? 'UNDER_REVIEW' : 'SUBMITTED',
-      verification_level: 'AGENT_REPORTED',
-      has_mathematical_discrepancy: hasMathMismatch,
-      discrepancy_explanation: mismatchMsg,
-      is_consistent_with_other_agents: true,
-      agent: {
-        id: currentAgent?.id || DEMO_AGENT_ASSIGNMENT.agent_id,
-        full_name: currentAgent?.full_name || currentAgent?.name || 'Polling Unit Agent',
-        phone: currentAgent?.phone || '',
-        role: 'FIELD_AGENT',
-      } as any,
-      polling_unit: activePu,
-      entries: Object.entries(partyVotes).map(([party_id, votes], idx) => ({
-        id: `entry-${key}-${idx}`,
-        result_id: key,
-        party_id: party_id.startsWith('party-') ? party_id : `party-${party_id.toLowerCase()}`,
-        candidate_id: `cand-${party_id}`,
-        votes: Number(votes),
-        created_at: new Date().toISOString(),
-        party: MOCK_PARTIES.find(p => p.id === party_id || p.abbreviation.toLowerCase() === party_id.toLowerCase()) || undefined,
-      })),
-      created_at: new Date().toISOString(),
-      updated_at: new Date().toISOString(),
-    } as any as Result;
-
-    addResult(submittedResult);
-
-    // Clear clarification notice once the agent has resubmitted
-    setRejectionNotice(null);
-
-    setIsSubmitting(false);
     setSubmittedReceipt({
-      id: key,
+      id,
       puName: activePu.name,
       puCode: activePu.delimitation_code || activePu.code || activePu.id,
       electionName: activeElection?.name,
       totalVotesCast,
       accreditedVoters,
-      timestamp: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,
+      timestamp: time,
+      training: submission.training,
+      queued: Boolean(error),
     });
-    broadcastLiveEvent('RESULTS_UPDATED', {
-      polling_unit_id: activePu.id,
-      party_votes: partyVotes,
-      valid_votes: totalValidVotes,
-      total_votes_cast: totalVotesCast,
-      result_sheet_url: ec8aPhotoUrl,
-    });
-    setSubmittedSuccess(`Form EC8A return for ${activePu.name} submitted & persisted to Supabase`);
-    setTimeout(() => setSubmittedSuccess(null), 5000);
+    submissionId.current = null;
+    setIsSubmitting(false);
+    if (!error) refreshResults();
   };
 
   const handleTriggerSOS = async () => {
     setIsSubmitting(true);
-    const key = `agent-sos-${Date.now()}`;
-    const payload = {
-      agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-      polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
+    const recorded = await SupabaseDataService.recordIncident({
+      polling_unit_id: activePu.id,
+      category: 'SECURITY_PRESENCE',
       severity: 'CRITICAL',
-      latitude: hasGpsCoordinates ? (puLatitude ?? undefined) : undefined,
-      longitude: hasGpsCoordinates ? (puLongitude ?? undefined) : undefined,
-      device_timestamp: new Date().toISOString(),
-    };
-
-    if (isOnline) {
-      try {
-        await SupabaseDataService.recordIncident({
-          polling_unit_id: DEMO_AGENT_ASSIGNMENT.polling_unit_id,
-          category: 'SECURITY_PRESENCE',
-          severity: 'CRITICAL',
-          description: 'EMERGENCY SOS BROADCAST SENT by Field Agent',
-          reported_by_id: DEMO_AGENT_ASSIGNMENT.agent_id,
-        });
-      } catch (e) {
-        await enqueueSubmission({
-          id: key,
-          idempotency_key: key,
-          type: 'EMERGENCY',
-          endpoint: '/api/emergencies',
-          payload,
-          created_at: new Date().toISOString(),
-        });
-      }
-    } else {
-      await enqueueSubmission({
-        id: key,
-        idempotency_key: key,
-        type: 'EMERGENCY',
-        endpoint: '/api/emergencies',
-        payload,
-        created_at: new Date().toISOString(),
-      });
-    }
-
+      description: `EMERGENCY SOS from ${currentAgent.name} (${currentAgent.phone}) at ${activePu.name}`,
+      reported_by_id: currentAgent.id,
+    });
     setIsSubmitting(false);
     setIsSosModalOpen(false);
-    setSosSent(true);
-    setSubmittedSuccess('EMERGENCY SOS BROADCAST SENT to Supervisor Mrs. Folake Adesina & Situation Room');
+    if (!recorded) {
+      window.alert(`Your SOS was NOT delivered. ${callSupervisor} If you are in danger, call emergency services now.`);
+      return;
+    }
+    setSubmittedSuccess(`SOS received for ${supervisorName} & Situation Room. If you are in danger, also call emergency services.`);
     setTimeout(() => setSubmittedSuccess(null), 6000);
   };
 
@@ -669,7 +491,7 @@ export function FieldAgentApp({
     const newMsg: Message = {
       id: `msg-${Date.now()}`,
       conversation_id: 'conv-001',
-      sender_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+      sender_id: currentAgent.id,
       content: chatInput.trim(),
       message_status: isOnline ? 'SENT' : 'QUEUED_OFFLINE',
       idempotency_key: `msg-idem-${Date.now()}`,
@@ -726,10 +548,10 @@ export function FieldAgentApp({
                 </span>
               </div>
               <h1 style={{ fontSize: 'clamp(1.15rem, 3.5vw, 1.65rem)', fontWeight: 800, marginTop: 4, letterSpacing: '-0.02em', color: '#FAF8F2', wordBreak: 'break-word' }}>
-                Abayomi Balogun <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> PU 001 Agodi Post Office
+                {currentAgent.name} <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> {activePu.name}
               </h1>
               <div style={{ fontSize: '12.5px', color: '#B8AFA6', marginTop: 4, wordBreak: 'break-word' }}>
-                Ward 01 (N1 - Agodi/Secretariat) • Ibadan North LGA • Code: <strong style={{ color: '#FAF8F2' }}>30/01/01/001</strong> • Registered Voters: <strong style={{ color: '#FAF8F2' }}>742</strong>
+                {activeWard?.name} • {activeLga?.name} LGA • Code: <strong style={{ color: '#FAF8F2' }}>{activePu.code}</strong> • Registered Voters: <strong style={{ color: '#FAF8F2' }}>{activePu.registered_voters?.toLocaleString() ?? '-'}</strong>
               </div>
             </div>
 
@@ -766,7 +588,7 @@ export function FieldAgentApp({
                   <>
                     <div style={{ height: 12, width: 1, background: 'rgba(255,255,255,0.2)' }} />
                     <div style={{ color: '#FAF8F2' }}>
-                      GPS: <strong>Verified ±12m</strong>
+                      GPS: <strong>On file</strong>
                     </div>
                   </>
                 )}
@@ -796,6 +618,26 @@ export function FieldAgentApp({
           </div>
         </div>
       </section>
+
+      {/* What can be submitted today */}
+      <div
+        role="status"
+        style={{
+          padding: '12px clamp(16px, 2.5vw, 32px)',
+          fontSize: '13.5px',
+          fontWeight: 700,
+          backgroundColor: !submission.open ? '#F1F5F9' : submission.training ? '#FFFBEB' : '#F0FDF4',
+          color: !submission.open ? '#334155' : submission.training ? '#92400E' : '#15803D',
+          borderBottom: '1px solid var(--border-subtle)',
+        }}
+      >
+        {activeElection ? `${activeElection.name}. ` : ''}{submission.message}
+      </div>
+      {failedItems.length > 0 && (
+        <div role="alert" style={{ padding: '12px clamp(16px, 2.5vw, 32px)', fontSize: '13px', fontWeight: 600, backgroundColor: '#FEF2F2', color: '#B91C1C' }}>
+          {failedItems.length} saved item(s) not sent yet: {failedItems[0].error_message || 'waiting for connection'}
+        </div>
+      )}
 
       {/* Success Notification Banner */}
       {submittedSuccess && (
@@ -833,9 +675,6 @@ export function FieldAgentApp({
                 <span style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em' }}>
                   STATION DELIMITATION
                 </span>
-                <span className="badge badge-verified">
-                  ✓ Location Verified
-                </span>
               </div>
               <div style={{ fontSize: '15px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8 }}>
                 {activePu.name}
@@ -863,20 +702,10 @@ export function FieldAgentApp({
                       <span style={{ color: 'var(--text-muted)' }}>GPS Target:</span>
                       <div className="font-mono" style={{ fontSize: '12px', color: 'var(--text-primary)' }}>{puLatitude}, {puLongitude}</div>
                     </div>
-                    <div>
-                      <span style={{ color: 'var(--text-muted)' }}>Proximity Check:</span>
-                      <div style={{ color: 'var(--color-status-verified)', fontWeight: 700 }}>12m (Within PU)</div>
-                    </div>
                   </>
                 )}
               </div>
 
-              <div className="flex items-center justify-between" style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-                <span>Arrival Check-in:</span>
-                <span className="badge badge-verified" style={{ height: '22px' }}>
-                  ✓ 07:22 AM WAT
-                </span>
-              </div>
             </div>
 
             {/* Morning Attendance Biometric Selfie Card (Strictly Sealed & Immutable) */}
@@ -886,7 +715,7 @@ export function FieldAgentApp({
                   MORNING ATTENDANCE SELFIE
                 </span>
                 <span className={morningSelfieTaken ? 'badge badge-verified' : 'badge badge-critical'}>
-                  {morningSelfieTaken ? '✓ Verified 07:22 AM' : '⚠️ Action Required'}
+                  {morningSelfieTaken ? '✓ Done' : '⚠️ Action Required'}
                 </span>
               </div>
               <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)', marginTop: 8, marginBottom: 12 }}>
@@ -931,17 +760,17 @@ export function FieldAgentApp({
               </div>
               <div className="flex items-center gap-3">
                 <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--color-warm-surface)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--color-chocolate)' }}>
-                  FA
+                  {(supervisor?.name ?? '-').split(' ').map((w) => w[0]).slice(0, 2).join('')}
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    Mrs. Folake Adesina
+                    {supervisor?.name ?? 'Not assigned yet'}
                   </div>
                   <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    Ibadan North LGA Desk Supervisor
+                    {activeLga?.name} LGA Supervisor
                   </div>
                   <div className="font-mono" style={{ fontSize: '11.5px', color: 'var(--color-warm-brown)', marginTop: 2 }}>
-                    +234 802 444 5566
+                    {supervisor?.phone}
                   </div>
                 </div>
               </div>
@@ -1032,26 +861,6 @@ export function FieldAgentApp({
             {/* VIEW 1: OBSERVATION WORKSPACE */}
             {activeTab === 'workspace' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                {/* Voting Status Header */}
-                <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-                  <div className="flex items-center justify-between flex-wrap gap-2">
-                    <div>
-                      <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--color-mustard)', letterSpacing: '0.06em' }}>
-                        LIVE POLLING STATUS
-                      </div>
-                      <div style={{ fontSize: '1.25rem', fontWeight: 800, color: 'var(--text-primary)', marginTop: 2 }}>
-                        Accreditation &amp; Voting Ongoing
-                      </div>
-                      <div style={{ fontSize: '12.5px', color: 'var(--text-muted)', marginTop: 2 }}>
-                        Ad-hoc staff present • BVAS accreditation functioning normally • Peaceful environment
-                      </div>
-                    </div>
-                    <span className="badge badge-verified" style={{ height: '26px' }}>
-                      Status: Active
-                    </span>
-                  </div>
-                </div>
-
                 {/* Decluttered Section Cards pointing to dedicated views */}
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
                   <button
@@ -1330,7 +1139,16 @@ export function FieldAgentApp({
             {/* VIEW 2: GUIDED MOBILE RESULT WIZARD (FORM EC8A) */}
             {activeTab === 'results' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {!isChecklistComplete ? (
+                {!submission.open || (alreadySubmitted && !submittedReceipt) ? (
+                  <EmptyState
+                    title={submission.open ? 'Result already submitted' : 'Submissions are not open'}
+                    description={
+                      submission.open
+                        ? 'The result for your polling unit has been received. Contact your LGA Supervisor if it needs correcting.'
+                        : submission.message
+                    }
+                  />
+                ) : !isChecklistComplete ? (
                   <div className="card" style={{ padding: '24px 20px', textAlign: 'center', background: '#FFFBEB', border: '1.5px solid #FDE68A' }}>
                     <IconLock size={28} style={{ color: '#B45309', margin: '0 auto 10px' }} />
                     <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: '#92400E' }}>
@@ -1353,9 +1171,6 @@ export function FieldAgentApp({
                   activePu={activePu}
                   activeWard={activeWard}
                   activeLga={activeLga}
-                  assignedElections={assignedElections}
-                  selectedElectionId={activeElectionId}
-                  onSelectElectionId={setSelectedElectionId}
                   accreditedVoters={accreditedVoters}
                   setAccreditedVoters={setAccreditedVoters}
                   invalidVotes={invalidVotes}
@@ -1373,7 +1188,12 @@ export function FieldAgentApp({
                   isSubmitting={isSubmitting}
                   submittedReceipt={submittedReceipt}
                   onSubmit={handleResultSubmit}
-                  onCancel={() => setActiveTab('workspace')}
+                  onCancel={() => {
+                    setSubmittedReceipt(null);
+                    setActiveTab('workspace');
+                  }}
+                  submitError={submitError}
+                  training={submission.open && submission.training}
                   rejectionNotice={rejectionNotice}
                 />
                 )}
@@ -1385,7 +1205,7 @@ export function FieldAgentApp({
               <div className="animate-fade-in" style={{ borderRadius: 'var(--radius-lg)', overflow: 'hidden', border: '1px solid var(--border-default)' }}>
                 <CommsView
                   currentRole="FIELD_AGENT"
-                  currentUserId={DEMO_AGENT_ASSIGNMENT.agent_id}
+                  currentUserId={currentAgent.id}
                   onBackToDashboard={() => setActiveTab('workspace')}
                   isEmbedded
                 />
@@ -1401,7 +1221,7 @@ export function FieldAgentApp({
                       Local Device Submission Ledger
                     </h2>
                   </div>
-                  <span className="badge badge-neutral font-mono">PU 001 Agodi</span>
+                  <span className="badge badge-neutral font-mono">{activePu.code}</span>
                 </div>
 
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -1597,10 +1417,6 @@ export function FieldAgentApp({
                   />
                 </div>
 
-                <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)' }}>
-                  Coordinates: 7.4112° N, 3.9059° E (PU 001) • Certified satellite timestamped
-                </div>
-
                 <div className="flex justify-end gap-2 mt-2">
                   <button
                     type="button"
@@ -1760,7 +1576,7 @@ export function FieldAgentApp({
                 }}
               >
                 <p style={{ fontSize: '13px', color: 'var(--text-primary)', lineHeight: 1.5, margin: 0 }}>
-                  This will instantly alert Supervisor <strong>Mrs. Folake Adesina</strong> and the central <strong>Oyo Situation Room</strong> with your exact coordinates at <strong>PU 001 Agodi Post Office</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
+                  This will instantly alert Supervisor <strong>{supervisorName}</strong> and the central <strong>Oyo Situation Room</strong> about <strong>{activePu.name}</strong>. Use only for physical violence, voter intimidation, ballot snatching, or severe safety emergencies.
                 </p>
               </div>
 

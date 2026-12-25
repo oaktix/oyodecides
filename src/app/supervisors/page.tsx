@@ -21,7 +21,6 @@ export default function SupervisorsPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="SUPERVISOR"
-          onRoleChange={() => {}}
           activeViewTitle="Field Supervisors & Agent Telemetry"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

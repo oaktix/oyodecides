@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { VerificationBadge } from '@/components/public/VerificationBadge';
+import { TrainingBanner } from '@/components/common/TrainingBanner';
 import { PollingUnitInspectionModal } from '@/components/public/PollingUnitInspectionModal';
 import { CandidateStandingsTable } from '@/components/public/CandidateStandingsTable';
 import { PublicDeclarationBanner } from '@/components/public/PublicDeclarationBanner';
@@ -317,6 +318,7 @@ function ResultsExplorerContent() {
       }}
     >
       <PublicHeader />
+      <TrainingBanner electionId={GOVERNORSHIP_ELECTION_ID} />
 
       {electionTargetDate && (
         <div style={{ padding: '0 clamp(20px, 3vw, 40px) 20px 60px', marginBottom: 16 }}>

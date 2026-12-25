@@ -44,6 +44,8 @@ export interface WhatsAppAssistantInput {
   puName?: string;
   puCode?: string;
   lgaName?: string;
+  /** The polling unit is already known from the phone number */
+  puKnown?: boolean;
 }
 
 const SYSTEM_PROMPT = `You are the official OYO DECIDES Field Agent Assistant on WhatsApp for the Oyo State Election Monitoring Platform.
@@ -83,6 +85,9 @@ export async function runWhatsAppAssistant(
     `Current Step: ${input.step}`,
     input.puName ? `Polling Unit: ${input.puName} (${input.puCode || ''})` : null,
     input.lgaName ? `LGA: ${input.lgaName}` : null,
+    input.puKnown
+      ? 'The polling unit is already known from the phone number: NEVER ask for a PU code, and leave puCode null unless the user states one'
+      : null,
   ]
     .filter(Boolean)
     .join(' | ');

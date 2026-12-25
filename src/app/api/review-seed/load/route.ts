@@ -1,43 +1,16 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import type { Result } from '@/types';
+import { getElectionModes } from '@/lib/server/election-modes';
+import { readLegacyResults as readStoredResults, writeLegacyResults as writeStoredResults } from '@/lib/server/results-repo';
+import { denied, getSession, hasRole } from '@/lib/server/session';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
-
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
-
-const SETTINGS_KEY = 'live_submitted_results';
-
-async function readStoredResults(): Promise<Result[]> {
-  const { data, error } = await supabaseAdmin
-    .from('system_settings')
-    .select('value')
-    .eq('key', SETTINGS_KEY)
-    .maybeSingle();
-
-  if (error) throw error;
-  return Array.isArray(data?.value) ? (data.value as Result[]) : [];
-}
-
-async function writeStoredResults(results: Result[]): Promise<void> {
-  const { error } = await supabaseAdmin.from('system_settings').upsert(
-    {
-      key: SETTINGS_KEY,
-      value: results,
-      description: 'Live Form EC8A results submitted by Polling Unit Agents',
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' },
-  );
-  if (error) throw error;
-}
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getSession(request, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+
     const body = await request.json();
     const { action, results, replace = false } = body;
 
@@ -83,8 +56,11 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   try {
+    const session = await getSession(request, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+
     const existing = await readStoredResults();
     const filtered = existing.filter((r) => !r.id.startsWith('review-res-'));
     await writeStoredResults(filtered);

@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { PollingUnit, Ward, LGA } from '@/types';
-import { MOCK_PARTIES, PublicElectionEvent } from '@/data/oyo-data';
+import { MOCK_PARTIES } from '@/data/oyo-data';
 import { CameraUpload } from '@/components/common/CameraUpload';
 import {
   IconCamera,
@@ -25,15 +25,17 @@ export interface PuSubmissionReceipt {
   totalVotesCast: number;
   accreditedVoters: number;
   timestamp: string;
+  training?: boolean;
+  /** Saved on the phone, not yet received by the server */
+  queued?: boolean;
 }
 
 export interface PuMobileResultWizardProps {
   activePu: PollingUnit;
   activeWard?: Ward;
   activeLga?: LGA;
-  assignedElections?: PublicElectionEvent[];
-  selectedElectionId?: string;
-  onSelectElectionId?: (id: string) => void;
+  training?: boolean;
+  submitError?: string | null;
   accreditedVoters: number;
   setAccreditedVoters: (val: number) => void;
   invalidVotes: number;
@@ -67,9 +69,8 @@ export function PuMobileResultWizard({
   activePu,
   activeWard,
   activeLga,
-  assignedElections,
-  selectedElectionId,
-  onSelectElectionId,
+  training,
+  submitError,
   accreditedVoters,
   setAccreditedVoters,
   invalidVotes,
@@ -171,7 +172,7 @@ export function PuMobileResultWizard({
       >
         <div
           style={{
-            backgroundColor: '#15803D',
+            backgroundColor: submittedReceipt.queued ? '#B45309' : '#15803D',
             color: '#FFFFFF',
             padding: '28px 24px',
             textAlign: 'center',
@@ -192,10 +193,18 @@ export function PuMobileResultWizard({
             <IconCheckCircle size={32} />
           </div>
           <h3 style={{ margin: 0, fontSize: '20px', fontWeight: 800 }}>
-            Official Result Submitted!
+            {submittedReceipt.queued
+              ? 'Saved on your phone'
+              : submittedReceipt.training
+                ? 'Training Result Submitted'
+                : 'Official Result Submitted!'}
           </h3>
           <p style={{ margin: '6px 0 0 0', fontSize: '13px', opacity: 0.9 }}>
-            Your Form EC8A return, verification selfie, and vote tallies have been transmitted.
+            {submittedReceipt.queued
+              ? 'Not sent yet. It will be sent when you are back online. Keep this app open until the queue shows 0.'
+              : submittedReceipt.training
+                ? 'This was practice. It is not counted as a real result.'
+                : 'Your Form EC8A return, verification selfie, and vote tallies have been received.'}
           </p>
         </div>
 
@@ -215,7 +224,7 @@ export function PuMobileResultWizard({
             }}
           >
             <IconLock size={16} />
-            <span>Status: Queued for Situation Room Reviewer Certification</span>
+            <span>{submittedReceipt.queued ? 'Status: Waiting for connection' : 'Status: With the LGA Reviewer'}</span>
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, fontSize: '13px' }}>
@@ -458,52 +467,6 @@ export function PuMobileResultWizard({
 
       {/* 2. Wizard Content Body */}
       <div style={{ padding: '20px clamp(16px, 4vw, 28px)' }}>
-        {/* Election Type Selector — only shown when agent is assigned 2+ election types */}
-        {assignedElections && assignedElections.length > 1 && (
-          <div
-            style={{
-              marginBottom: 18,
-              padding: '12px 14px',
-              borderRadius: 12,
-              backgroundColor: '#FFFBEB',
-              border: '1px solid #FDE68A',
-            }}
-          >
-            <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: '#92400E', marginBottom: 8 }}>
-              Select Election Type for This Upload
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
-              {assignedElections.map((elec) => {
-                const isSelected = elec.id === selectedElectionId;
-                const typeLabel = elec.type === 'GOVERNORSHIP' ? 'Governorship' : 'Local Government';
-                return (
-                  <button
-                    key={elec.id}
-                    type="button"
-                    onClick={() => onSelectElectionId?.(elec.id)}
-                    style={{
-                      textAlign: 'left',
-                      padding: '10px 12px',
-                      borderRadius: 10,
-                      border: isSelected ? '2px solid #C99A27' : '1px solid #E5E0D5',
-                      backgroundColor: isSelected ? '#FFFFFF' : '#FAF8F2',
-                      cursor: 'pointer',
-                      boxShadow: isSelected ? '0 2px 8px rgba(201, 154, 39, 0.18)' : 'none',
-                    }}
-                  >
-                    <div style={{ fontSize: '12px', fontWeight: 800, color: isSelected ? '#B45309' : 'var(--text-muted)', textTransform: 'uppercase' }}>
-                      {typeLabel}
-                    </div>
-                    <div style={{ fontSize: '12.5px', fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
-                      {elec.name}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-        )}
-
         {/* ------------------------------------------------------------ */}
         {/* STEP 1: FORM EC8A PHOTO CAPTURE                             */}
         {/* ------------------------------------------------------------ */}
@@ -1303,8 +1266,14 @@ export function PuMobileResultWizard({
                 transition: 'all 0.15s ease',
               }}
             >
-              <span>{isSubmitting ? 'TRANSMITTING OFFICIAL RETURN...' : 'TRANSMIT OFFICIAL RESULT'}</span>
+              <span>{isSubmitting ? 'SENDING...' : training ? 'SEND TRAINING RESULT' : 'TRANSMIT OFFICIAL RESULT'}</span>
             </button>
+
+            {submitError && (
+              <div role="alert" style={{ padding: '12px 14px', borderRadius: 12, backgroundColor: '#FEF2F2', border: '1px solid #FECACA', fontSize: '13px', color: '#B91C1C', fontWeight: 600 }}>
+                Not submitted: {submitError}
+              </div>
+            )}
 
             {!ec8aPhotoUrl && (
               <div style={{ textAlign: 'center', fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>

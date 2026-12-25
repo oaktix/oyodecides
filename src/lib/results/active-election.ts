@@ -62,3 +62,101 @@ export function resultBelongsToElection(
 export function getElectionResultsHref(electionId: string): string {
   return isLgaElection(electionId) ? `/results/lga/${electionId}` : '/results';
 }
+
+// ─── Training / Live switches and submission dates ──────────────────────────────
+// Each scope has its own switch. Live submissions open at midnight (WAT) on election
+// day and close 48 hours later; training is open at any time.
+
+export type ElectionScope = 'lga' | 'governorship';
+export type ElectionMode = 'training' | 'live';
+export type ElectionModes = Record<ElectionScope, ElectionMode>;
+
+export const DEFAULT_ELECTION_MODES: ElectionModes = { lga: 'training', governorship: 'training' };
+
+const SUBMISSION_HOURS = 48;
+const ELECTION_DAYS: Record<ElectionScope, { opensAt: string; label: string }> = {
+  lga: { opensAt: '2026-12-29T00:00:00+01:00', label: 'Tuesday, 29 December 2026' },
+  governorship: { opensAt: '2027-02-06T00:00:00+01:00', label: 'Saturday, 6 February 2027' },
+};
+
+export function getElectionScope(electionId: string | null | undefined): ElectionScope {
+  return isLgaElection(electionId) ? 'lga' : 'governorship';
+}
+
+export function getElectionMode(electionId: string | null | undefined, modes: ElectionModes): ElectionMode {
+  return modes[getElectionScope(electionId)];
+}
+
+export function getSubmissionWindow(scope: ElectionScope): { opensAt: Date; closesAt: Date; label: string } {
+  const opensAt = new Date(ELECTION_DAYS[scope].opensAt);
+  return {
+    opensAt,
+    closesAt: new Date(opensAt.getTime() + SUBMISSION_HOURS * 60 * 60 * 1000),
+    label: ELECTION_DAYS[scope].label,
+  };
+}
+
+export type SubmissionStatus =
+  | (ElectionConfig & { open: true; training: boolean; message: string })
+  | { open: false; reason: 'NOT_REGISTERED' | 'NOT_OPEN_YET' | 'CLOSED'; message: string };
+
+/**
+ * The one election a polling unit can submit for right now. A live election on its election
+ * day always comes first and needs a registered agent. Otherwise the next election still in
+ * training is open for practice.
+ */
+export function getSubmissionStatus(
+  lgaId: string | null | undefined,
+  modes: ElectionModes,
+  registered: boolean,
+  now: Date = new Date(),
+): SubmissionStatus {
+  const lgaElectionId = lgaId ? LGA_ELECTION_IDS[lgaId] : undefined;
+  const configs: ElectionConfig[] = [
+    ...(lgaElectionId
+      ? [{ electionId: lgaElectionId, electionType: 'LOCAL_GOVERNMENT_CHAIRMANSHIP' as const }]
+      : []),
+    GOVERNORSHIP_CONFIG,
+  ];
+  const elections = configs.map((config) => {
+    const scope = getElectionScope(config.electionId);
+    return { config, scope, live: modes[scope] === 'live', window: getSubmissionWindow(scope) };
+  });
+  const title = (scope: ElectionScope) =>
+    scope === 'lga' ? 'Local Government election' : 'Governorship election';
+
+  const today = elections.find((e) => e.live && now >= e.window.opensAt && now < e.window.closesAt);
+  if (today && registered) {
+    return { ...today.config, open: true, training: false, message: `The ${title(today.scope)} is open for results.` };
+  }
+  if (today) {
+    return {
+      open: false,
+      reason: 'NOT_REGISTERED',
+      message: `The ${title(today.scope)} is live and this phone number is not registered to a polling unit. Please contact your LGA Supervisor.`,
+    };
+  }
+
+  const training = elections.filter((e) => !e.live);
+  const practice = training.find((e) => now < e.window.closesAt) ?? training[training.length - 1];
+  const nextLive = elections.find((e) => e.live && now < e.window.opensAt);
+  const nextMessage = nextLive ? `The ${title(nextLive.scope)} opens on ${nextLive.window.label}.` : '';
+  if (practice) {
+    return {
+      ...practice.config,
+      open: true,
+      training: true,
+      message: `Training mode: practice results for the ${title(practice.scope)} are not counted.${nextMessage ? ` ${nextMessage}` : ''}`,
+    };
+  }
+  if (!registered) {
+    return {
+      open: false,
+      reason: 'NOT_REGISTERED',
+      message: 'This phone number is not registered. Please contact your LGA Supervisor.',
+    };
+  }
+  return nextLive
+    ? { open: false, reason: 'NOT_OPEN_YET', message: nextMessage }
+    : { open: false, reason: 'CLOSED', message: 'Result submission has closed. Please contact your LGA Supervisor.' };
+}

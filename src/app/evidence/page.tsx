@@ -21,7 +21,6 @@ export default function EvidenceLedgerPage() {
       <main className="main-content" style={{ minHeight: '100dvh', background: 'var(--bg-canvas)' }}>
         <Header
           currentRole="REVIEWER"
-          onRoleChange={() => {}}
           activeViewTitle="Internal Audited Returns Ledger"
           onToggleSidebar={() => setIsSidebarOpen(prev => !prev)}
         />

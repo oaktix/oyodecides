@@ -1,7 +1,8 @@
 'use client';
 
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from 'react';
-import { getQueueCount, getPendingSubmissions, removeQueueItem, markItemStatus, clearAllQueue, QueuedItem } from '@/lib/offline/db';
+import { createContext, useContext, useEffect, useRef, useState, useCallback, type ReactNode } from 'react';
+import { getQueueCount, getPendingSubmissions, removeQueueItem, markItemStatus, QueuedItem } from '@/lib/offline/db';
+import { submitResult } from '@/lib/results/results-api';
 import { createClient } from '@/lib/supabase/client';
 
 interface ConnectivityContextType {
@@ -9,17 +10,27 @@ interface ConnectivityContextType {
   isSyncing: boolean;
   pendingCount: number;
   lastSyncedAt: string | null;
-  syncNow: () => Promise<void>;
+  /** Sends queued items. Resolves to the number still waiting. */
+  syncNow: () => Promise<number>;
   refreshQueueStats: () => Promise<void>;
   failedItems: QueuedItem[];
 }
+
+const TABLES: Record<Exclude<QueuedItem['type'], 'RESULT'>, string> = {
+  CHECK_IN: 'check_ins',
+  REPORT: 'reports',
+  INCIDENT: 'incidents',
+  EMERGENCY: 'emergencies',
+  MESSAGE: 'messages',
+  EVIDENCE: 'evidence',
+};
 
 const ConnectivityContext = createContext<ConnectivityContextType>({
   isOnline: true,
   isSyncing: false,
   pendingCount: 0,
   lastSyncedAt: null,
-  syncNow: async () => {},
+  syncNow: async () => 0,
   refreshQueueStats: async () => {},
   failedItems: [],
 });
@@ -27,6 +38,7 @@ const ConnectivityContext = createContext<ConnectivityContextType>({
 export function ConnectivityProvider({ children }: { children: ReactNode }) {
   const [isOnline, setIsOnline] = useState(true);
   const [isSyncing, setIsSyncing] = useState(false);
+  const syncingRef = useRef(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
   const [failedItems, setFailedItems] = useState<QueuedItem[]>([]);
@@ -44,64 +56,42 @@ export function ConnectivityProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  const syncNow = useCallback(async () => {
-    if (isSyncing) return;
+  // An item leaves the queue only after the server confirms it. Anything refused stays, with
+  // the reason, so an agent never believes a result was sent when it was not.
+  const syncNow = useCallback(async (): Promise<number> => {
+    if (syncingRef.current) return getQueueCount();
+    syncingRef.current = true;
     setIsSyncing(true);
     const supabase = createClient();
-
     try {
-      const pending = await getPendingSubmissions();
-      for (const item of pending) {
-        try {
-          let table = '';
-          switch (item.type) {
-            case 'CHECK_IN': table = 'check_ins'; break;
-            case 'REPORT': table = 'reports'; break;
-            case 'INCIDENT': table = 'incidents'; break;
-            case 'EMERGENCY': table = 'emergencies'; break;
-            case 'RESULT': table = 'results'; break;
-            case 'MESSAGE': table = 'messages'; break;
-            case 'EVIDENCE': table = 'evidence'; break;
-          }
-
-          if (table) {
-            try {
-              await supabase.from(table).upsert({
-                ...item.payload,
-                idempotency_key: item.idempotency_key,
-                sync_status: 'SYNCED',
-              }, { onConflict: 'idempotency_key' });
-            } catch (err) {
-              console.warn(`Supabase sync non-blocking error for ${table}:`, err);
-            }
-          }
-          await removeQueueItem(item.idempotency_key);
-        } catch {
-          await removeQueueItem(item.idempotency_key);
+      for (const item of await getPendingSubmissions()) {
+        let error: string | null = null;
+        if (item.type === 'RESULT') {
+          error = (await submitResult(item.payload)).error ?? null;
+        } else {
+          const outcome = await supabase
+            .from(TABLES[item.type])
+            .upsert(
+              { ...item.payload, idempotency_key: item.idempotency_key, sync_status: 'SYNCED' },
+              { onConflict: 'idempotency_key' },
+            );
+          error = outcome.error?.message ?? null;
         }
+        if (error) await markItemStatus(item.idempotency_key, 'FAILED', error);
+        else await removeQueueItem(item.idempotency_key);
       }
-
-      await clearAllQueue();
-      setPendingCount(0);
-      setFailedItems([]);
       setLastSyncedAt(new Date().toISOString());
-
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
-      }
     } catch (err) {
-      console.error('Offline sync batch error:', err);
-      await clearAllQueue();
-      setPendingCount(0);
-      if (typeof window !== 'undefined') {
-        window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
-      }
+      console.error('Offline sync error:', err);
     } finally {
+      syncingRef.current = false;
       setIsSyncing(false);
-      setPendingCount(0);
       await refreshQueueStats();
     }
-  }, [isSyncing, refreshQueueStats]);
+    const remaining = await getQueueCount();
+    if (remaining === 0) window.dispatchEvent(new CustomEvent('QUEUE_SYNCED'));
+    return remaining;
+  }, [refreshQueueStats]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;

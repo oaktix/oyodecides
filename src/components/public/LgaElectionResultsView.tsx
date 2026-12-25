@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
 import { VerificationBadge } from '@/components/public/VerificationBadge';
+import { TrainingBanner } from '@/components/common/TrainingBanner';
 import { PollingUnitInspectionModal } from '@/components/public/PollingUnitInspectionModal';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
 import { IconArrowLeft, IconChevronRight, IconSearch } from '@/components/common/Icons';
@@ -184,6 +185,7 @@ export function LgaElectionResultsView({ electionId, lgaId }: { electionId: stri
       }}
     >
       <PublicHeader />
+      <TrainingBanner electionId={electionId} />
 
       <main style={{ flex: 1, padding: 'clamp(20px, 3vw, 40px) 20px 60px' }}>
         <div style={{ maxWidth: 1200, margin: '0 auto', display: 'flex', flexDirection: 'column', gap: 24 }}>

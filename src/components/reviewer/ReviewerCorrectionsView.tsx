@@ -4,7 +4,6 @@ import React, { useState, useMemo } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import { CameraUpload } from '@/components/common/CameraUpload';
 import { EmptyState } from '@/components/common/EmptyState';
@@ -53,7 +52,7 @@ export function ReviewerCorrectionsView({
   assignedLgaId,
   assignedLgaName,
 }: ReviewerCorrectionsViewProps = {}) {
-  const { results, pollingUnits } = useElectionData();
+  const { results, pollingUnits, addResult } = useElectionData();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedResult, setSelectedResult] = useState<Result | null>(null);
@@ -162,41 +161,34 @@ export function ReviewerCorrectionsView({
         updated_at: new Date().toISOString(),
       } as unknown as Result;
 
-      await SupabaseDataService.submitResult({
-        id: correctedResult.id,
-        election_id: correctedResult.election_id,
-        polling_unit_id: correctedResult.polling_unit_id,
-        accredited_voters: correctedResult.accredited_voters ?? 0,
-        valid_votes: correctedResult.valid_votes ?? 0,
-        invalid_votes: correctedResult.invalid_votes ?? 0,
-        total_votes_cast: correctedResult.total_votes_cast ?? 0,
-        party_votes: formValues.party_votes,
-        result_sheet_url: formValues.ec8aUrl || undefined,
-        selfie_url: selectedResult.selfie_url || undefined,
-        morning_selfie_url: selectedResult.morning_selfie_url || undefined,
-        agent_id: selectedResult.agent_id,
-        polling_unit: selectedResult.polling_unit,
-        agent: selectedResult.agent,
-        source: 'WEBAPP',
-        agent_phone: selectedResult.agent_phone ?? undefined,
-        previous_revision_id: selectedResult.id,
-        revision_number: nextRevisionNumber,
+      const error = await addResult({
+        ...correctedResult,
+        entries: Object.entries(formValues.party_votes).map(([party_id, votes]) => ({
+          id: `${correctedResult.id}-${party_id}`,
+          result_id: correctedResult.id,
+          party_id,
+          candidate_id: '',
+          votes,
+          created_at: correctedResult.updated_at,
+        })),
       });
+      if (error) {
+        window.alert(`The correction was not saved: ${error}`);
+        setIsSaving(false);
+        return;
+      }
 
       broadcastLiveEvent('RESULT_CORRECTED', {
         resultId: correctedResult.id,
         originalResultId: selectedResult.id,
         timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
       });
-      broadcastLiveEvent('RESULTS_UPDATED', results);
 
       setCorrectionModalOpen(false);
       setSelectedResult(null);
       setFormValues(null);
       setIsSaving(false);
 
-      broadcastLiveEvent('RESULTS_UPDATED', results);
-      (() => {})();
     } catch (err) {
       console.error('Correction save error:', err);
       setIsSaving(false);

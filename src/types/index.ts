@@ -536,6 +536,8 @@ export type ResultSource = 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
 
 export interface Result {
   id: string;
+  /** Practice submission: stored apart from live results and never counted with them */
+  is_training?: boolean;
   idempotency_key: string;
   agent_id: string;
   election_id: string;

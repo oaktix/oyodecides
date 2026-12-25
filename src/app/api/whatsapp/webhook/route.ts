@@ -19,7 +19,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import crypto from 'crypto';
 import { v4 as uuidv4 } from 'uuid';
-import { createClient } from '@supabase/supabase-js';
 import { addIncomingResults } from '@/lib/results/server-store';
 import { sendWhatsApp } from '@/lib/numa/client';
 import {
@@ -27,14 +26,15 @@ import {
   type AiChatTurn,
   type WhatsAppAiStep,
 } from '@/lib/ai/openrouter';
-import {
-  OYO_LGAS,
-  OYO_WARDS,
-  OYO_POLLING_UNITS,
-  MOCK_PARTIES,
-} from '@/data/oyo-data';
+import { OYO_LGAS, MOCK_PARTIES } from '@/data/oyo-data';
 import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
-import { getElectionForLga, normalizeElectionId, type ElectionConfig } from '@/lib/results/active-election';
+import { getSubmissionStatus, type ElectionConfig } from '@/lib/results/active-election';
+import { phoneKey as toPhoneKey } from '@/lib/phone';
+import { findAccountByPhone, findPollingUnitByCode, puById } from '@/lib/server/accounts';
+import { electionNow, getElectionModes } from '@/lib/server/election-modes';
+import { getStoredResult, needsCorrection, saveResult } from '@/lib/server/results-repo';
+import { hasTraining } from '@/lib/server/session';
+import { getSetting, setSetting } from '@/lib/server/settings-store';
 import type {
   Result,
   ResultEntry,
@@ -44,19 +44,13 @@ import type {
   ResultSource,
 } from '@/types';
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
-
-const SESSIONS_KEY = 'whatsapp_submission_sessions';
-const RESULTS_KEY = 'live_submitted_results';
-
 type WhatsAppStep = WhatsAppAiStep;
 
 interface WhatsAppSession {
   phone: string;
   step: WhatsAppStep;
+  /** Practice session: the agent types a PU code and the result is not counted */
+  training: boolean;
   history?: AiChatTurn[];
   morningSelfieUrl?: string;
   checklistConfirmedAt?: string;
@@ -150,34 +144,16 @@ function verifyNumaSignature(req: NextRequest, rawBodyText: string): boolean {
 
 // ─── Session Store Helpers (Supabase system_settings) ─────────────────────────
 
-async function loadSessions(): Promise<Record<string, WhatsAppSession>> {
-  try {
-    const { data } = await supabaseAdmin
-      .from('system_settings')
-      .select('value')
-      .eq('key', SESSIONS_KEY)
-      .maybeSingle();
-    if (data && data.value && typeof data.value === 'object' && !Array.isArray(data.value)) {
-      return data.value as Record<string, WhatsAppSession>;
-    }
-  } catch (err) {
-    console.warn('[WhatsApp Webhook] Failed to load sessions:', err);
-  }
-  return {};
+// One row per phone, so agents submitting at the same moment cannot overwrite each other.
+
+const sessionKey = (phone: string) => `wa-session:${phone}`;
+
+async function loadSession(phone: string): Promise<WhatsAppSession | null> {
+  return getSetting<WhatsAppSession>(sessionKey(phone));
 }
 
-async function saveSession(phoneKey: string, session: WhatsAppSession): Promise<void> {
-  const sessions = await loadSessions();
-  sessions[phoneKey] = session;
-  await supabaseAdmin.from('system_settings').upsert(
-    {
-      key: SESSIONS_KEY,
-      value: sessions,
-      description: 'WhatsApp sequential verification & result submission session states',
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' },
-  );
+async function saveSession(phone: string, session: WhatsAppSession): Promise<void> {
+  await setSetting(sessionKey(phone), session);
 }
 
 // ─── Message Text Parser ───────────────────────────────────────────────────────
@@ -262,27 +238,21 @@ function isElectionMessage(messageText: string, mediaUrl: string | null, trigger
   return false;
 }
 
-function noActiveElectionReply(lgaName: string): string {
-  return (
-    `⛔ *OYO DECIDES* — There is no active election in your LGA (*${lgaName}*).\n\n` +
-    `Only *Ibadan North* and *Saki East* are voting in the current Local Government elections, so this result was not accepted.\n\n` +
-    `If the PU code was wrong, please check it and re-send your results.`
-  );
-}
-
-async function sendResultsInstructionsAndTemplate(senderPhone: string) {
+async function sendResultsInstructionsAndTemplate(senderPhone: string, session: WhatsAppSession) {
+  const known = !session.training;
   await sendWhatsApp(
     senderPhone,
     `✅ *Checklist Confirmed — Ready for Result Submission*\n\n` +
     `When polls close, submit in *3 steps*:\n` +
-    `*Step 3:* Copy the template below (or reply conversationally with your PU code, BVAS, party votes & rejected count) — numbers only first.\n` +
+    `*Step 3:* Copy the template below (or reply conversationally with your ${known ? '' : 'PU code, '}BVAS, party votes & rejected count) — numbers only first.\n` +
+    (known ? `📍 Results will be recorded for *${session.puName}* (${session.puCode}), ${session.lgaName}.\n` : '') +
     `*Step 4:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
     `*Step 5:* Finally, send your *closing verification selfie* to lock and submit.`,
   );
 
   await sendWhatsApp(
     senderPhone,
-    `RESULTS\nPU: 30-01-01-001\nBVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
+    `RESULTS\n${known ? '' : 'PU: 30-01-01-001\n'}BVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
   );
 }
 
@@ -329,21 +299,71 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, skipped: true, reason: 'group_or_broadcast_ignored' });
   }
 
-  const phoneKey = senderPhone.replace(/\D/g, '') || senderPhone;
+  const phoneKey = toPhoneKey(senderPhone) ?? senderPhone;
   const triggerCodeword = (process.env.WHATSAPP_TRIGGER_CODEWORD || 'OYODECIDES').trim();
   const escapedCodeword = triggerCodeword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const hasTriggerCodeword = new RegExp(`(?:^|\\s|#)${escapedCodeword}(?:\\b|\\s|$)`, 'i').test(messageText);
 
-  const sessions = await loadSessions();
-  const existingSession = sessions[phoneKey];
+  let existingSession = await loadSession(phoneKey);
+  const notStarted = () =>
+    NextResponse.json({ received: true, skipped: true, reason: 'no_trigger_codeword' });
 
   // ── GATE: Ignore all unrelated messages unless session is active or codeword is used ──
-  if (!existingSession && !hasTriggerCodeword) {
-    return NextResponse.json({
-      received: true,
-      skipped: true,
-      reason: 'no_trigger_codeword',
-    });
+  if (!existingSession && !hasTriggerCodeword) return notStarted();
+
+  // ── WHO IS THIS, AND WHAT CAN THEY SUBMIT TODAY? ───────────────────────────
+  // Live: the phone number decides the polling unit. Training: anyone can practise by PU code.
+  const [modes, found] = await Promise.all([getElectionModes(), findAccountByPhone(senderPhone)]);
+  const now = electionNow();
+  const agent = found?.registered && found.account.role === 'FIELD_AGENT' ? found.account : null;
+  const agentPu = agent ? puById.get(agent.assigned_polling_unit_id ?? '') : undefined;
+  const status = agentPu
+    ? getSubmissionStatus(agentPu.lga_id, modes, true, now)
+    : hasTraining(modes)
+      ? null
+      : getSubmissionStatus(null, modes, false, now);
+
+  if (status && !status.open) {
+    if (hasTriggerCodeword) await sendWhatsApp(senderPhone, `ℹ️ *OYO DECIDES* — ${status.message}`);
+    return NextResponse.json({ received: true, action: 'not_open', reason: status.reason });
+  }
+
+  const live = status && !status.training && agentPu ? { status, pu: agentPu } : null;
+  // What a new session starts with
+  const context = live
+    ? {
+        training: false,
+        election: { electionId: live.status.electionId, electionType: live.status.electionType },
+        puId: live.pu.id,
+        puName: live.pu.name,
+        puCode: live.pu.delimitation_code || live.pu.code || live.pu.id,
+        lgaId: live.pu.lga_id,
+        lgaName: OYO_LGAS.find((l) => l.id === live.pu.lga_id)?.name ?? 'Oyo State',
+      }
+    : { training: true };
+
+  // A session belongs to one election, mode and polling unit. If any of them has changed
+  // since (new election day, training switched to live, agent reassigned), start again.
+  if (existingSession) {
+    const sameContext = live
+      ? existingSession.training === false &&
+        existingSession.election?.electionId === live.status.electionId &&
+        existingSession.puId === live.pu.id
+      : existingSession.training === true;
+    if (!sameContext) existingSession = null;
+    if (!existingSession && !hasTriggerCodeword) return notStarted();
+  }
+
+  // A reviewer asked for a correction: reopen the results step for this polling unit
+  if (existingSession?.step === 'LOCKED' && live) {
+    const stored = await getStoredResult(live.status.electionId, live.pu.id, false);
+    if (stored && needsCorrection(stored)) {
+      existingSession = { ...existingSession, step: 'AWAITING_RESULTS', votes: undefined, ec8aUrl: undefined };
+    }
+  }
+  // Practice can be repeated as often as needed
+  if (existingSession?.step === 'LOCKED' && existingSession.training && hasTriggerCodeword) {
+    existingSession = null;
   }
 
   // ── ORDINARY MESSAGE FILTER: Ignore personal chat during an active session ──
@@ -368,7 +388,9 @@ export async function POST(req: NextRequest) {
       senderPhone,
       `🔒 *OYO DECIDES — Communication Line Closed*\n\n` +
       `Your submission for *${existingSession.puName}* (${existingSession.puCode}) has already been finalized and locked (Ref: \`${existingSession.resultId}\`).\n\n` +
-      `You can no longer message this number to change results. Contact your LGA Supervisor if an official audit is required.`,
+      (existingSession.training
+        ? `This was a *training* submission. Send *${triggerCodeword}* to practise again.`
+        : `You can no longer message this number to change results. Contact your LGA Supervisor if an official audit is required.`),
     );
     return NextResponse.json({ received: true, action: 'locked_rejected' });
   }
@@ -378,6 +400,7 @@ export async function POST(req: NextRequest) {
     if (mediaUrl) {
       await saveSession(phoneKey, {
         phone: senderPhone,
+        ...context,
         step: 'AWAITING_CHECKLIST',
         morningSelfieUrl: mediaUrl,
         history: appendHistory(existingSession?.history, '[Morning Selfie Photo]', 'Morning selfie verified; sent checklist.'),
@@ -399,14 +422,19 @@ export async function POST(req: NextRequest) {
         })
       : null;
 
+    const heading = live
+      ? `📍 *${agent?.name}* — ${context.puName} (${context.puCode}), ${context.lgaName}\n\n`
+      : `🎓 *TRAINING MODE* — practice only, results are not counted.\n\n`;
     const reply =
-      ai?.replyText ||
+      heading +
+      (ai?.replyText ||
       `👋 *Welcome to OYO DECIDES Field Agent Portal*\n\n` +
         `🤳 *Step 1 — Mandatory Morning Attendance Selfie:*\n` +
-        `Before you can check in or submit any results today, please take and send a clear *live morning selfie* at your Polling Unit.`;
+        `Before you can check in or submit any results today, please take and send a clear *live morning selfie* at your Polling Unit.`);
 
     await saveSession(phoneKey, {
       phone: senderPhone,
+      ...context,
       step: 'AWAITING_MORNING_SELFIE',
       history: appendHistory(existingSession?.history, messageText, reply),
       updatedAt: new Date().toISOString(),
@@ -437,7 +465,7 @@ export async function POST(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
 
-      await sendResultsInstructionsAndTemplate(senderPhone);
+      await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
       return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
     }
 
@@ -547,43 +575,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, action: 'awaiting_selfie_reminder', ai: Boolean(ai) });
     }
 
-    const matchedPu = OYO_POLLING_UNITS.find((p) => p.id === existingSession.puId);
-    const matchedWard = matchedPu ? OYO_WARDS.find((w) => w.id === matchedPu.ward_id) : undefined;
-    const matchedLga = matchedPu
-      ? OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id))
-      : undefined;
+    const matchedPu = puById.get(existingSession.puId ?? '');
+    const activeElection = existingSession.election;
 
-    let agentId = `whatsapp-agent-${phoneKey}`;
-    let agentProfile: { id: string; full_name: string } | null = null;
-    try {
-      const { data: profile } = await supabaseAdmin
-        .from('profiles')
-        .select('id, full_name, phone')
-        .eq('phone', senderPhone)
-        .maybeSingle();
-      if (profile) {
-        agentId = profile.id;
-        agentProfile = profile;
-      }
-    } catch (lookupErr) {
-      console.warn('[WhatsApp Webhook] Could not look up agent by phone:', lookupErr);
-    }
-
-    // Fixed when the results were accepted; sessions started before that field existed
-    // fall back to the polling unit's LGA.
-    const activeElection =
-      existingSession.election ?? getElectionForLga(matchedLga?.id ?? existingSession.lgaId);
-    if (!activeElection) {
-      const reply = noActiveElectionReply(existingSession.lgaName || 'Oyo State');
-      await saveSession(phoneKey, {
-        ...existingSession,
-        step: 'AWAITING_RESULTS',
-        history: appendHistory(existingSession.history, '[Closing Selfie]', reply),
-        updatedAt: new Date().toISOString(),
-      });
+    // A practice session can outlast its election (for example when it is switched to live)
+    const practice = existingSession.training
+      ? getSubmissionStatus(matchedPu?.lga_id, modes, false, now)
+      : null;
+    const stillValid =
+      matchedPu && activeElection &&
+      (!practice || (practice.open && practice.training && practice.electionId === activeElection.electionId));
+    if (!stillValid) {
+      const reply = `ℹ️ *OYO DECIDES* — This practice session has ended because the election mode changed. It was not submitted.\n\nSend *${triggerCodeword}* to start again.`;
+      await saveSession(phoneKey, { phone: senderPhone, ...context, step: 'AWAITING_MORNING_SELFIE', updatedAt: new Date().toISOString() });
       await sendWhatsApp(senderPhone, reply);
-      return NextResponse.json({ received: true, action: 'no_active_election' });
+      return NextResponse.json({ received: true, action: 'mode_changed' });
     }
+
+    const agentId = agent?.id ?? `trainee-${phoneKey}`;
+    const agentName = agent?.name ?? null;
     const authoritativeCandidates = getCandidatesForElectionType(activeElection.electionType, {
       electionId: activeElection.electionId,
     });
@@ -630,18 +640,11 @@ export async function POST(req: NextRequest) {
       } as ResultEntry;
     });
 
-    const puWithLga: PollingUnit | undefined = matchedPu
-      ? {
-          ...matchedPu,
-          lga_id: matchedLga?.id ?? matchedPu.lga_id,
-          ward_id: matchedWard?.id ?? matchedPu.ward_id,
-        }
-      : undefined;
-
-    const idempotencyKey = `whatsapp-${senderPhone}-${existingSession.puId}-${messageId}`;
+    const idempotencyKey = `whatsapp-${messageId}`;
 
     const resultRecord: Result = {
       id: resultId,
+      is_training: existingSession.training,
       idempotency_key: idempotencyKey,
       agent_id: agentId,
       election_id: activeElection.electionId,
@@ -671,10 +674,9 @@ export async function POST(req: NextRequest) {
       is_consistent_with_other_agents: null,
       ai_analysis: {
         source_platform: 'WhatsApp (via Numa 5-Step + AI)',
-        message_id: messageId,
         bvas_accredited_check: `PASS: ${bvas} accredited voters`,
         math_audit: `${validVotes} valid + ${invalidVotes} invalid = ${totalVotesCast} total`,
-        agent_name: agentProfile?.full_name ?? null,
+        agent_name: agentName,
         routed_lga: existingSession.lgaName,
       },
       reviewer_notes: null,
@@ -688,41 +690,36 @@ export async function POST(req: NextRequest) {
       sync_status: 'SYNCED',
       created_at: receivedAt,
       updated_at: new Date().toISOString(),
-      polling_unit: puWithLga,
+      polling_unit: matchedPu,
       entries,
     };
 
+    let outcome;
     try {
-      const { data: currentData } = await supabaseAdmin
-        .from('system_settings')
-        .select('value')
-        .eq('key', RESULTS_KEY)
-        .maybeSingle();
-
-      const existing: Result[] = Array.isArray(currentData?.value) ? currentData.value : [];
-      const updatedList = [
-        resultRecord,
-        ...existing.filter(
-          (r) =>
-            r.polling_unit_id !== existingSession.puId ||
-            normalizeElectionId(r.election_id) !== activeElection.electionId,
-        ),
-      ];
-
-      await supabaseAdmin.from('system_settings').upsert(
-        {
-          key: RESULTS_KEY,
-          value: updatedList,
-          description: 'Live Form EC8A results submitted by Polling Unit Agents',
-          updated_at: new Date().toISOString(),
-        },
-        { onConflict: 'key' },
-      );
+      outcome = await saveResult(resultRecord, { overwrite: existingSession.training });
     } catch (dbErr) {
-      console.warn('[WhatsApp Webhook] Supabase persistence error:', dbErr);
+      console.error('[WhatsApp Webhook] Could not save result:', dbErr);
+      await sendWhatsApp(
+        senderPhone,
+        `⚠️ *OYO DECIDES* — We could not save your result just now. Your figures are kept. Please send your *closing selfie* again in a minute to finish.`,
+      );
+      return NextResponse.json({ received: true, action: 'save_failed' });
+    }
+    if (outcome.conflict) {
+      await saveSession(phoneKey, {
+        ...existingSession,
+        step: 'LOCKED',
+        resultId: outcome.conflict.id,
+        updatedAt: new Date().toISOString(),
+      });
+      await sendWhatsApp(
+        senderPhone,
+        `🔒 *OYO DECIDES* — A result has already been submitted for *${existingSession.puName}* (${existingSession.puCode}), so this one was not recorded. Please contact your LGA Supervisor if it needs correcting.`,
+      );
+      return NextResponse.json({ received: true, action: 'already_submitted' });
     }
 
-    addIncomingResults([resultRecord]);
+    addIncomingResults([outcome.saved]);
 
     await saveSession(phoneKey, {
       ...existingSession,
@@ -734,13 +731,17 @@ export async function POST(req: NextRequest) {
 
     await sendWhatsApp(
       senderPhone,
-      `✅ *SUBMISSION COMPLETE & LOCKED — OYO DECIDES*\n\n` +
+      (existingSession.training
+        ? `🎓 *TRAINING SUBMISSION COMPLETE — OYO DECIDES*\n_This was practice and is not counted._\n\n`
+        : `✅ *SUBMISSION COMPLETE & LOCKED — OYO DECIDES*\n\n`) +
       `*Polling Unit:* ${existingSession.puName} (${existingSession.puCode})\n` +
       `*Routed LGA Desk:* ${existingSession.lgaName}\n` +
       `*Reference ID:* \`${resultId}\`\n` +
       `*Total Votes:* ${totalVotesCast} (BVAS: ${bvas})\n\n` +
       `Your Morning Selfie, Checklist, Results, Form EC8A photo, and Closing Verification Selfie have been received and routed to your LGA Reviewer.\n\n` +
-      `🔒 *This communication line is now cut.* You can no longer message this number to change results.`,
+      (existingSession.training
+        ? `Send *${triggerCodeword}* to practise again.`
+        : `🔒 *This communication line is now closed for this election.* You can no longer message this number to change results.`),
     );
 
     return NextResponse.json({
@@ -753,7 +754,9 @@ export async function POST(req: NextRequest) {
   }
 
   // ── STEP 3: AWAITING RESULTS FIRST (Structured OR Conversational AI) ─────────
-  const isStructuredSubmission = /\bRESULTS?\b/i.test(messageText) && /\bPU\s*:/i.test(messageText);
+  const isStructuredSubmission =
+    /\bRESULTS?\b/i.test(messageText) &&
+    (live ? /\bBVAS\s*:/i.test(messageText) : /\bPU\s*:/i.test(messageText));
   let parsed: ParsedSubmission | null = isStructuredSubmission ? parseSubmissionText(messageText) : null;
 
   if (!isStructuredSubmission) {
@@ -762,12 +765,14 @@ export async function POST(req: NextRequest) {
           step: 'AWAITING_RESULTS',
           messageText,
           history: existingSession.history,
+          ...(live ? { puName: context.puName, puCode: context.puCode, lgaName: context.lgaName, puKnown: true } : {}),
         })
       : null;
 
     if (
       ai?.intent === 'SUBMIT_RESULTS' &&
-      ai.extractedSubmission?.puCode &&
+      ai.extractedSubmission &&
+      (live || ai.extractedSubmission.puCode) &&
       Array.isArray(ai.extractedSubmission.votes) &&
       ai.extractedSubmission.votes.length > 0
     ) {
@@ -788,9 +793,20 @@ export async function POST(req: NextRequest) {
       await sendWhatsApp(senderPhone, ai.replyText);
       return NextResponse.json({ received: true, action: 'ai_replied_awaiting_results' });
     } else {
-      await sendResultsInstructionsAndTemplate(senderPhone);
+      await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
       return NextResponse.json({ received: true, action: 'template_sent' });
     }
+  }
+
+  if (parsed && live) {
+    // The phone number already identifies the polling unit; a different code is a mistake
+    const typed = parsed.puCode ? findPollingUnitByCode(parsed.puCode) : live.pu;
+    if (typed?.id !== live.pu.id) {
+      const reply = `❌ *OYO DECIDES* — This phone number is assigned to *${context.puName}* (${context.puCode}), so you can only submit for that polling unit.\n\nPlease re-send your results without the PU line.`;
+      await sendWhatsApp(senderPhone, reply);
+      return NextResponse.json({ received: true, action: 'wrong_pu' });
+    }
+    parsed = { ...parsed, puCode: context.puCode ?? live.pu.id };
   }
 
   if (!parsed || !parsed.puCode) {
@@ -815,12 +831,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'missing_votes' });
   }
 
-  const normalizedPuCode = parsed.puCode.replace(/[\s_]/g, '-').toLowerCase();
-  const matchedPu: PollingUnit | undefined = OYO_POLLING_UNITS.find(
-    (p) =>
-      p.delimitation_code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode ||
-      p.code?.toLowerCase().replace(/[\s_]/g, '-') === normalizedPuCode,
-  );
+  const matchedPu: PollingUnit | undefined = live?.pu ?? findPollingUnitByCode(parsed.puCode);
 
   if (!matchedPu) {
     const reply =
@@ -835,21 +846,15 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'unknown_pu' });
   }
 
-  const matchedWard = OYO_WARDS.find((w) => w.id === matchedPu.ward_id);
-  const matchedLga = OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id));
+  const matchedLga = OYO_LGAS.find((l) => l.id === matchedPu.lga_id);
 
-  // The election follows the polling unit's LGA; other LGAs are rejected during the LGA elections
-  const election = getElectionForLga(matchedLga?.id ?? matchedPu.lga_id);
-  if (!election) {
-    const reply = noActiveElectionReply(matchedLga?.name ?? 'Oyo State');
-    await saveSession(phoneKey, {
-      ...existingSession,
-      history: appendHistory(existingSession.history, messageText, reply),
-      updatedAt: new Date().toISOString(),
-    });
-    await sendWhatsApp(senderPhone, reply);
-    return NextResponse.json({ received: true, action: 'no_active_election', lga: matchedLga?.name });
+  // The election follows the polling unit's LGA. Practice stops where a live election is open.
+  const current = live?.status ?? getSubmissionStatus(matchedPu.lga_id, modes, false, now);
+  if (!current.open || (!live && !current.training)) {
+    await sendWhatsApp(senderPhone, `⛔ *OYO DECIDES* — ${current.message}`);
+    return NextResponse.json({ received: true, action: 'practice_not_available', lga: matchedLga?.name });
   }
+  const election: ElectionConfig = { electionId: current.electionId, electionType: current.electionType };
 
   // Deterministic math accuracy validation (AI cannot bypass)
   const validVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);

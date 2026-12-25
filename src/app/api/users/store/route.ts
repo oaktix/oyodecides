@@ -1,83 +1,72 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@supabase/supabase-js';
 import type { DemoAccount } from '@/data/oyo-data';
+import {
+  coversLga,
+  deleteAccount,
+  listAgents,
+  listStaff,
+  saveAgent,
+  saveStaff,
+  withoutPassword,
+} from '@/lib/server/accounts';
+import { getElectionModes } from '@/lib/server/election-modes';
+import { NO_STORE, denied, getSession, hasRole } from '@/lib/server/session';
 
-const supabaseAdmin = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
-);
+export const dynamic = 'force-dynamic';
 
-const USERS_KEY = 'live_user_accounts';
-
-async function readUsers(): Promise<DemoAccount[]> {
-  const { data, error } = await supabaseAdmin
-    .from('system_settings')
-    .select('value')
-    .eq('key', USERS_KEY)
-    .maybeSingle();
-
-  if (error) throw error;
-  return Array.isArray(data?.value) ? (data.value as DemoAccount[]) : [];
-}
-
-async function writeUsers(users: DemoAccount[]): Promise<void> {
-  const { error } = await supabaseAdmin.from('system_settings').upsert(
-    {
-      key: USERS_KEY,
-      value: users,
-      description: 'Live accredited staff, reviewer, and polling unit agent accounts',
-      updated_at: new Date().toISOString(),
-    },
-    { onConflict: 'key' },
-  );
-  if (error) throw error;
-}
-
-export async function GET() {
+/** Accounts with phone numbers: everyone for admin and situation room, own LGA for other staff. */
+export async function GET(request: NextRequest) {
   try {
-    const users = await readUsers();
-    const safeUsers = users.map(({ password: _p, ...rest }) => {
-      void _p;
-      return rest;
-    });
-    return NextResponse.json({ users: safeUsers });
+    const session = await getSession(request, await getElectionModes());
+    if (!session || session.account.role === 'FIELD_AGENT') return denied(session);
+
+    const seesAll = session.account.role === 'SUPER_ADMIN' || session.account.role === 'OWNER';
+    const users = [...(await listStaff()), ...(await listAgents())].filter(
+      (u) =>
+        u.id === session.account.id ||
+        seesAll ||
+        (u.role !== 'SUPER_ADMIN' && u.role !== 'OWNER' && coversLga(session.account, u.assigned_lga_id)),
+    );
+    return NextResponse.json({ users: users.map(withoutPassword) }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/users/store] GET error:', err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return NextResponse.json({ error: 'Accounts are temporarily unavailable.' }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getSession(request, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+
     const body = await request.json();
-    const existing = await readUsers();
+    let error: string | null | undefined = 'Invalid action';
+    let needsReplace = false;
 
     if (body?.action === 'upsert' && body?.user) {
-      const incoming = body.user as DemoAccount;
-      const idx = existing.findIndex((u) => u.id === incoming.id);
-      const next = [...existing];
-      if (idx >= 0) {
-        next[idx] = {
-          ...existing[idx],
-          ...incoming,
-          password: incoming.password || existing[idx].password,
-        };
+      const user = body.user as DemoAccount;
+      if (user.role === 'FIELD_AGENT') {
+        const outcome = await saveAgent({
+          name: user.name || '',
+          phone: user.phone || '',
+          puId: user.assigned_polling_unit_id || '',
+          previousId: user.id,
+          replace: Boolean(body.replace),
+        });
+        error = outcome.error;
+        needsReplace = Boolean(outcome.needsReplace);
       } else {
-        next.push(incoming);
+        error = await saveStaff(withoutPassword(user));
       }
-      await writeUsers(next);
-      return NextResponse.json({ ok: true, total: next.length });
+    } else if (body?.action === 'delete' && body?.id) {
+      error = body.id === session.account.id ? 'You cannot delete your own account.' : await deleteAccount(String(body.id));
     }
 
-    if (body?.action === 'delete' && body?.id) {
-      const next = existing.filter((u) => u.id !== body.id);
-      await writeUsers(next);
-      return NextResponse.json({ ok: true, total: next.length });
-    }
-
-    return NextResponse.json({ error: 'Invalid action' }, { status: 400 });
+    return error
+      ? NextResponse.json({ error, needsReplace }, { status: 422, headers: NO_STORE })
+      : NextResponse.json({ ok: true }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/users/store] POST error:', err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return NextResponse.json({ error: 'The account could not be saved. Please try again.' }, { status: 500 });
   }
 }

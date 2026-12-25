@@ -1,0 +1,242 @@
+'use client';
+
+import React, { useMemo, useState } from 'react';
+import { useElectionData } from '@/contexts/ElectionDataContext';
+import { OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { isUsablePhone } from '@/lib/phone';
+import {
+  LGA_ELECTION_IDS,
+  getSubmissionWindow,
+  type ElectionMode,
+  type ElectionScope,
+} from '@/lib/results/active-election';
+
+interface ImportReport {
+  valid: number;
+  added: number;
+  replaced: number;
+  errors: Array<{ line: number; message: string }>;
+}
+
+const SCOPES: Array<{ scope: ElectionScope; title: string; lgaIds: string[] }> = [
+  { scope: 'lga', title: 'LGA elections (Ibadan North, Saki East)', lgaIds: Object.keys(LGA_ELECTION_IDS) },
+  { scope: 'governorship', title: 'Governorship election', lgaIds: OYO_LGAS.map((l) => l.id) },
+];
+const PUS_BY_LGA = new Map(
+  OYO_LGAS.map((l) => [l.id, OYO_POLLING_UNITS.filter((p) => p.lga_id === l.id).length]),
+);
+const CARD: React.CSSProperties = { padding: 20 };
+const HEADING: React.CSSProperties = { fontSize: '1.05rem', fontWeight: 800, margin: 0 };
+const NOTE: React.CSSProperties = { fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' };
+
+/** Training/Live switches and the list of agents attached to polling units. */
+export function AgentRosterPanel() {
+  const { users, modes, setModes, refreshUsers, refreshResults } = useElectionData();
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
+  const [csv, setCsv] = useState<{ name: string; text: string; report: ImportReport } | null>(null);
+
+  const agentsByLga = useMemo(() => {
+    const counts = new Map<string, number>();
+    users
+      .filter((u) => u.role === 'FIELD_AGENT' && u.assigned_polling_unit_id)
+      .forEach((u) => counts.set(u.assigned_lga_id!, (counts.get(u.assigned_lga_id!) ?? 0) + 1));
+    return counts;
+  }, [users]);
+  const staffWithoutPhone = users.filter((u) => u.role !== 'FIELD_AGENT' && !isUsablePhone(u.phone));
+
+  const coverage = (lgaIds: string[]) => ({
+    assigned: lgaIds.reduce((sum, id) => sum + (agentsByLga.get(id) ?? 0), 0),
+    total: lgaIds.reduce((sum, id) => sum + (PUS_BY_LGA.get(id) ?? 0), 0),
+  });
+
+  const post = async (url: string, body: unknown) => {
+    setBusy(true);
+    setMessage(null);
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (res.ok) return json;
+      setMessage({ text: json.error || 'Something went wrong. Please try again.', isError: true });
+    } catch {
+      setMessage({ text: 'No connection. Please try again.', isError: true });
+    } finally {
+      setBusy(false);
+    }
+    return null;
+  };
+
+  const switchMode = async (scope: ElectionScope, title: string, lgaIds: string[], mode: ElectionMode) => {
+    const { assigned, total } = coverage(lgaIds);
+    const question =
+      mode === 'live'
+        ? `Switch ${title} to LIVE?\n\n` +
+          `• ${assigned.toLocaleString()} of ${total.toLocaleString()} polling units have an agent. The rest can only be entered by a reviewer.\n` +
+          (staffWithoutPhone.length > 0 ? `• ${staffWithoutPhone.length} staff account(s) have no valid phone number and cannot sign in.\n` : '') +
+          `• Submissions open on ${getSubmissionWindow(scope).label}, for registered phone numbers only.\n` +
+          `• Training results will be hidden and never counted.`
+        : `Switch ${title} back to TRAINING?\n\nLive results are kept but hidden from every page until you switch to Live again. Agents will only be able to practise.`;
+    if (!window.confirm(question)) return;
+    const json = await post('/api/election-mode', { scope, mode });
+    if (!json) return;
+    setModes(json.modes);
+    setMessage({ text: `${title} is now in ${mode === 'live' ? 'Live' : 'Training'} mode.`, isError: false });
+    refreshResults();
+  };
+
+  const chooseFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const text = await file.text();
+    const report = await post('/api/agents/import', { csv: text, dryRun: true });
+    setCsv(report ? { name: file.name, text, report } : null);
+  };
+
+  const confirmImport = async () => {
+    if (!csv) return;
+    const report: ImportReport | null = await post('/api/agents/import', { csv: csv.text, dryRun: false });
+    if (!report) return;
+    setMessage({ text: `${report.valid.toLocaleString()} agents saved.`, isError: false });
+    setCsv(null);
+    refreshUsers();
+  };
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+      {message && (
+        <div
+          role="status"
+          style={{
+            padding: '12px 16px',
+            borderRadius: 12,
+            fontSize: '13px',
+            fontWeight: 600,
+            backgroundColor: message.isError ? '#FEF2F2' : '#F0FDF4',
+            color: message.isError ? '#B91C1C' : '#15803D',
+          }}
+        >
+          {message.text}
+        </div>
+      )}
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
+        {SCOPES.map(({ scope, title, lgaIds }) => {
+          const { assigned, total } = coverage(lgaIds);
+          const { opensAt, closesAt, label } = getSubmissionWindow(scope);
+          const isLive = modes?.[scope] === 'live';
+          const now = new Date();
+          const missedSwitch = modes && !isLive && now >= opensAt && now < closesAt;
+          return (
+            <div key={scope} className="card" style={CARD}>
+              <div className="flex items-center justify-between gap-3">
+                <h3 style={HEADING}>{title}</h3>
+                <span className={`badge ${isLive ? 'badge-verified' : 'badge-mustard'}`}>
+                  {modes ? (isLive ? 'LIVE' : 'TRAINING') : '...'}
+                </span>
+              </div>
+              <p style={NOTE}>Election day: {label}</p>
+              {missedSwitch && (
+                <p style={{ ...NOTE, color: '#B91C1C', fontWeight: 700 }}>
+                  Election day has started and this is still in Training. Results sent now are not counted.
+                </p>
+              )}
+              <div style={{ margin: '14px 0 6px', fontSize: '13px', fontWeight: 700 }}>
+                {assigned.toLocaleString()} of {total.toLocaleString()} polling units assigned
+              </div>
+              <div style={{ height: 8, borderRadius: 4, backgroundColor: 'var(--border-subtle, #ECE6DC)', overflow: 'hidden' }}>
+                <div style={{ width: `${(assigned / total) * 100}%`, height: '100%', backgroundColor: 'var(--color-mustard, #C99A27)' }} />
+              </div>
+              <button
+                type="button"
+                disabled={busy || !modes}
+                onClick={() => switchMode(scope, title, lgaIds, isLive ? 'training' : 'live')}
+                className={`btn ${isLive ? 'btn-secondary' : 'btn-primary'}`}
+                style={{ marginTop: 16, width: '100%', justifyContent: 'center' }}
+              >
+                {isLive ? 'Switch to Training' : 'Switch to Live'}
+              </button>
+            </div>
+          );
+        })}
+      </div>
+
+      {staffWithoutPhone.length > 0 && (
+        <div className="card" style={{ ...CARD, borderColor: '#FCA5A5' }}>
+          <h3 style={{ ...HEADING, color: '#B91C1C' }}>Staff who cannot sign in</h3>
+          <p style={NOTE}>Add a real WhatsApp number for each of these in Users &amp; Observers.</p>
+          <ul style={{ margin: '10px 0 0', paddingLeft: 18, fontSize: '13px' }}>
+            {staffWithoutPhone.map((u) => (
+              <li key={u.id}>{u.name} ({u.title || u.role})</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="card" style={CARD}>
+        <h3 style={HEADING}>Upload agents</h3>
+        <p style={NOTE}>
+          CSV file with the columns <strong>pu_code, name, phone</strong>. You can upload again at any time; an agent in the
+          file replaces the one already on that polling unit. In Excel, format the phone column as Text first.
+        </p>
+        <div className="flex items-center gap-3 flex-wrap" style={{ marginTop: 14 }}>
+          <label className="btn btn-primary" style={{ cursor: busy ? 'wait' : 'pointer' }}>
+            {busy ? 'Working...' : 'Choose CSV file'}
+            <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={chooseFile} disabled={busy} style={{ display: 'none' }} />
+          </label>
+          <a className="btn btn-secondary" download="agents-template.csv" href={`data:text/csv,${encodeURIComponent('pu_code,name,phone\n30/06/01/001,Example Agent,08031234567\n')}`}>
+            Download template
+          </a>
+        </div>
+
+        {csv && (
+          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }}>
+            <div style={{ fontSize: '14px', fontWeight: 700 }}>
+              {csv.name}: {csv.report.valid.toLocaleString()} ready ({csv.report.added.toLocaleString()} new, {csv.report.replaced.toLocaleString()} updated), {csv.report.errors.length.toLocaleString()} with problems
+            </div>
+            {csv.report.errors.length > 0 && (
+              <ul style={{ maxHeight: 220, overflowY: 'auto', margin: '10px 0', paddingLeft: 18, fontSize: '12.5px', color: '#B91C1C' }}>
+                {csv.report.errors.map((e) => (
+                  <li key={`${e.line}-${e.message}`}>Line {e.line}: {e.message}</li>
+                ))}
+              </ul>
+            )}
+            <div className="flex items-center gap-3" style={{ marginTop: 12 }}>
+              <button type="button" className="btn btn-primary" disabled={busy || csv.report.valid === 0} onClick={confirmImport}>
+                Save {csv.report.valid.toLocaleString()} agents
+              </button>
+              <button type="button" className="btn btn-secondary" onClick={() => setCsv(null)}>Cancel</button>
+            </div>
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={CARD}>
+        <h3 style={HEADING}>Coverage by LGA</h3>
+        <div className="table-container" style={{ marginTop: 12 }}>
+          <table className="table" style={{ fontSize: '12.5px' }}>
+            <thead>
+              <tr><th>LGA</th><th style={{ textAlign: 'right' }}>Assigned</th><th style={{ textAlign: 'right' }}>Still needed</th></tr>
+            </thead>
+            <tbody>
+              {OYO_LGAS.map((l) => {
+                const { assigned, total } = coverage([l.id]);
+                return (
+                  <tr key={l.id}>
+                    <td>{l.name}</td>
+                    <td className="font-mono" style={{ textAlign: 'right' }}>{assigned} / {total}</td>
+                    <td className="font-mono" style={{ textAlign: 'right' }}>{total - assigned}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}

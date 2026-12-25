@@ -126,7 +126,6 @@ export function DiscrepancyWorkspaceView() {
       has_mathematical_discrepancy: false,
       discrepancy_explanation: null,
       published_at: new Date().toISOString(),
-      published_by: 'Dr. Kehinde Ojo (Review Desk)',
     });
     broadcastLiveEvent('AUDIT_APPROVED', {
       resultId: discId,
