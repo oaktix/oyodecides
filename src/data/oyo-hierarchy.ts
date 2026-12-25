@@ -2812,7 +2812,7 @@ export const ALL_OYO_WARDS: Ward[] = [
   }
 ];
 
-// Complete Authoritative INEC Polling Units across all 351 Wards (Official 6,289 Polling Units)
+// Complete Authoritative INEC Polling Units across all 351 Wards (Official 6,390 Polling Units)
 export const ALL_OYO_POLLING_UNITS: PollingUnit[] = [
   {
     "id": "pu-01-01-001",

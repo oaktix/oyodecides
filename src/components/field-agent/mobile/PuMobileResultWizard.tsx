@@ -475,16 +475,7 @@ export function PuMobileResultWizard({
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 8 }}>
               {assignedElections.map((elec) => {
                 const isSelected = elec.id === selectedElectionId;
-                const typeLabel =
-                  elec.type === 'SENATORIAL'
-                    ? 'Senatorial'
-                    : elec.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-                      ? 'House of Reps'
-                      : elec.type === 'GOVERNORSHIP'
-                        ? 'Governorship'
-                        : elec.type === 'STATE_HOUSE_OF_ASSEMBLY'
-                          ? 'House of Assembly'
-                          : elec.type;
+                const typeLabel = elec.type === 'GOVERNORSHIP' ? 'Governorship' : 'Local Government';
                 return (
                   <button
                     key={elec.id}

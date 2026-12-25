@@ -57,10 +57,6 @@ export type AccountStatus =
 
 export type ElectionType =
   | 'GOVERNORSHIP'
-  | 'SENATORIAL'
-  | 'STATE_HOUSE_OF_ASSEMBLY'
-  | 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-  | 'LOCAL_GOVERNMENT'
   | 'LOCAL_GOVERNMENT_CHAIRMANSHIP';
 
 export type ElectionStatus =

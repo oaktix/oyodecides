@@ -10,6 +10,8 @@ import {
   IconLock,
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
+import { AUTHORITATIVE_PARTIES, normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { isLgaElection } from '@/lib/results/active-election';
 
 interface PollingUnitInspectionModalProps {
   result: Result | null;
@@ -36,6 +38,8 @@ export function PollingUnitInspectionModal({
 
   const pu = result.polling_unit;
   const entries = result.entries || [];
+  // LGA elections have no candidate list, so returns are shown by party name
+  const isPartyOnly = isLgaElection(result.election_id);
   const totalVotes = result.total_votes_cast || (result.valid_votes || 0) + (result.invalid_votes || 0);
 
   return (
@@ -248,7 +252,7 @@ export function PollingUnitInspectionModal({
                     Registered Voters
                   </div>
                   <div style={{ fontSize: '22px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 4, letterSpacing: '-0.02em' }}>
-                    {(pu?.registered_voters || 742).toLocaleString()}
+                    {(pu?.registered_voters ?? 0).toLocaleString()}
                   </div>
                 </div>
 
@@ -264,7 +268,7 @@ export function PollingUnitInspectionModal({
                     Accredited Voters (BVAS)
                   </div>
                   <div style={{ fontSize: '22px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 4, letterSpacing: '-0.02em' }}>
-                    {(result.accredited_voters || 486).toLocaleString()}
+                    {(result.accredited_voters ?? 0).toLocaleString()}
                   </div>
                 </div>
 
@@ -280,7 +284,7 @@ export function PollingUnitInspectionModal({
                     Valid Votes
                   </div>
                   <div style={{ fontSize: '22px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--color-status-verified, #1F6B38)', marginTop: 4, letterSpacing: '-0.02em' }}>
-                    {(result.valid_votes || 474).toLocaleString()}
+                    {(result.valid_votes ?? 0).toLocaleString()}
                   </div>
                 </div>
 
@@ -296,7 +300,7 @@ export function PollingUnitInspectionModal({
                     Rejected / Invalid Votes
                   </div>
                   <div style={{ fontSize: '22px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 4, letterSpacing: '-0.02em' }}>
-                    {(result.invalid_votes || 12).toLocaleString()}
+                    {(result.invalid_votes ?? 0).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -318,24 +322,12 @@ export function PollingUnitInspectionModal({
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <IconCheckCircle size={16} style={{ color: 'var(--color-status-verified, #1F6B38)' }} />
                   <span style={{ fontWeight: 600, color: 'var(--text-primary, #24211F)' }}>
-                    Arithmetic Integrity Pass:
+                    {result.has_mathematical_discrepancy ? 'Arithmetic Discrepancy Flagged:' : 'Arithmetic Check:'}
                   </span>
                   <span style={{ color: 'var(--text-secondary, #5A534D)' }}>
-                    {result.valid_votes || 474} (Valid) + {result.invalid_votes || 12} (Rejected) = {totalVotes} (Total Cast) &le; {result.accredited_voters || 486} (Accredited)
+                    {result.valid_votes ?? 0} (Valid) + {result.invalid_votes ?? 0} (Rejected) = {totalVotes} (Total Cast); {result.accredited_voters ?? 0} Accredited
                   </span>
                 </div>
-                <span
-                  style={{
-                    fontSize: '11px',
-                    fontWeight: 700,
-                    color: 'var(--color-status-verified, #1F6B38)',
-                    backgroundColor: 'var(--color-status-verified-bg, #EEF7F1)',
-                    padding: '2px 8px',
-                    borderRadius: 4,
-                  }}
-                >
-                  OCR MATCH 100%
-                </span>
               </div>
 
               {/* Candidate Entries Breakdown Table */}
@@ -360,13 +352,15 @@ export function PollingUnitInspectionModal({
                       }}
                     >
                       <th style={{ padding: '10px 16px', textAlign: 'left' }}>Party</th>
-                      <th style={{ padding: '10px 16px', textAlign: 'left' }}>Candidate</th>
+                      <th style={{ padding: '10px 16px', textAlign: 'left' }}>{isPartyOnly ? 'Party Name' : 'Candidate'}</th>
                       <th style={{ padding: '10px 16px', textAlign: 'right' }}>Votes Recorded</th>
                       <th style={{ padding: '10px 16px', textAlign: 'right' }}>Share of PU Votes</th>
                     </tr>
                   </thead>
                   <tbody>
                     {entries.map((entry, idx) => {
+                      const acronym = normalizePartyAcronym(entry.party?.abbreviation || entry.party_id || '');
+                      const party = AUTHORITATIVE_PARTIES.find((p) => p.abbreviation === acronym);
                       const share = result.valid_votes
                         ? ((entry.votes / result.valid_votes) * 100).toFixed(1)
                         : '0.0';
@@ -379,10 +373,10 @@ export function PollingUnitInspectionModal({
                           }}
                         >
                           <td style={{ padding: '10px 16px', fontWeight: 750, color: 'var(--text-primary, #24211F)' }}>
-                            {entry.party?.abbreviation || 'PARTY'}
+                            {acronym}
                           </td>
                           <td style={{ padding: '10px 16px', color: 'var(--text-primary, #24211F)' }}>
-                            {entry.candidate?.full_name || 'Candidate Name'}
+                            {(!isPartyOnly && entry.candidate?.full_name) || party?.name || acronym}
                           </td>
                           <td
                             style={{

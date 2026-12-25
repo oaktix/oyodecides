@@ -3,6 +3,8 @@
 import React, { useState, useMemo } from 'react';
 import { Result } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { GUBERNATORIAL_CANDIDATES, normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconShield,
   IconSearch,
@@ -11,7 +13,8 @@ import {
 import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 
 export function PublicPortalView() {
-  const { results, currentCandidates } = useElectionData();
+  const { results, candidatesMap } = useElectionData();
+  const governorshipCandidates = candidatesMap[GOVERNORSHIP_ELECTION_ID] ?? GUBERNATORIAL_CANDIDATES;
   const [searchTerm, setSearchTerm] = useState('');
   const [inspectedResult, setInspectedResult] = useState<InspectionObject | null>(null);
 
@@ -55,15 +58,20 @@ export function PublicPortalView() {
   };
 
   // Pure live candidate summary aggregated from published results
+  const governorshipResults = useMemo(
+    () => publishedResults.filter((r) => resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID)),
+    [publishedResults]
+  );
+
   const candidateSummary = useMemo(() => {
-    const pool = currentCandidates.map(c => ({ ...c }));
+    const pool = governorshipCandidates.map(c => ({ ...c }));
     const tally: Record<string, number> = {};
     pool.forEach(c => tally[c.partyAcronym.toUpperCase()] = 0);
 
-    publishedResults.forEach(r => {
+    governorshipResults.forEach(r => {
       if (Array.isArray(r.entries)) {
         r.entries.forEach(e => {
-          const party = (e.party?.abbreviation || e.party_id || '').toUpperCase().replace('PARTY-', '');
+          const party = normalizePartyAcronym(e.party?.abbreviation || e.party_id || '');
           if (tally[party] !== undefined) {
             tally[party] += Number(e.votes) || 0;
           }
@@ -83,7 +91,7 @@ export function PublicPortalView() {
         share,
       };
     }).sort((a, b) => b.votes - a.votes).slice(0, 5);
-  }, [currentCandidates, publishedResults]);
+  }, [governorshipCandidates, governorshipResults]);
 
   const totalPublishedVotes = candidateSummary.reduce((s, c) => s + c.votes, 0);
 
@@ -142,7 +150,7 @@ export function PublicPortalView() {
               Governorship Election — Oyo State 2027
             </h2>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
-              Audited Returns: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{publishedResults.length} Units Published</strong> • Total Valid Votes: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{totalPublishedVotes.toLocaleString()}</strong>
+              Audited Returns: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{governorshipResults.length} Units Published</strong> • Total Valid Votes: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{totalPublishedVotes.toLocaleString()}</strong>
             </div>
           </div>
           <span className="badge badge-verified" style={{ fontSize: '11px' }}>

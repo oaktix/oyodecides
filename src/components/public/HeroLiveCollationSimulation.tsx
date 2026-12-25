@@ -3,7 +3,6 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { SpotlightCard } from '@/components/common/ReactBits';
-import { getActiveElectionId } from '@/lib/results/active-election';
 
 interface SimulatedParty {
   id: string;
@@ -65,7 +64,6 @@ const INITIAL_PARTIES: SimulatedParty[] = [
 ];
 
 export function HeroLiveCollationSimulation() {
-  const activeElectionId = getActiveElectionId();
   const [pusProcessed, setPusProcessed] = useState<number>(3842);
   const [pulseActive, setPulseActive] = useState<boolean>(false);
   const [lastFeedTime, setLastFeedTime] = useState<string>('Live Inflow');
@@ -226,7 +224,7 @@ export function HeroLiveCollationSimulation() {
               Real-Time Collation Stream
             </h2>
             <p style={{ fontSize: '12.5px', color: '#5B616E', margin: 0 }}>
-              33 LGAs · 351 Wards · 6,289 Polling Units
+              33 LGAs · 351 Wards · 6,390 Polling Units
             </p>
           </div>
 
@@ -278,7 +276,7 @@ export function HeroLiveCollationSimulation() {
                 color: '#0A0B0D',
               }}
             >
-              {pusProcessed.toLocaleString()} / 6,289
+              {pusProcessed.toLocaleString()} / 6,390
             </strong>
           </div>
 
@@ -461,7 +459,7 @@ export function HeroLiveCollationSimulation() {
             🔒 Form EC8A Audit Engine Ready
           </span>
           <Link
-            href={`/results?electionId=${activeElectionId}`}
+            href="/results"
             style={{
               color: '#2A1C16',
               fontWeight: 700,
@@ -520,7 +518,7 @@ export function HeroLiveCollationSimulation() {
       >
         <span style={{ color: '#7C828A' }}>Authentic Scope:</span>
         <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#2A1C16' }}>
-          6,289 PUs
+          6,390 PUs
         </strong>
       </div>
     </div>

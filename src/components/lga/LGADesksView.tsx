@@ -6,6 +6,7 @@ import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
 import { IconMapPin, IconSearch, IconX, IconCheck, IconEye, IconShield, IconLock, IconChevronDown, IconChevronUp } from '@/components/common/Icons';
 import { UserRole } from '@/types';
+import { GOVERNORSHIP_ELECTION_ID, getElectionForLga, resultBelongsToElection } from '@/lib/results/active-election';
 
 interface LGADesksViewProps {
   currentRole?: UserRole;
@@ -16,7 +17,7 @@ export function LGADesksView({
   currentRole = 'OWNER',
   assignedLgaId = 'lga-ibadan-north',
 }: LGADesksViewProps) {
-  const { results, pollingUnits, currentCandidates, selectedElectionId } = useElectionData();
+  const { results, pollingUnits, candidatesMap } = useElectionData();
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
   const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
   const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || OYO_LGAS[0];
@@ -29,10 +30,13 @@ export function LGADesksView({
   // Compute live LGA status rows from live reactive polling units and results
   const liveLgaRows = useMemo<LGAStatusRow[]>(() => {
     return OYO_LGAS.map((lga) => {
+      // Each desk follows the election its LGA is currently voting in
+      const electionId = getElectionForLga(lga.id)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
       const lgaPUs = pollingUnits.filter((p) => p.lga_id === lga.id);
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
+               resultBelongsToElection(r, electionId) &&
                (r.status !== 'REJECTED')
       );
 
@@ -44,7 +48,7 @@ export function LGADesksView({
                r.status === 'SYSTEM_VERIFIED'
       ).length;
 
-      const votes = calculateLgaVotes(lga, selectedElectionId, lgaPUs, currentCandidates, results);
+      const votes = calculateLgaVotes(lga, electionId, lgaPUs, candidatesMap[electionId], results);
 
       let deskStatus: 'OPTIMAL' | 'ATTENTION' | 'CRITICAL' = 'OPTIMAL';
       if (lgaResults.some((r) => r.has_mathematical_discrepancy || r.status === 'CLARIFICATION_REQUIRED')) {
@@ -82,7 +86,7 @@ export function LGADesksView({
         collation_status: reportingCount > 0 ? `${reportingCount} Returns Received` : 'AWAITING RETURNS',
       };
     });
-  }, [pollingUnits, results, currentCandidates]);
+  }, [pollingUnits, results, candidatesMap]);
 
   // If supervisor/reviewer with specific LGA, strictly filter to assigned LGA only.
   // If supervisor assigned to 'all', they can supervise all 33 LGAs.

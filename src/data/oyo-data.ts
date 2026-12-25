@@ -105,7 +105,7 @@ export const OYO_LGAS: LGA[] = [
 ];
 
 // Complete Authoritative INEC Wards across all 33 Oyo State LGAs (351 Wards)
-// and Polling Units (6,289 Polling Units) sourced from Supabase & oyo-hierarchy
+// and Polling Units (6,390 Polling Units) sourced from Supabase & oyo-hierarchy
 import { ALL_OYO_WARDS, ALL_OYO_POLLING_UNITS } from './oyo-hierarchy';
 export const OYO_WARDS: Ward[] = ALL_OYO_WARDS;
 export const OYO_POLLING_UNITS: PollingUnit[] = ALL_OYO_POLLING_UNITS;
@@ -516,16 +516,6 @@ export function searchInecPollingUnits(query: string): PollingUnit[] {
       ward.includes(q)
     );
   });
-}
-
-export function getLgasForSenatorialDistrict(districtId: string): LGA[] {
-  return OYO_LGAS.filter((lga) => lga.senatorial_district_id === districtId);
-}
-
-export function getLgasForFederalConstituency(constituencyId: string): LGA[] {
-  const fc = OYO_FEDERAL_CONSTITUENCIES.find((c) => c.id === constituencyId);
-  if (!fc) return [];
-  return OYO_LGAS.filter((lga) => fc.lga_ids.includes(lga.id));
 }
 
 export function getWardsForLga(lgaId: string): Ward[] {
@@ -1429,7 +1419,7 @@ export const DEFAULT_SITE_CONTENT: SiteContent = {
   heroSubheadline: 'Independent, evidence-backed election monitoring, observation, and verification platform for Oyo State.',
   heroPrimaryCtaText: 'Explore Verified Live Results',
   heroSecondaryCtaText: 'Open Situation Room Portal',
-  heroStatusTicker: '33 LGAs Reporting • 6,289 Polling Units Monitored Live',
+  heroStatusTicker: '33 LGAs Reporting • 6,390 Polling Units Monitored Live',
   heroMarqueeAlert: 'Live Collation Ingestion Active: Real-time Form EC8A result sheets verified through dual-desk audit across all 33 Local Government Areas.',
 
   breakingNewsEnabled: true,
@@ -1508,7 +1498,7 @@ export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
     type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
     scope: 'Ibadan North LGA',
     constituencyCode: 'OY/01',
-    date: 'Saturday, 29 December 2026',
+    date: 'Tuesday, 29 December 2026',
     isoDate: '2026-12-29T08:00:00Z',
     status: 'ACTIVE',
     isLive: true,
@@ -1520,7 +1510,7 @@ export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
     openDiscrepancies: 0,
     lastUpdated: 'Awaiting returns',
     description: 'Local Government Council Chairmanship & Councillorship election in Ibadan North LGA.',
-    candidatesCount: 16,
+    candidatesCount: 19,
   },
   {
     id: 'elec-oyo-lg-saki-east-2027',
@@ -1528,11 +1518,11 @@ export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
     type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
     scope: 'Saki East LGA',
     constituencyCode: 'OY/32',
-    date: 'Saturday, 29 December 2026',
+    date: 'Tuesday, 29 December 2026',
     isoDate: '2026-12-29T08:00:00Z',
     status: 'ACTIVE',
     isLive: true,
-    totalEligiblePUs: 158,
+    totalEligiblePUs: 105,
     pusReporting: 0,
     coveragePercentage: 0,
     organisationVerifiedResults: 0,
@@ -1540,9 +1530,35 @@ export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
     openDiscrepancies: 0,
     lastUpdated: 'Awaiting returns',
     description: 'Local Government Council Chairmanship & Councillorship election in Saki East LGA.',
-    candidatesCount: 16,
+    candidatesCount: 19,
   },
 ];
+
+/**
+ * Reduces any stored or remote election list to the three official elections.
+ * Identity, date and polling unit scope come from the catalog above; only the
+ * editable and declaration fields are taken from the stored record.
+ */
+export function normalizeElections(
+  stored: PublicElectionEvent[] | null | undefined
+): PublicElectionEvent[] {
+  return PUBLIC_ELECTIONS.map((official) => {
+    const record = Array.isArray(stored) ? stored.find((e) => e?.id === official.id) : undefined;
+    if (!record) return official;
+    return {
+      ...official,
+      name: record.name || official.name,
+      description: record.description || official.description,
+      status: record.status || official.status,
+      isLive: record.isLive ?? official.isLive,
+      pusReporting: record.pusReporting ?? official.pusReporting,
+      coveragePercentage: record.coveragePercentage ?? official.coveragePercentage,
+      isDeclared: record.isDeclared,
+      declaredAt: record.declaredAt,
+      declaredWinnerName: record.declaredWinnerName,
+    };
+  });
+}
 
 // ============================================================
 // 8. CANDIDATE STANDINGS DATA (NEUTRAL, UNBIASED)
@@ -1552,23 +1568,7 @@ export type { CandidateStanding } from './authoritative-candidates';
 export {
   AUTHORITATIVE_PARTIES,
   GUBERNATORIAL_CANDIDATES,
-  SENATORIAL_SOUTH_CANDIDATES,
-  SENATORIAL_CENTRAL_CANDIDATES,
-  SENATORIAL_NORTH_CANDIDATES,
-  REP_AFIJIO_ATIBA_OYO_CANDIDATES,
-  REP_AKINYELE_LAGELU_CANDIDATES,
-  REP_EGBEDA_ONAARA_CANDIDATES,
-  REP_IBARAPA_CENTRAL_NORTH_CANDIDATES,
-  REP_IBARAPA_EAST_IDO_CANDIDATES,
-  REP_SAKI_CANDIDATES,
-  REP_IREPO_OLORNSOGO_CANDIDATES,
-  REP_ISEYIN_ITESIWAJU_CANDIDATES,
-  REP_OGBOMOSO_NORTH_SOUTH_CANDIDATES,
-  REP_OGO_OLUWA_SURULERE_CANDIDATES,
-  REP_OLUYOLE_CANDIDATES,
-  REP_IBADAN_NE_SE_CANDIDATES,
-  REP_IBADAN_NW_SW_CANDIDATES,
-  REP_IBADAN_NORTH_CANDIDATES,
+  LGA_PARTY_STANDINGS,
   ELECTION_CANDIDATES_MAP,
   getCandidatesForElectionType,
   resolvePartyAndCandidate,
@@ -1695,7 +1695,7 @@ export const FAQ_ITEMS: FaqItem[] = [
     id: 'faq-7',
     category: 'data',
     question: 'What does "Reporting Coverage" mean?',
-    answer: 'Reporting Coverage represents the exact ratio of distinct eligible polling units with at least one qualifying report received, divided by the total number of eligible polling units in that election scope (e.g. 4,032 reporting units out of 6,289 total units = 84.3% coverage). The numerator never exceeds the denominator.',
+    answer: 'Reporting Coverage represents the exact ratio of distinct eligible polling units with at least one qualifying report received, divided by the total number of eligible polling units in that election scope (e.g. 4,032 reporting units out of 6,390 total units = 84.3% coverage). The numerator never exceeds the denominator.',
   },
   {
     id: 'faq-8',

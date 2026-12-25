@@ -25,7 +25,7 @@ import {
   IncidentCategory,
   IncidentSeverity,
 } from '@/types';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, normalizeElectionId } from '@/lib/results/active-election';
 
 const supabase = createClient();
 
@@ -96,16 +96,6 @@ export const SupabaseDataService = {
     }
   },
 
-  async deleteElection(id: string): Promise<boolean> {
-    try {
-      const { error } = await supabase.from('elections').delete().eq('id', id);
-      return !error;
-    } catch (err) {
-      console.warn('Supabase deleteElection error:', err);
-      return false;
-    }
-  },
-
   // ============================================================
   // CANDIDATES
   // ============================================================
@@ -122,7 +112,7 @@ export const SupabaseDataService = {
 
       const map: Record<string, CandidateStanding[]> = {};
       data.forEach((c: any) => {
-        const elecId = c.election_id || getActiveElectionId();
+        const elecId = c.election_id || GOVERNORSHIP_ELECTION_ID;
         if (!map[elecId]) map[elecId] = [];
         map[elecId].push({
           id: c.id,
@@ -776,7 +766,7 @@ export const SupabaseDataService = {
       id: resultId,
       idempotency_key: `idem-${resultId}`,
       agent_id: resultData.agent_id,
-      election_id: resultData.election_id || getActiveElectionId(),
+      election_id: normalizeElectionId(resultData.election_id),
       polling_unit_id: resultData.polling_unit_id,
       assignment_id: `assign-${resultData.polling_unit_id}`,
       source: resultData.source || 'WEBAPP',
@@ -834,9 +824,9 @@ export const SupabaseDataService = {
       try {
         const stored = localStorage.getItem('oyo_election_monitor_results_v4');
         const list: Result[] = stored ? JSON.parse(stored) : [];
-        const targetElection = newResult.election_id || getActiveElectionId();
+        const targetElection = normalizeElectionId(newResult.election_id);
         const filtered = list.filter(
-          r => r.polling_unit_id !== resultData.polling_unit_id || (r.election_id || getActiveElectionId()) !== targetElection
+          r => r.polling_unit_id !== resultData.polling_unit_id || normalizeElectionId(r.election_id) !== targetElection
         );
         filtered.unshift(newResult);
         localStorage.setItem('oyo_election_monitor_results_v4', JSON.stringify(filtered));

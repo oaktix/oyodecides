@@ -6,8 +6,7 @@ import {
   OYO_LGAS,
   OYO_WARDS,
   OYO_POLLING_UNITS,
-  OYO_SENATORIAL_DISTRICTS,
-  OYO_FEDERAL_CONSTITUENCIES,
+  PUBLIC_ELECTIONS,
 } from '@/data/oyo-data';
 import {
   calculateLgaVotes,
@@ -18,10 +17,10 @@ import {
   PuVoteBreakdown,
   CandidateVoteShare,
 } from '@/lib/results/pu-vote-calculator';
-import { GUBERNATORIAL_CANDIDATES, CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
+import { CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, getLgaIdForElection, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconBarChart2,
   IconCheckCircle,
@@ -35,22 +34,14 @@ import {
 } from '@/components/common/Icons';
 
 export type CollationLevel = 'EC8D' | 'EC8C' | 'EC8B' | 'EC8A';
-export type ElectionTypeKey =
-  | 'GOVERNORSHIP'
-  | 'SENATORIAL'
-  | 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-  | 'STATE_HOUSE_OF_ASSEMBLY';
-
 interface SituationRoomViewProps {
-  initialElectionType?: ElectionTypeKey;
   initialLevel?: CollationLevel;
 }
 
 export function SituationRoomView({
-  initialElectionType = 'GOVERNORSHIP',
   initialLevel = 'EC8D',
 }: SituationRoomViewProps) {
-  const { results } = useElectionData();
+  const { results: allResults, elections, candidatesMap } = useElectionData();
   const containerRef = useRef<HTMLDivElement>(null);
 
   // 1. Live Lagos WAT Clock
@@ -75,10 +66,8 @@ export function SituationRoomView({
     return () => clearInterval(timer);
   }, []);
 
-  // 2. Multi-Election State (Directly driven by sidebar election channels)
-  const [selectedElectionType, setSelectedElectionType] = useState<ElectionTypeKey>(initialElectionType);
-  const [selectedDistrictId, setSelectedDistrictId] = useState<string>('sd-south');
-  const [selectedConstituencyId, setSelectedConstituencyId] = useState<string>('fc-ibadan-north');
+  // 2. Election being displayed (governorship or one of the two LGA elections)
+  const [electionId, setElectionId] = useState<string>(GOVERNORSHIP_ELECTION_ID);
 
   // 3. Collation Hierarchy State (Lookalike at each tier)
   const [activeLevel, setActiveLevel] = useState<CollationLevel>(initialLevel);
@@ -86,15 +75,21 @@ export function SituationRoomView({
   const [selectedWard, setSelectedWard] = useState<Ward>(OYO_WARDS[0]);
   const [selectedPu, setSelectedPu] = useState<PollingUnit>(OYO_POLLING_UNITS[0]);
 
-  // Synchronize state whenever prop initialElectionType or initialLevel changes
-  useEffect(() => {
-    setSelectedElectionType(initialElectionType);
-    if (initialElectionType === 'STATE_HOUSE_OF_ASSEMBLY') {
-      setActiveLevel('EC8C');
-    } else {
-      setActiveLevel(initialLevel || 'EC8D');
+  const electionLgaId = getLgaIdForElection(electionId);
+  const isLgaRace = electionLgaId !== null;
+
+  const handleElectionChange = (nextId: string) => {
+    const nextLga = OYO_LGAS.find((l) => l.id === getLgaIdForElection(nextId));
+    setElectionId(nextId);
+    if (nextLga) {
+      const firstWard = OYO_WARDS.find((w) => w.lga_id === nextLga.id);
+      const firstPu = OYO_POLLING_UNITS.find((p) => p.ward_id === firstWard?.id);
+      setSelectedLga(nextLga);
+      if (firstWard) setSelectedWard(firstWard);
+      if (firstPu) setSelectedPu(firstPu);
     }
-  }, [initialElectionType, initialLevel]);
+    setActiveLevel(nextLga ? 'EC8C' : initialLevel);
+  };
 
   // 4. TV Wall Fullscreen Presentation Mode
   const [isTvWallMode, setIsTvWallMode] = useState(false);
@@ -129,37 +124,15 @@ export function SituationRoomView({
   };
 
   // Determine scoped election parameters
-  let electionId = getActiveElectionId();
-  let electionName = 'Oyo State Governorship Election 2027';
-  let candidatePool: CandidateStanding[] = GUBERNATORIAL_CANDIDATES;
-  let scopedLgas = OYO_LGAS;
-
-  if (selectedElectionType === 'SENATORIAL') {
-    const dist = OYO_SENATORIAL_DISTRICTS.find((d) => d.id === selectedDistrictId) || OYO_SENATORIAL_DISTRICTS[0];
-    electionId = `elec-sen-${dist.id}`;
-    electionName = `${dist.name} Senatorial Election`;
-    candidatePool = getCandidatesForElectionType('SENATORIAL', { electionId, districtId: dist.id });
-    scopedLgas = OYO_LGAS.filter((l) => l.senatorial_district_id === dist.id);
-  } else if (selectedElectionType === 'FEDERAL_HOUSE_OF_REPRESENTATIVES') {
-    const fc = OYO_FEDERAL_CONSTITUENCIES.find((c) => c.id === selectedConstituencyId) || OYO_FEDERAL_CONSTITUENCIES[0];
-    electionId = `elec-rep-${fc.id}`;
-    electionName = `${fc.name} House of Representatives Election`;
-    candidatePool = getCandidatesForElectionType('FEDERAL_HOUSE_OF_REPRESENTATIVES', { electionId, constituencyId: fc.id });
-    scopedLgas = OYO_LGAS.filter((l) => fc.lga_ids?.includes(l.id));
-    if (scopedLgas.length === 0) scopedLgas = [OYO_LGAS[0]];
-  } else if (selectedElectionType === 'STATE_HOUSE_OF_ASSEMBLY') {
-    electionId = `elec-hoa-${selectedLga.id}`;
-    electionName = `${selectedLga.name} State House of Assembly Election`;
-    candidatePool = getCandidatesForElectionType('STATE_HOUSE_OF_ASSEMBLY', { electionId, lgaId: selectedLga.id, lgaName: selectedLga.name });
-    scopedLgas = [selectedLga];
-  }
-
-  // Ensure selected LGA belongs to the active election scope
-  useEffect(() => {
-    if (scopedLgas.length > 0 && !scopedLgas.some((l) => l.id === selectedLga.id)) {
-      setSelectedLga(scopedLgas[0]);
-    }
-  }, [scopedLgas, selectedLga.id]);
+  const election = elections.find((e) => e.id === electionId) || PUBLIC_ELECTIONS[0];
+  const electionName = election.name;
+  const candidatePool: CandidateStanding[] =
+    candidatesMap[electionId] ?? getCandidatesForElectionType(election.type, { electionId });
+  const scopedLgas = isLgaRace ? OYO_LGAS.filter((l) => l.id === electionLgaId) : OYO_LGAS;
+  const results = React.useMemo(
+    () => allResults.filter((r) => r.status !== 'REJECTED' && resultBelongsToElection(r, electionId)),
+    [allResults, electionId]
+  );
 
   // Pre-calculate LGA breakdowns for scoped LGAs
   const lgaBreakdowns: LgaVoteBreakdown[] = scopedLgas.map((lga) => {
@@ -196,13 +169,13 @@ export function SituationRoomView({
   // Helper: calculate reporting PUs count based on live submitted results
   const getLgaReportingPUs = (lgaId: string, totalPUs: number): number => {
     const lgaPuIds = new Set(OYO_POLLING_UNITS.filter((pu) => pu.lga_id === lgaId).map((p) => p.id));
-    const realCount = results.filter((r) => lgaPuIds.has(r.polling_unit_id)).length;
+    const realCount = new Set(results.filter((r) => lgaPuIds.has(r.polling_unit_id)).map((r) => r.polling_unit_id)).size;
     return Math.min(totalPUs, realCount);
   };
 
   const getWardReportingPUs = (wardId: string, totalPUs: number): number => {
     const wardPuIds = new Set(OYO_POLLING_UNITS.filter((pu) => pu.ward_id === wardId).map((p) => p.id));
-    const realCount = results.filter((r) => wardPuIds.has(r.polling_unit_id)).length;
+    const realCount = new Set(results.filter((r) => wardPuIds.has(r.polling_unit_id)).map((r) => r.polling_unit_id)).size;
     return Math.min(totalPUs, realCount);
   };
 
@@ -350,7 +323,27 @@ export function SituationRoomView({
         </div>
 
         {/* Right Tools: WAT Clock & TV Wall Fullscreen Button */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+          <select
+            aria-label="Election"
+            value={electionId}
+            onChange={(e) => handleElectionChange(e.target.value)}
+            style={{
+              height: 36,
+              padding: '0 12px',
+              borderRadius: 9999,
+              border: '1px solid #ECE6DC',
+              backgroundColor: '#FFFFFF',
+              fontSize: 12.5,
+              fontWeight: 600,
+              color: 'var(--text-primary)',
+              cursor: 'pointer',
+            }}
+          >
+            {elections.map((e) => (
+              <option key={e.id} value={e.id}>{e.name}</option>
+            ))}
+          </select>
           <div
             className="font-mono"
             style={{
@@ -391,111 +384,6 @@ export function SituationRoomView({
           </button>
         </div>
       </div>
-
-      {/* Sub-District Selectors for Senatorial, Federal Reps, and State Assembly */}
-      {selectedElectionType === 'SENATORIAL' && (
-        <div style={{ display: 'flex', gap: 8, marginBottom: 18, flexWrap: 'wrap' }}>
-          {OYO_SENATORIAL_DISTRICTS.map((d) => {
-            const isDistActive = selectedDistrictId === d.id;
-            return (
-              <button
-                key={d.id}
-                type="button"
-                onClick={() => {
-                  setSelectedDistrictId(d.id);
-                  setActiveLevel('EC8D');
-                  scrollToTop();
-                }}
-                style={{
-                  padding: '6px 14px',
-                  borderRadius: 9999,
-                  border: isDistActive ? '1px solid #C99A27' : '1px solid #ECE6DC',
-                  backgroundColor: isDistActive ? '#FAF8F2' : '#FFFFFF',
-                  color: isDistActive ? '#B45309' : 'var(--text-secondary)',
-                  fontWeight: isDistActive ? 750 : 500,
-                  fontSize: 12,
-                  cursor: 'pointer',
-                }}
-              >
-                {d.name} District
-              </button>
-            );
-          })}
-        </div>
-      )}
-
-      {selectedElectionType === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
-            Select Federal Constituency:
-          </span>
-          <select
-            value={selectedConstituencyId}
-            onChange={(e) => {
-              setSelectedConstituencyId(e.target.value);
-              setActiveLevel('EC8D');
-              scrollToTop();
-            }}
-            style={{
-              height: 36,
-              padding: '0 12px',
-              borderRadius: 12,
-              border: '1px solid #ECE6DC',
-              backgroundColor: '#FFFFFF',
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              outline: 'none',
-              cursor: 'pointer',
-              boxShadow: 'var(--shadow-purity-card)',
-            }}
-          >
-            {OYO_FEDERAL_CONSTITUENCIES.map((fc) => (
-              <option key={fc.id} value={fc.id}>
-                {fc.name} ({fc.code})
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
-      {selectedElectionType === 'STATE_HOUSE_OF_ASSEMBLY' && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 18, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)' }}>
-            Select State Constituency / LGA:
-          </span>
-          <select
-            value={selectedLga.id}
-            onChange={(e) => {
-              const found = OYO_LGAS.find((l) => l.id === e.target.value);
-              if (found) {
-                setSelectedLga(found);
-                setActiveLevel('EC8C');
-                scrollToTop();
-              }
-            }}
-            style={{
-              height: 36,
-              padding: '0 12px',
-              borderRadius: 12,
-              border: '1px solid #ECE6DC',
-              backgroundColor: '#FFFFFF',
-              fontSize: 12.5,
-              fontWeight: 600,
-              color: 'var(--text-primary)',
-              outline: 'none',
-              cursor: 'pointer',
-              boxShadow: 'var(--shadow-purity-card)',
-            }}
-          >
-            {OYO_LGAS.map((lga) => (
-              <option key={lga.id} value={lga.id}>
-                {lga.name} State Constituency
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
 
       {/* ============================================================
           UNIFIED RECURSIVE LOOKALIKE TIERS (EC8D ➔ EC8C ➔ EC8B ➔ EC8A)
@@ -909,7 +797,7 @@ export function SituationRoomView({
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {selectedElectionType !== 'STATE_HOUSE_OF_ASSEMBLY' && (
+              {!isLgaRace && (
                 <button
                   type="button"
                   onClick={() => {

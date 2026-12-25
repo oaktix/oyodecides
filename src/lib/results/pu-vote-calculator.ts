@@ -7,7 +7,7 @@ import {
   normalizePartyAcronym,
 } from '@/data/authoritative-candidates';
 import { PublicElectionEvent } from '@/data/oyo-data';
-import { getActiveElectionId } from './active-election';
+import { normalizeElectionId } from './active-election';
 
 export interface CandidateVoteShare {
   candidateId: string;
@@ -73,6 +73,30 @@ function hashKey(str: string): number {
   return Math.abs(hash);
 }
 
+// Results indexed per election and polling unit. Statewide totals look up all 6,390
+// polling units, so scanning the results array for each one would be too slow.
+const resultIndexCache = new WeakMap<Result[], Map<string, Result>>();
+
+function findSavedResult(
+  pu: PollingUnit,
+  electionId: string,
+  savedResults?: Result[]
+): Result | undefined {
+  if (!savedResults) return undefined;
+  let index = resultIndexCache.get(savedResults);
+  if (!index) {
+    index = new Map();
+    for (const r of savedResults) {
+      if (r.status === 'REJECTED') continue;
+      const key = `${normalizeElectionId(r.election_id)}|${r.polling_unit_id}`;
+      if (!index.has(key)) index.set(key, r); // newest first
+    }
+    resultIndexCache.set(savedResults, index);
+  }
+  const election = normalizeElectionId(electionId);
+  return index.get(`${election}|${pu.id}`) || (pu.code ? index.get(`${election}|${pu.code}`) : undefined);
+}
+
 // Helper to resolve party color
 export function getPartyColour(acronym: string): string {
   const party = AUTHORITATIVE_PARTIES.find(
@@ -117,13 +141,7 @@ export function calculatePuVotes(
   savedResults?: Result[]
 ): PuVoteBreakdown {
   // Check if there is a real saved certified or submitted result for this polling unit from database/storage!
-  const activeElectionId = getActiveElectionId();
-  const isGovElection = electionId === 'elec-oyo-2027' || electionId.includes('gov') || electionId === activeElectionId;
-  const saved = savedResults?.find(
-    (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-      (!r.election_id || r.election_id === electionId || (isGovElection && (r.election_id === activeElectionId || r.election_id === 'elec-oyo-2027' || r.election_id.includes('gov')))) &&
-      (r.status !== 'REJECTED')
-  );
+  const saved = findSavedResult(pu, electionId, savedResults);
 
   if (saved && saved.entries && saved.entries.length > 0) {
     const registeredVoters = pu.registered_voters && pu.registered_voters >= 100 ? pu.registered_voters : 650;
@@ -471,21 +489,9 @@ export function getPuResultForInspection(
   savedResults?: Result[]
 ): Result {
   // If a real saved result exists in database or state, prioritize it!
-  const saved = savedResults?.find(
-    (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-      (!r.election_id || r.election_id === election.id || election.id.includes('gov'))
-  );
+  const saved = findSavedResult(pu, election.id, savedResults);
 
   const puVotes = calculatePuVotes(pu, election.id, candidatesList, savedResults);
-
-  const positionLabel =
-    election.type === 'SENATORIAL'
-      ? 'Senator'
-      : election.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-        ? 'Member House of Representatives'
-        : election.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' || election.type === 'LOCAL_GOVERNMENT'
-          ? 'Chairman'
-          : 'Governor';
 
   if (saved) {
     return {

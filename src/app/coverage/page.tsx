@@ -11,18 +11,18 @@ import {
 } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconSearch,
   IconArrowRight,
 } from '@/components/common/Icons';
 
 export default function CoveragePage() {
-  const { results, pollingUnits, currentCandidates, selectedElectionId } = useElectionData();
+  const { results, pollingUnits, candidatesMap } = useElectionData();
+  const candidates = candidatesMap[GOVERNORSHIP_ELECTION_ID];
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>(null);
-  const activeElectionId = getActiveElectionId();
 
   // Compute live LGA coverage rows directly from authoritative PUs & submitted results
   const liveLgaRows = useMemo(() => {
@@ -33,6 +33,7 @@ export default function CoveragePage() {
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
+               resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID) &&
                (r.status !== 'REJECTED')
       );
 
@@ -44,7 +45,7 @@ export default function CoveragePage() {
                r.status === 'SYSTEM_VERIFIED'
       ).length;
 
-      const votes = calculateLgaVotes(lga, selectedElectionId, lgaPUs, currentCandidates, results);
+      const votes = calculateLgaVotes(lga, GOVERNORSHIP_ELECTION_ID, lgaPUs, candidates, results);
 
       return {
         lga,
@@ -55,7 +56,7 @@ export default function CoveragePage() {
         coverage_pct: lgaPUs.length > 0 ? Number(((reportingCount / lgaPUs.length) * 100).toFixed(1)) : 0,
       };
     });
-  }, [pollingUnits, results, currentCandidates]);
+  }, [pollingUnits, results, candidates]);
 
   const filteredRows = useMemo(() => {
     return liveLgaRows.filter((row) => {
@@ -126,7 +127,7 @@ export default function CoveragePage() {
                 margin: 0,
               }}
             >
-              Independent observation deployment across Oyo State&apos;s 3 Senatorial Districts, 14 Federal Constituencies, and 33 Local Government Areas.
+              Independent observation deployment across Oyo State&apos;s 33 Local Government Areas and 351 Wards.
             </p>
           </div>
 
@@ -384,7 +385,7 @@ export default function CoveragePage() {
 
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                           <Link
-                            href={`/results?electionId=${activeElectionId}&lgaId=${row.lga.id}`}
+                            href={`/results?lgaId=${row.lga.id}`}
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',

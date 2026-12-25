@@ -107,7 +107,7 @@ CREATE TABLE IF NOT EXISTS elections (
   election_date TEXT NOT NULL,
   status TEXT NOT NULL DEFAULT 'ACTIVE',
   is_active BOOLEAN NOT NULL DEFAULT true,
-  total_eligible_pus INTEGER NOT NULL DEFAULT 4783,
+  total_eligible_pus INTEGER NOT NULL DEFAULT 6390,
   pus_reporting INTEGER NOT NULL DEFAULT 0,
   coverage_percentage NUMERIC(5,2) NOT NULL DEFAULT 0.00,
   organisation_verified_results INTEGER NOT NULL DEFAULT 0,
@@ -313,7 +313,7 @@ INSERT INTO parties (id, name, abbreviation, colour) VALUES
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, abbreviation = EXCLUDED.abbreviation, colour = EXCLUDED.colour;
 
 -- ============================================================
--- 6. SEED: ELECTIONS CATALOG (NO LG ELECTIONS AS REQUESTED)
+-- 6. SEED: ELECTIONS CATALOG (GOVERNORSHIP + 2 LGA ELECTIONS)
 -- ============================================================
 
 INSERT INTO elections (
@@ -322,112 +322,22 @@ INSERT INTO elections (
   organisation_verified_results, under_review_count, open_discrepancies, description, candidates_count
 ) VALUES
 (
-  'elec-oyo-gov-2027',
-  'Oyo State Governorship Election 2027',
-  'GOVERNORSHIP',
-  'Statewide (33 LGAs)',
-  'OY/GOV/2027',
-  'Saturday, 13 March 2027',
-  'ACTIVE',
-  true,
-  4783,
-  3938,
-  82.33,
-  3202,
-  4,
-  2,
-  'Statewide gubernatorial election deciding the executive governor of Oyo State across all 33 Local Government Areas.',
-  5
+  'elec-oyo-gov-2027', 'Oyo State Governorship Election 2027', 'GOVERNORSHIP',
+  'Statewide (33 LGAs)', 'ST/30/GOV', 'Saturday, 6 February 2027',
+  'ACTIVE', true, 6390, 0, 0, 0, 0, 0,
+  'Executive office of the Governor of Oyo State across all 33 Local Government Areas and 351 Wards.', 16
 ),
 (
-  'elec-oyo-senate-south-2027',
-  'Oyo South Senatorial District Election',
-  'SENATORIAL',
-  'Oyo South (9 LGAs)',
-  'OY-S/SEN/2027',
-  'Saturday, 27 February 2027',
-  'ACTIVE',
-  true,
-  1624,
-  1380,
-  84.97,
-  1120,
-  2,
-  1,
-  'Senatorial election covering the 9 LGAs of Ibadan and Ibarapa zones.',
-  4
+  'elec-oyo-lg-ibadan-north-2027', 'Ibadan North Local Government Election', 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
+  'Ibadan North LGA', 'OY/01', 'Tuesday, 29 December 2026',
+  'ACTIVE', true, 512, 0, 0, 0, 0, 0,
+  'Local Government Council Chairmanship & Councillorship election in Ibadan North LGA.', 19
 ),
 (
-  'elec-oyo-senate-central-2027',
-  'Oyo Central Senatorial District Election',
-  'SENATORIAL',
-  'Oyo Central (11 LGAs)',
-  'OY-C/SEN/2027',
-  'Saturday, 27 February 2027',
-  'ACTIVE',
-  true,
-  1580,
-  1340,
-  84.81,
-  1090,
-  1,
-  0,
-  'Senatorial election covering Oyo town, Ogbomoso rural, and Oluyole/Egbeda corridor.',
-  4
-),
-(
-  'elec-oyo-senate-north-2027',
-  'Oyo North Senatorial District Election',
-  'SENATORIAL',
-  'Oyo North (13 LGAs)',
-  'OY-N/SEN/2027',
-  'Saturday, 27 February 2027',
-  'ACTIVE',
-  true,
-  1579,
-  1285,
-  81.38,
-  1025,
-  3,
-  1,
-  'Senatorial election covering the Oke-Ogun and Ogbomoso North/South federal constituencies.',
-  4
-),
-(
-  'elec-oyo-rep-ibadan-north-2027',
-  'House of Representatives — Ibadan North Federal Constituency',
-  'FEDERAL_HOUSE_OF_REPRESENTATIVES',
-  'Ibadan North LGA (12 Wards)',
-  'FC/OY/01/2027',
-  'Saturday, 27 February 2027',
-  'ACTIVE',
-  true,
-  492,
-  440,
-  89.43,
-  380,
-  1,
-  0,
-  'Federal House of Representatives election representing the commercial and academic center of Ibadan.',
-  4
-),
-(
-  'elec-oyo-rep-ibadan-ne-se-2027',
-  'House of Representatives — Ibadan North-East / South-East',
-  'FEDERAL_HOUSE_OF_REPRESENTATIVES',
-  'Ibadan NE & SE LGAs',
-  'FC/OY/02/2027',
-  'Saturday, 27 February 2027',
-  'ACTIVE',
-  true,
-  518,
-  460,
-  88.80,
-  395,
-  0,
-  0,
-  'Federal constituency election covering the historic high-density core of metropolitan Ibadan.',
-  4
+  'elec-oyo-lg-saki-east-2027', 'Saki East Local Government Election', 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
+  'Saki East LGA', 'OY/32', 'Tuesday, 29 December 2026',
+  'ACTIVE', true, 105, 0, 0, 0, 0, 0,
+  'Local Government Council Chairmanship & Councillorship election in Saki East LGA.', 19
 )
 ON CONFLICT (id) DO UPDATE SET
   name = EXCLUDED.name,
@@ -437,10 +347,10 @@ ON CONFLICT (id) DO UPDATE SET
   coverage_percentage = EXCLUDED.coverage_percentage;
 
 -- ============================================================
--- 7. SEED: CANDIDATES STANDINGS (APM WINNERS ACROSS ALL ELECTIONS)
+-- 7. SEED: GOVERNORSHIP CANDIDATES (LGA ELECTIONS ARE BY PARTY ONLY)
 -- ============================================================
 
--- A. 2027 GUBERNATORIAL ELECTION (APM WINNER: ADEKANMBI ABIMBOLA)
+-- 2027 GUBERNATORIAL ELECTION
 INSERT INTO candidates (
   id, election_id, party_id, full_name, running_mate, age, gender,
   qualifications, verified_votes, percentage_share, lgas_leading_count,
@@ -506,281 +416,6 @@ ON CONFLICT (id) DO UPDATE SET
   verified_votes = EXCLUDED.verified_votes,
   percentage_share = EXCLUDED.percentage_share,
   verification_status = EXCLUDED.verification_status;
-
--- B. OYO SOUTH SENATORIAL (APM WINNER: ADEDEJI STANLEY OLAJIDE)
-INSERT INTO candidates (
-  id, election_id, party_id, full_name, running_mate, age, gender,
-  qualifications, verified_votes, percentage_share, lgas_leading_count,
-  verification_status, evidence_sheets_count
-) VALUES
-(
-  'cand-sen-south-apm-01',
-  'elec-oyo-senate-south-2027',
-  'party-apm',
-  'ADEDEJI STANLEY OLAJIDE',
-  'RUNNING MATE N/A',
-  52,
-  'M',
-  'FSLC, WASC, B.Sc Computer Science',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-south-apc-02',
-  'elec-oyo-senate-south-2027',
-  'party-apc',
-  'KOLA-DAISI KOLAPO',
-  'RUNNING MATE N/A',
-  46,
-  'M',
-  'FSLC, SSCE, B.Sc Economics, M.Sc Finance',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-south-pdp-03',
-  'elec-oyo-senate-south-2027',
-  'party-pdp',
-  'TEGBE JOSEPH OLASUNKANMI',
-  'RUNNING MATE N/A',
-  58,
-  'M',
-  'FSLC, WASC, B.Sc Civil Eng, FCA',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-south-accord-04',
-  'elec-oyo-senate-south-2027',
-  'party-accord',
-  'AJADI NURUDEEN',
-  'RUNNING MATE N/A',
-  50,
-  'M',
-  'FSLC, SSCE, B.Sc Public Admin',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-)
-ON CONFLICT (id) DO UPDATE SET
-  full_name = EXCLUDED.full_name,
-  verified_votes = EXCLUDED.verified_votes,
-  percentage_share = EXCLUDED.percentage_share;
-
--- C. OYO CENTRAL SENATORIAL (APM WINNER: OGUNTOYINBO OLUFEMI AJADI)
-INSERT INTO candidates (
-  id, election_id, party_id, full_name, running_mate, age, gender,
-  qualifications, verified_votes, percentage_share, lgas_leading_count,
-  verification_status, evidence_sheets_count
-) VALUES
-(
-  'cand-sen-central-apm-01',
-  'elec-oyo-senate-central-2027',
-  'party-apm',
-  'OGUNTOYINBO OLUFEMI AJADI',
-  'RUNNING MATE N/A',
-  45,
-  'M',
-  'FSLC, SSCE, B.Sc Business Admin',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-central-apc-02',
-  'elec-oyo-senate-central-2027',
-  'party-apc',
-  'YUNUS AKINTUNDE',
-  'RUNNING MATE N/A',
-  62,
-  'M',
-  'FSLC, WASC, Ph.D Energy Studies',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-central-pdp-03',
-  'elec-oyo-senate-central-2027',
-  'party-pdp',
-  'BISI ILAKA LADOJA',
-  'RUNNING MATE N/A',
-  64,
-  'M',
-  'FSLC, WASC, LL.B, BL',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-central-accord-04',
-  'elec-oyo-senate-central-2027',
-  'party-accord',
-  'FALOLA DOTUN',
-  'RUNNING MATE N/A',
-  49,
-  'M',
-  'FSLC, SSCE, HND Marketing',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-)
-ON CONFLICT (id) DO UPDATE SET
-  full_name = EXCLUDED.full_name,
-  verified_votes = EXCLUDED.verified_votes,
-  percentage_share = EXCLUDED.percentage_share;
-
--- D. OYO NORTH SENATORIAL (APM WINNER: PELLER SHINA ABIOLA)
-INSERT INTO candidates (
-  id, election_id, party_id, full_name, running_mate, age, gender,
-  qualifications, verified_votes, percentage_share, lgas_leading_count,
-  verification_status, evidence_sheets_count
-) VALUES
-(
-  'cand-sen-north-apm-01',
-  'elec-oyo-senate-north-2027',
-  'party-apm',
-  'PELLER SHINA ABIOLA',
-  'RUNNING MATE N/A',
-  51,
-  'M',
-  'FSLC, SSCE, B.Sc Chemical Eng, Master of Business',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-north-apc-02',
-  'elec-oyo-senate-north-2027',
-  'party-apc',
-  'BUHARI ABDULFALAT',
-  'RUNNING MATE N/A',
-  61,
-  'M',
-  'FSLC, WASC, B.Sc Accounting, Ph.D Public Policy',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-north-pdp-03',
-  'elec-oyo-senate-north-2027',
-  'party-pdp',
-  'AKINWALE AKINWOLE',
-  'RUNNING MATE N/A',
-  47,
-  'M',
-  'FSLC, SSCE, B.Sc Applied Geology',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-sen-north-accord-04',
-  'elec-oyo-senate-north-2027',
-  'party-accord',
-  'OGUNWALE ADELERE',
-  'RUNNING MATE N/A',
-  55,
-  'M',
-  'FSLC, SSCE, B.Sc Education',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-)
-ON CONFLICT (id) DO UPDATE SET
-  full_name = EXCLUDED.full_name,
-  verified_votes = EXCLUDED.verified_votes,
-  percentage_share = EXCLUDED.percentage_share;
-
--- E. REPS: IBADAN NORTH (APM WINNER: OLATUNBOSUN SEGUN AYOBAMI)
-INSERT INTO candidates (
-  id, election_id, party_id, full_name, running_mate, age, gender,
-  qualifications, verified_votes, percentage_share, lgas_leading_count,
-  verification_status, evidence_sheets_count
-) VALUES
-(
-  'cand-rep-ibn-apm-01',
-  'elec-oyo-rep-ibadan-north-2027',
-  'party-apm',
-  'OLATUNBOSUN SEGUN AYOBAMI',
-  'RUNNING MATE N/A',
-  46,
-  'M',
-  'FSLC, SSCE, B.Sc Mass Comm',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ibn-apc-02',
-  'elec-oyo-rep-ibadan-north-2027',
-  'party-apc',
-  'PRINCE OLAIDE AKINREMI',
-  'RUNNING MATE N/A',
-  53,
-  'M',
-  'FSLC, WASC, B.Sc Business Admin',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ibn-pdp-03',
-  'elec-oyo-rep-ibadan-north-2027',
-  'party-pdp',
-  'LANRE SARUMI',
-  'RUNNING MATE N/A',
-  44,
-  'M',
-  'FSLC, SSCE, B.Sc Economics',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ibn-accord-04',
-  'elec-oyo-rep-ibadan-north-2027',
-  'party-accord',
-  'ADENIYI ADEBAYO',
-  'RUNNING MATE N/A',
-  50,
-  'M',
-  'FSLC, SSCE, HND Accounting',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-)
-ON CONFLICT (id) DO UPDATE SET
-  full_name = EXCLUDED.full_name,
-  verified_votes = EXCLUDED.verified_votes,
-  percentage_share = EXCLUDED.percentage_share;
-
--- F. REPS: IBADAN NE / SE (APM WINNER: ADIGUN ABASS ADEKUNLE)
-INSERT INTO candidates (
-  id, election_id, party_id, full_name, running_mate, age, gender,
-  qualifications, verified_votes, percentage_share, lgas_leading_count,
-  verification_status, evidence_sheets_count
-) VALUES
-(
-  'cand-rep-ne-se-apm-01',
-  'elec-oyo-rep-ibadan-ne-se-2027',
-  'party-apm',
-  'ADIGUN ABASS ADEKUNLE',
-  'RUNNING MATE N/A',
-  49,
-  'M',
-  'FSLC, SSCE, B.Sc Political Science',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ne-se-apc-02',
-  'elec-oyo-rep-ibadan-ne-se-2027',
-  'party-apc',
-  'DAPO LAM-ADESINA',
-  'RUNNING MATE N/A',
-  46,
-  'M',
-  'FSLC, WASC, B.Sc Business',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ne-se-pdp-03',
-  'elec-oyo-rep-ibadan-ne-se-2027',
-  'party-pdp',
-  'DELE OLANREWAJU',
-  'RUNNING MATE N/A',
-  52,
-  'M',
-  'FSLC, SSCE, B.Sc Public Admin',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-),
-(
-  'cand-rep-ne-se-accord-04',
-  'elec-oyo-rep-ibadan-ne-se-2027',
-  'party-accord',
-  'ADEWALE GBENGA',
-  'RUNNING MATE N/A',
-  45,
-  'M',
-  'FSLC, SSCE, HND Mass Comm',
-  0, 0, 0, 'VERIFIED_INDEPENDENT_TALLY', 0
-)
-ON CONFLICT (id) DO UPDATE SET
-  full_name = EXCLUDED.full_name,
-  verified_votes = EXCLUDED.verified_votes,
-  percentage_share = EXCLUDED.percentage_share;
 
 -- ============================================================
 -- 8. SEED: OPERATIONAL USER ACCOUNTS & PERSONAS
@@ -883,10 +518,10 @@ VALUES (
     "heroSubheadline": "Independent, evidence-backed digital election monitoring, observation and verification infrastructure for Oyo State.",
     "heroPrimaryCtaText": "Explore Verified Live Results",
     "heroSecondaryCtaText": "Open Situation Room Portal",
-    "heroStatusTicker": "33 LGAs Reporting • 6,289 Polling Units Under Continuous Surveillance",
-    "heroMarqueeAlert": "Certified Live Returns: Form EC8A Photographic Result Sheets Certified by Dual-Review Desk. APM candidates leading across all elections in Oyo State.",
+    "heroStatusTicker": "33 LGAs • 351 Wards • 6,390 Polling Units Under Continuous Surveillance",
+    "heroMarqueeAlert": "Awaiting Form EC8A returns from accredited observers across all 33 LGAs.",
     "breakingNewsEnabled": true,
-    "breakingNewsText": "LIVE SENTINEL ADVISORY: Collation proceeding peacefully across all 33 Oyo State LGAs. Forensic math audits active on all incoming Form EC8A uploads. APM maintaining dominant leads.",
+    "breakingNewsText": "LIVE SENTINEL ADVISORY: Collation proceeding peacefully across all 33 Oyo State LGAs. Forensic math audits active on all incoming Form EC8A uploads.",
     "auditNoticeTitle": "Internal Organisation Audit Standard",
     "auditNoticeBody": "Unlike partisan or unverified public media channels, this ledger provides photographic Form EC8A evidence submitted by accredited observers. This platform reports independent observer tallies and forensic audits. Official declaration of winners remains the constitutional mandate of the Independent National Electoral Commission (INEC).",
     "methodologyTitle": "Dual-Layer Photographic Verification Standard",
@@ -914,23 +549,18 @@ ON CONFLICT (key) DO UPDATE SET
 INSERT INTO announcements (id, text, active) VALUES
 (
   'ann-01',
-  'LIVE AUDIT SENTINEL: 3,202 Form EC8A Photographic Result Sheets Certified by Dual-Review Verification Desk across all 33 LGAs.',
+  'Oyo State Election Monitoring & Verification Platform active across all 33 LGAs, 351 Wards, and 6,390 Polling Units.',
   true
 ),
 (
   'ann-02',
-  'Certified Live Tallies: APM candidates leading across all 33 LGAs in Gubernatorial, Senatorial, and Reps elections with over 54% audited vote share.',
-  true
-),
-(
-  'ann-03',
-  'Zero discrepancies identified in Ibadan North, Ogbomoso North, and Oyo East LGA collation hubs.',
+  'Standby Mode: Awaiting field returns from accredited polling unit observers. Results and certified Form EC8A sheets will populate live.',
   true
 )
 ON CONFLICT (id) DO UPDATE SET text = EXCLUDED.text, active = EXCLUDED.active;
 
 -- ============================================================
--- 11. SEED: 33 LGAS COLLATION STATUS (APM WINNING STATEWIDE)
+-- 11. SEED: 33 LGAS COLLATION STATUS (AWAITING RETURNS)
 -- ============================================================
 
 INSERT INTO lga_collation_status (

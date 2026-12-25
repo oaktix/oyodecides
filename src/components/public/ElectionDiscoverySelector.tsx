@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ElectionType } from '@/types';
 import { PUBLIC_ELECTIONS, PublicElectionEvent } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { getElectionResultsHref, resultBelongsToElection } from '@/lib/results/active-election';
 import { VerificationBadge } from './VerificationBadge';
 import {
   IconSearch,
@@ -23,7 +24,7 @@ export function ElectionDiscoverySelector({
   defaultType = 'GOVERNORSHIP',
   showExploreButton = true,
 }: ElectionDiscoverySelectorProps) {
-  const { elections, results, pollingUnits } = useElectionData();
+  const { elections, results } = useElectionData();
   const [selectedType, setSelectedType] = useState<ElectionType>(defaultType);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -43,32 +44,11 @@ export function ElectionDiscoverySelector({
       hasActive: true,
     },
     {
-      type: 'SENATORIAL',
-      label: 'Senatorial',
-      sublabel: '3 Senatorial Districts',
-      count: elections.filter(e => e.type === 'SENATORIAL').length || 3,
-      hasActive: true,
-    },
-    {
-      type: 'FEDERAL_HOUSE_OF_REPRESENTATIVES',
-      label: 'House of Reps',
-      sublabel: '14 Federal Constituencies',
-      count: elections.filter(e => e.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES').length || 14,
-      hasActive: true,
-    },
-    {
       type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
       label: 'LG Chairmanship',
-      sublabel: '33 Local Government Councils',
-      count: elections.filter(e => e.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP').length || 1,
-      hasActive: false,
-    },
-    {
-      type: 'STATE_HOUSE_OF_ASSEMBLY',
-      label: 'State Assembly',
-      sublabel: '32 State Constituencies',
-      count: elections.filter(e => e.type === 'STATE_HOUSE_OF_ASSEMBLY').length || 1,
-      hasActive: false,
+      sublabel: 'Ibadan North & Saki East',
+      count: elections.filter(e => e.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP').length || 2,
+      hasActive: true,
     },
   ];
 
@@ -90,8 +70,7 @@ export function ElectionDiscoverySelector({
   const getElectionLiveMetrics = (election: PublicElectionEvent) => {
     const totalEligible = election.totalEligiblePUs || 6390;
     const electionResults = results.filter(
-      (r) => (!r.election_id || r.election_id === election.id || (election.type === 'GOVERNORSHIP' && (!r.election_id || r.election_id.includes('gov')))) &&
-             (r.status !== 'REJECTED')
+      (r) => resultBelongsToElection(r, election.id) && r.status !== 'REJECTED'
     );
 
     const pusReporting = new Set(electionResults.map((r) => r.polling_unit_id)).size;
@@ -492,7 +471,7 @@ export function ElectionDiscoverySelector({
 
                     {showExploreButton && (
                       <Link
-                        href={`/results?electionId=${election.id}`}
+                        href={getElectionResultsHref(election.id)}
                         style={{
                           display: 'inline-flex',
                           alignItems: 'center',

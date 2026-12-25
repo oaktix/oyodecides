@@ -5,6 +5,7 @@ import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES, MOCK_CANDIDATES }
 import { getCandidatesForElectionType, resolvePartyAndCandidate } from '@/data/authoritative-candidates';
 import { createClient as createServerClient } from '@/lib/supabase/server';
 import { addIncomingResults } from '@/lib/results/server-store';
+import { getElectionForLga, isLgaElection, normalizeElectionId, GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS } from '@/lib/results/active-election';
 
 export interface IncomingPUResultPayload {
   external_id?: string;
@@ -129,16 +130,35 @@ export async function POST(req: NextRequest) {
       };
 
       const resultId = `res-ext-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`;
-      const electionType = (item.election_type || 'GOVERNORSHIP') as ElectionType;
 
-      // 3. Resolve authoritative candidate pool based on election type and geography
-      const candidatePool = getCandidatesForElectionType(electionType, {
-        electionId: item.election_id,
-        districtId: matchedPu.senatorial_district_id || matchedLga.senatorial_district_id || undefined,
-        constituencyId: matchedPu.federal_constituency_id || matchedLga.federal_constituency_id || undefined,
-        lgaId: matchedLga.id,
-        lgaName: matchedLga.name,
-      });
+      // 3. Resolve the election: explicit ID, then explicit type, then polling unit LGA and date
+      let electionId: string | null;
+      if (item.election_id) {
+        electionId = normalizeElectionId(item.election_id);
+      } else if (item.election_type) {
+        electionId = item.election_type.toUpperCase().includes('LOCAL_GOVERNMENT')
+          ? LGA_ELECTION_IDS[matchedPu.lga_id] ?? null
+          : item.election_type.toUpperCase() === 'GOVERNORSHIP'
+            ? GOVERNORSHIP_ELECTION_ID
+            : null;
+      } else {
+        electionId = getElectionForLga(matchedPu.lga_id)?.electionId ?? null;
+      }
+
+      const isKnownElection =
+        electionId === GOVERNORSHIP_ELECTION_ID ||
+        (isLgaElection(electionId) && LGA_ELECTION_IDS[matchedPu.lga_id] === electionId);
+      if (!electionId || !isKnownElection) {
+        return NextResponse.json(
+          { error: `No matching election for ${item.pu_code} (${matchedLga.name} LGA)`, rejected_item: item },
+          { status: 422 }
+        );
+      }
+
+      const electionType: ElectionType = isLgaElection(electionId)
+        ? 'LOCAL_GOVERNMENT_CHAIRMANSHIP'
+        : 'GOVERNORSHIP';
+      const candidatePool = getCandidatesForElectionType(electionType, { electionId });
 
       // Construct Result Entries for Candidates / Parties with accurate party-to-candidate matching
       const entries: ResultEntry[] = item.votes.map((v, idx) => {
@@ -146,7 +166,8 @@ export async function POST(req: NextRequest) {
           v.party,
           candidatePool,
           electionType,
-          v.candidate_name
+          v.candidate_name,
+          electionId
         );
 
         return {
@@ -166,7 +187,7 @@ export async function POST(req: NextRequest) {
         id: resultId,
         idempotency_key: `ext-${item.pu_code}-${electionType}`,
         agent_id: 'api-feed-external',
-        election_id: item.election_id || 'elec-oyo-2027',
+        election_id: electionId,
         polling_unit_id: matchedPu.id,
         assignment_id: 'api-feed',
         accredited_voters: accreditedVoters,

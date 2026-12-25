@@ -29,9 +29,6 @@ import { OYO_LGAS } from '@/data/oyo-data';
 export type MainTab =
   | 'overview'
   | 'situation-room'
-  | 'senatorial'
-  | 'reps'
-  | 'assembly'
   | 'map'
   | 'lga-desks'
   | 'agents'

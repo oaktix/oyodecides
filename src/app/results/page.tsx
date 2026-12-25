@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { PublicHeader } from '@/components/public/PublicHeader';
 import { PublicFooter } from '@/components/public/PublicFooter';
@@ -17,19 +17,16 @@ import {
   OYO_WARDS,
   OYO_POLLING_UNITS,
   OYO_SENATORIAL_DISTRICTS,
-  OYO_FEDERAL_CONSTITUENCIES,
-  ELECTION_CANDIDATES_MAP,
   GUBERNATORIAL_CANDIDATES,
-  getCandidatesForElectionType,
-  getLgasForSenatorialDistrict,
-  getLgasForFederalConstituency,
-  getWardsForLga,
-  getPollingUnitsForWard,
-  getPollingUnitsForLga,
 } from '@/data/oyo-data';
 import { Result, PollingUnit } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import {
+  GOVERNORSHIP_ELECTION_ID,
+  getElectionResultsHref,
+  resultBelongsToElection,
+} from '@/lib/results/active-election';
+import { normalizePartyAcronym } from '@/data/authoritative-candidates';
 import {
   calculatePuVotes,
   calculateWardVotes,
@@ -44,26 +41,26 @@ import {
 } from '@/components/common/Icons';
 
 function ResultsExplorerContent() {
+  const router = useRouter();
   const searchParams = useSearchParams();
-  const qElection = searchParams.get('electionId');
-  const [internalElectionId, setInternalElectionId] = useState<string>(PUBLIC_ELECTIONS[0]?.id || getActiveElectionId());
-  const selectedElectionId = qElection || internalElectionId;
+  const { elections, candidatesMap, wards, pollingUnits, results: allResults, declareElectionWinner, revokeElectionDeclaration, toggleAllPUsReturned } = useElectionData();
 
-  const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits, results, declareElectionWinner, revokeElectionDeclaration, toggleAllPUsReturned } = useElectionData();
+  // This page is the governorship election only. LGA elections live at /results/lga/[electionId].
+  const results = useMemo(
+    () => allResults.filter((r) => resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID)),
+    [allResults]
+  );
 
   // Geographic drill-down state
-  const [selectedLgaId, setSelectedLgaId] = useState<string | null>(null);
+  const [selectedLgaId, setSelectedLgaId] = useState<string | null>(() => {
+    const requested = searchParams.get('lgaId');
+    return OYO_LGAS.some((l) => l.id === requested) ? requested : null;
+  });
   const [selectedWardId, setSelectedWardId] = useState<string | null>(null);
   const [inspectedResult, setInspectedResult] = useState<Result | null>(null);
 
-  const setSelectedElectionId = (id: string) => {
-    setInternalElectionId(id);
-    setSelectedLgaId(null);
-    setSelectedWardId(null);
-  };
-
   const currentElection =
-    elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
+    elections.find((e) => e.id === GOVERNORSHIP_ELECTION_ID) || PUBLIC_ELECTIONS[0];
 
   // Countdown to current election date
   const electionTargetDate = currentElection.isoDate || currentElection.date;
@@ -78,7 +75,7 @@ function ResultsExplorerContent() {
     return false;
   }, []);
 
-  // Complete reactive pool of all 6,289 Polling Units (from Supabase or local authoritative hierarchy)
+  // Complete reactive pool of all 6,390 Polling Units (from Supabase or local authoritative hierarchy)
   const allCurrentPus = useMemo(() => {
     return pollingUnits && pollingUnits.length > 0 ? pollingUnits : OYO_POLLING_UNITS;
   }, [pollingUnits]);
@@ -97,50 +94,23 @@ function ResultsExplorerContent() {
   const currentLga = OYO_LGAS.find((l) => l.id === selectedLgaId) || null;
   const currentWard = allCurrentWards.find((w) => w.id === selectedWardId) || null;
 
-  // Geographic scopes applicable to current election across all 18 elections
+  // Statewide scope, optionally narrowed by senatorial district
   const eligibleLgas = useMemo(() => {
-    if (currentElection.type === 'SENATORIAL' || currentElection.id.includes('sen')) {
-      if (currentElection.id.includes('south')) return getLgasForSenatorialDistrict('sd-south');
-      if (currentElection.id.includes('central')) return getLgasForSenatorialDistrict('sd-central');
-      if (currentElection.id.includes('north')) return getLgasForSenatorialDistrict('sd-north');
-    }
-    if (currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES' || currentElection.id.includes('rep')) {
-      const code = currentElection.constituencyCode;
-      const fc = OYO_FEDERAL_CONSTITUENCIES.find(
-        (f) =>
-          f.code === code ||
-          currentElection.id.includes(f.id.replace('fc-', '')) ||
-          (f.code === 'FC/OY/10' && currentElection.id.includes('ogo-oluwa-surulere'))
-      );
-      if (fc) return getLgasForFederalConstituency(fc.id);
-    }
-    if (
-      currentElection.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' &&
-      currentElection.constituencyCode &&
-      currentElection.constituencyCode !== 'LG/30/CHAIR'
-    ) {
-      const lga = OYO_LGAS.find((l) => l.code === currentElection.constituencyCode);
-      if (lga) return [lga];
-    }
-    // Statewide default (all 33 LGAs)
     if (districtFilter !== 'all') {
       return OYO_LGAS.filter((l) => l.senatorial_district_id === districtFilter);
     }
     return OYO_LGAS;
-  }, [currentElection, districtFilter]);
+  }, [districtFilter]);
 
   // Dynamic calculation of verified votes per candidate directly from live submitted results
   const activeElectionCandidates = useMemo(() => {
     const baseCandidates = (
-      candidatesMap[currentElection.id] ??
-      ELECTION_CANDIDATES_MAP[currentElection.id] ??
-      getCandidatesForElectionType(currentElection.type, { electionId: currentElection.id })
+      candidatesMap[GOVERNORSHIP_ELECTION_ID] ?? GUBERNATORIAL_CANDIDATES
     ).map(c => ({ ...c }));
 
     // Find all results matching current election scope
     const electionResults = results.filter(
-      (r) => (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
-             (r.status !== 'REJECTED')
+      (r) => r.status !== 'REJECTED'
     );
 
     // If there are real submitted results in the live store, aggregate dynamically
@@ -156,7 +126,7 @@ function ResultsExplorerContent() {
         if (Array.isArray(r.entries)) {
           r.entries.forEach((e) => {
             const votes = Number(e.votes) || 0;
-            const partyCode = (e.party?.abbreviation || e.party_id || '').toUpperCase().replace('PARTY-', '');
+            const partyCode = normalizePartyAcronym(e.party?.abbreviation || e.party_id || '');
             if (e.candidate_id && tallyByCandidate[e.candidate_id] !== undefined) {
               tallyByCandidate[e.candidate_id] += votes;
             } else if (partyCode && tallyByParty[partyCode] !== undefined) {
@@ -192,27 +162,16 @@ function ResultsExplorerContent() {
       evidenceSheetsCount: 0,
       lastUpdated: 'Awaiting returns',
     }));
-  }, [candidatesMap, currentElection.id, currentElection.type, results]);
+  }, [candidatesMap, results]);
 
   // Dynamic Live Metrics (Eligible PUs, PUs Reporting, Coverage %, Verified Returns)
   const liveElectionMetrics = useMemo(() => {
-    // Determine eligible PUs for current election scope
-    let eligiblePus = allCurrentPus;
-    if (
-      currentElection.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' ||
-      currentElection.type === 'LOCAL_GOVERNMENT' ||
-      currentElection.type === 'SENATORIAL' ||
-      currentElection.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
-    ) {
-      const lgaIds = new Set(eligibleLgas.map((l) => l.id));
-      eligiblePus = allCurrentPus.filter((p) => lgaIds.has(p.lga_id));
-    }
+    const eligiblePus = allCurrentPus;
     const totalEligible = eligiblePus.length > 0 ? eligiblePus.length : (currentElection.totalEligiblePUs || 6390);
 
     const eligiblePuIds = new Set(eligiblePus.map(p => p.id).concat(eligiblePus.map(p => p.code || '')));
     const reportingResults = results.filter(
       r => (eligiblePuIds.has(r.polling_unit_id) || eligiblePuIds.size === 0) &&
-           (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
            (r.status !== 'REJECTED')
     );
 
@@ -245,7 +204,7 @@ function ResultsExplorerContent() {
       underReview,
       openDiscrepancies,
     };
-  }, [allCurrentPus, eligibleLgas, currentElection, results]);
+  }, [allCurrentPus, currentElection, results]);
 
   // Declaration status computed dynamically from active live election & candidates
   const declarationAnalysis = useMemo(() => {
@@ -268,7 +227,6 @@ function ResultsExplorerContent() {
       const lgaPuIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (lgaPuIds.has(r.polling_unit_id) || lgaPuIds.has((r.polling_unit as any)?.id || '')) &&
-               (!r.election_id || r.election_id === currentElection.id || currentElection.id.includes('gov')) &&
                (r.status !== 'REJECTED')
       );
       const reportingPUsCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
@@ -318,7 +276,7 @@ function ResultsExplorerContent() {
     return allCurrentWards.filter((w) => w.lga_id === selectedLgaId);
   }, [allCurrentWards, selectedLgaId]);
 
-  // Polling units for selected Ward or LGA (All 6,289 units)
+  // Polling units for selected Ward or LGA (All 6,390 units)
   const availablePUs = useMemo(() => {
     let pus: PollingUnit[] = [];
     if (selectedWardId) {
@@ -517,12 +475,8 @@ function ResultsExplorerContent() {
                 </label>
                 <select
                   id="election-select"
-                  value={selectedElectionId}
-                  onChange={(e) => {
-                    setSelectedElectionId(e.target.value);
-                    setSelectedLgaId(null);
-                    setSelectedWardId(null);
-                  }}
+                  value={currentElection.id}
+                  onChange={(e) => router.push(getElectionResultsHref(e.target.value))}
                   style={{
                     width: '100%',
                     height: 44,
@@ -537,7 +491,7 @@ function ResultsExplorerContent() {
                     cursor: 'pointer',
                   }}
                 >
-                  {(elections && elections.length > 0 ? elections : PUBLIC_ELECTIONS).map((elec) => (
+                  {elections.map((elec) => (
                     <option key={elec.id} value={elec.id}>
                       {elec.name} ({elec.scope})
                     </option>
@@ -705,7 +659,7 @@ function ResultsExplorerContent() {
                   fontSize: '26px',
                   fontWeight: 600,
                   fontFamily: 'var(--font-mono, monospace)',
-                  color: currentElection.openDiscrepancies > 0 ? 'var(--color-status-critical, #9E2A2B)' : 'var(--text-primary, #24211F)',
+                  color: liveElectionMetrics.openDiscrepancies > 0 ? 'var(--color-status-critical, #9E2A2B)' : 'var(--text-primary, #24211F)',
                   marginTop: 6,
                   letterSpacing: '-0.02em',
                 }}
@@ -746,6 +700,7 @@ function ResultsExplorerContent() {
             <CandidateStandingsTable
               candidates={activeElectionCandidates}
               electionName={currentElection.name}
+              totalValidVotes={activeElectionCandidates.reduce((sum, c) => sum + c.verifiedVotes, 0)}
               coveragePercentage={liveElectionMetrics.coveragePercentage}
               isIncomplete={!declarationAnalysis?.isAllReturned}
               declarationStatus={declarationAnalysis?.status}
@@ -1127,7 +1082,6 @@ function ResultsExplorerContent() {
                             .filter(
                               (r) =>
                                 (wardPuIds.has(r.polling_unit_id) || wardPuIds.has((r.polling_unit as any)?.id || '')) &&
-                                (!r.election_id || r.election_id === currentElection.id || (currentElection.id.includes('gov') && r.election_id.includes('gov'))) &&
                                 r.status !== 'REJECTED'
                             )
                             .map((r) => r.polling_unit_id)

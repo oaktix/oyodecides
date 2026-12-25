@@ -13,6 +13,7 @@ import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission } from '@/lib/offline/db';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
+import { GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS, getElectionForLga } from '@/lib/results/active-election';
 import { EmptyState } from '@/components/common/EmptyState';
 
 interface ReadinessItem {
@@ -67,37 +68,11 @@ export function FieldAgentApp({
   currentAgent?: DemoAccount | null;
 } = {}) {
   const { isOnline, pendingCount, syncNow, isSyncing, refreshQueueStats } = useConnectivity();
-  const { addResult, lgas, wards, pollingUnits, elections, users } = useElectionData();
+  const { addResult, results, lgas, wards, pollingUnits, elections, users } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
   const [checkedIn, setCheckedIn] = useState(true);
   const [rejectionNotice, setRejectionNotice] = useState<{ reason: string; notes?: string; resultId?: string; revisionNumber?: number } | null>(null);
-
-  // Assigned elections for this PU agent (selector only shown if 2+ election types are assigned)
-  const assignedElections = React.useMemo(() => {
-    const agentAccount =
-      currentAgent ||
-      users?.find((u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT');
-    const rawIds = assignedElectionIds && assignedElectionIds.length > 0
-      ? assignedElectionIds
-      : agentAccount?.assigned_election_ids || [];
-    const specificIds = rawIds.filter((id) => id && id !== 'all');
-    if (specificIds.length >= 2) {
-      const matched = elections.filter((e) => specificIds.includes(e.id));
-      if (matched.length >= 2) return matched;
-    }
-    if (specificIds.length === 1) {
-      const matched = elections.filter((e) => e.id === specificIds[0]);
-      if (matched.length === 1) return matched;
-    }
-    return elections.length > 0 ? [elections[0]] : [];
-  }, [currentAgent, assignedElectionIds, users, elections]);
-
-  const [selectedElectionId, setSelectedElectionId] = useState<string>('elec-oyo-gov-2027');
-  const activeElection = React.useMemo(() => {
-    return assignedElections.find((e) => e.id === selectedElectionId) || assignedElections[0];
-  }, [assignedElections, selectedElectionId]);
-  const activeElectionId = activeElection?.id || 'elec-oyo-gov-2027';
 
   // Live Polling Unit Assignment State (initialized from logged-in agent account)
   const [selectedLgaId, setSelectedLgaId] = useState<string>(
@@ -115,6 +90,33 @@ export function FieldAgentApp({
     if (currentAgent?.assigned_ward_id) setSelectedWardId(currentAgent.assigned_ward_id);
     if (currentAgent?.assigned_polling_unit_id) setSelectedPuId(currentAgent.assigned_polling_unit_id);
   }, [currentAgent?.id, currentAgent?.assigned_lga_id, currentAgent?.assigned_ward_id, currentAgent?.assigned_polling_unit_id]);
+
+  // An agent can only report for the governorship or their own LGA's election.
+  // The one being voted in now is the default; the selector shows only if both are assigned.
+  const assignedElections = React.useMemo(() => {
+    const agentAccount =
+      currentAgent ||
+      users?.find((u) => u.id === DEMO_AGENT_ASSIGNMENT.agent_id || u.role === 'FIELD_AGENT');
+    const assignedIds = assignedElectionIds && assignedElectionIds.length > 0
+      ? assignedElectionIds
+      : agentAccount?.assigned_election_ids || [];
+    const currentId = getElectionForLga(selectedLgaId)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
+    const possibleIds = [GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS[selectedLgaId]];
+    return elections
+      .filter((e) => e.id === currentId || (possibleIds.includes(e.id) && assignedIds.includes(e.id)))
+      .sort((a, b) => Number(b.id === currentId) - Number(a.id === currentId));
+  }, [currentAgent, assignedElectionIds, users, elections, selectedLgaId]);
+
+  const [selectedElectionId, setSelectedElectionId] = useState<string | null>(null);
+  // A correction must stay in the election of the return being corrected
+  const correctedElectionId = rejectionNotice?.resultId
+    ? results.find((r) => r.id === rejectionNotice.resultId)?.election_id
+    : undefined;
+  const activeElection =
+    elections.find((e) => e.id === correctedElectionId) ||
+    assignedElections.find((e) => e.id === selectedElectionId) ||
+    assignedElections[0];
+  const activeElectionId = activeElection?.id || GOVERNORSHIP_ELECTION_ID;
 
   const availableLgas = lgas && lgas.length > 0 ? lgas : OYO_LGAS;
   const availableWards = React.useMemo(() => {
@@ -479,6 +481,7 @@ export function FieldAgentApp({
     const key = `agent-res-${Date.now()}`;
     const payload: any = {
       agent_id: DEMO_AGENT_ASSIGNMENT.agent_id,
+      election_id: activeElectionId,
       polling_unit_id: activePu.id,
       accredited_voters: accreditedVoters,
       valid_votes: totalValidVotes,
@@ -594,7 +597,7 @@ export function FieldAgentApp({
       id: key,
       puName: activePu.name,
       puCode: activePu.delimitation_code || activePu.code || activePu.id,
-      electionName: assignedElections.length > 1 ? activeElection?.name : undefined,
+      electionName: activeElection?.name,
       totalVotesCast,
       accreditedVoters,
       timestamp: `${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} WAT`,

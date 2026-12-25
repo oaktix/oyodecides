@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import { OYO_LGAS, OYO_POLLING_UNITS, type DemoAccount } from '@/data/oyo-data';
+import { getElectionForLga, GOVERNORSHIP_ELECTION_ID, LGA_ELECTION_IDS, isLgaElectionWindow } from '@/lib/results/active-election';
 import { normalizePhone } from '../send/route';
 
 const supabaseAdmin = createClient(
@@ -92,7 +93,11 @@ export async function POST(request: NextRequest) {
     }
 
     // Test mode fallback: any valid WhatsApp number gets a FIELD_AGENT login with a random LGA & PU
-    const randomLga = OYO_LGAS[Math.floor(Math.random() * OYO_LGAS.length)];
+    // (limited to the LGAs that are voting while the LGA elections are on)
+    const votingLgas = isLgaElectionWindow()
+      ? OYO_LGAS.filter((l) => LGA_ELECTION_IDS[l.id])
+      : OYO_LGAS;
+    const randomLga = votingLgas[Math.floor(Math.random() * votingLgas.length)];
     const lgaPus = OYO_POLLING_UNITS.filter((pu) => pu.lga_id === randomLga.id);
     const randomPu = lgaPus.length > 0 ? lgaPus[Math.floor(Math.random() * lgaPus.length)] : OYO_POLLING_UNITS[0];
 
@@ -114,7 +119,7 @@ export async function POST(request: NextRequest) {
       assigned_lga_id: randomLga.id,
       assigned_ward_id: randomPu.ward_id,
       assigned_polling_unit_id: randomPu.id,
-      assigned_election_ids: ['elec-oyo-gov-2027'],
+      assigned_election_ids: [getElectionForLga(randomLga.id)?.electionId ?? GOVERNORSHIP_ELECTION_ID],
       account_status: 'ACTIVE',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),

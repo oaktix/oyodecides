@@ -89,9 +89,7 @@ export function FormEC8DView({
   const declarationTitle =
     electionType === 'GOVERNORSHIP'
       ? 'Executive Governor-Elect of Oyo State'
-      : electionType === 'SENATORIAL'
-      ? 'Distinguished Senator-Elect of the Federal Republic'
-      : 'Honourable Member-Elect, Federal House of Representatives';
+      : 'Executive Chairman-Elect';
 
   return (
     <div className="animate-fade-in" style={{ width: '100%' }}>

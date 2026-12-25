@@ -4,7 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { OYO_LGAS, LGA } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
 import { calculateLgaVotes, getPartyColour } from '@/lib/results/pu-vote-calculator';
 import {
   IconMapPin,
@@ -91,11 +91,12 @@ export const OYO_MAP_HOTSPOTS: LgaMapHotspot[] = [
 export function OyoStateMap({
   onSelectLga,
   selectedLgaId = null,
-  electionId = getActiveElectionId(),
+  electionId = GOVERNORSHIP_ELECTION_ID,
   allowedLgaIds,
   electionName,
 }: OyoStateMapProps) {
-  const { currentCandidates, currentElection, results, pollingUnits } = useElectionData();
+  const { candidatesMap, currentElection, results, pollingUnits } = useElectionData();
+  const electionCandidates = candidatesMap[electionId];
 
   const [activeSelectedId, setActiveSelectedId] = useState<string | null>(selectedLgaId || null);
   const [hoveredHotspot, setHoveredHotspot] = useState<LgaMapHotspot | null>(null);
@@ -122,12 +123,12 @@ export function OyoStateMap({
 
     OYO_LGAS.forEach((lga) => {
       const lgaPUs = activePus.filter((p) => p.lga_id === lga.id);
-      const votes = calculateLgaVotes(lga, electionId, lgaPUs, currentCandidates, results);
+      const votes = calculateLgaVotes(lga, electionId, lgaPUs, electionCandidates, results);
 
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
-               (!r.election_id || r.election_id === electionId || electionId.includes('gov')) &&
+               resultBelongsToElection(r, electionId) &&
                (r.status !== 'REJECTED')
       );
 
@@ -151,7 +152,7 @@ export function OyoStateMap({
     });
 
     return map;
-  }, [electionId, currentCandidates, results, pollingUnits]);
+  }, [electionId, electionCandidates, results, pollingUnits]);
 
   const selectedLgaData = OYO_LGAS.find((l) => l.id === activeSelectedId);
   const selectedLgaVote = activeSelectedId ? lgaVoteBreakdowns.get(activeSelectedId) : null;
@@ -812,7 +813,7 @@ export function OyoStateMap({
 
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               <Link
-                href={`/results?electionId=${electionId}&lgaId=${selectedLgaData.id}`}
+                href={`/results?lgaId=${selectedLgaData.id}`}
                 className="btn btn-primary"
                 style={{
                   height: 40,

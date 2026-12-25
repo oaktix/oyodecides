@@ -4,13 +4,10 @@ import React, { useState, useEffect } from 'react';
 import {
   OYO_LGAS,
   OYO_SENATORIAL_DISTRICTS,
-  OYO_FEDERAL_CONSTITUENCIES,
   OYO_WARDS,
   OYO_POLLING_UNITS,
   MOCK_USERS,
   searchInecPollingUnits,
-  getLgasForFederalConstituency,
-  getLgasForSenatorialDistrict,
   CandidateStanding,
   PublicElectionEvent,
   Party,
@@ -58,7 +55,7 @@ export interface LiveAuditEntry {
 }
 
 const INITIAL_AUDIT_LOGS: LiveAuditEntry[] = [
-  { id: 'log-1', time: 'Just now', timestamp: Date.now() - 30000, action: 'APM certified leading with 54.2% vote share across 33 LGAs', user: 'System Sentinel', category: 'AUDIT' },
+  { id: 'log-1', time: 'Just now', timestamp: Date.now() - 30000, action: 'Results monitoring active across 33 LGAs', user: 'System Sentinel', category: 'AUDIT' },
   { id: 'log-2', time: '2 mins ago', timestamp: Date.now() - 120000, action: 'Form EC8A certified for PU 001 Agodi Post Office, Ibadan North', user: 'Dr. Kehinde Ojo (Reviewer)', category: 'RESULT' },
   { id: 'log-3', time: '8 mins ago', timestamp: Date.now() - 480000, action: 'Materials & BVAS readiness verified for PU 001 Agodi', user: 'Abayomi Balogun (Field Agent)', category: 'READINESS' },
   { id: 'log-4', time: '15 mins ago', timestamp: Date.now() - 900000, action: 'Incident acknowledged: Security presence stationed at Bodija Market', user: 'Mrs. Folake Adesina (Supervisor)', category: 'INCIDENT' },
@@ -96,9 +93,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     selectedElectionId,
     setSelectedElectionId,
     currentElection,
-    addElection,
     updateElection,
-    deleteElection,
     resetElections,
     declareElectionWinner,
     revokeElectionDeclaration,
@@ -372,26 +367,11 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     type: 'GOVERNORSHIP' as ElectionType,
     scope: 'Statewide (33 LGAs)',
     constituencyCode: 'ST/30/GOV',
-    date: 'Saturday, 13 March 2027',
+    date: 'Saturday, 6 February 2027',
     status: 'ACTIVE' as 'ACTIVE' | 'CONFIGURED' | 'COMPLETED',
     totalEligiblePUs: 6390,
     description: '',
   });
-
-  const handleOpenAddElection = () => {
-    setEditingElection(null);
-    setElectionForm({
-      name: '',
-      type: 'GOVERNORSHIP',
-      scope: 'Statewide (33 LGAs)',
-      constituencyCode: 'ST/30/GOV',
-      date: 'Saturday, 13 March 2027',
-      status: 'ACTIVE',
-      totalEligiblePUs: 6390,
-      description: '',
-    });
-    setIsElectionModalOpen(true);
-  };
 
   const handleOpenEditElection = (elec: PublicElectionEvent) => {
     setEditingElection(elec);
@@ -415,46 +395,12 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     if (editingElection) {
       updateElection(editingElection.id, {
         name: electionForm.name.trim(),
-        type: electionForm.type,
-        scope: electionForm.scope.trim(),
-        constituencyCode: electionForm.constituencyCode.trim(),
-        date: electionForm.date.trim(),
         status: electionForm.status,
-        totalEligiblePUs: Number(electionForm.totalEligiblePUs),
         description: electionForm.description.trim(),
       });
-      showToast(`Updated election & date: ${electionForm.name}`);
-    } else {
-      const newElec: PublicElectionEvent = {
-        id: `elec-${Date.now()}`,
-        name: electionForm.name.trim(),
-        type: electionForm.type,
-        scope: electionForm.scope.trim(),
-        constituencyCode: electionForm.constituencyCode.trim(),
-        date: electionForm.date.trim(),
-        status: electionForm.status,
-        isLive: true,
-        totalEligiblePUs: Number(electionForm.totalEligiblePUs),
-        pusReporting: 0,
-        coveragePercentage: 0,
-        organisationVerifiedResults: 0,
-        underReviewCount: 0,
-        openDiscrepancies: 0,
-        lastUpdated: 'Created Just Now',
-        description: electionForm.description.trim(),
-        candidatesCount: 0,
-      };
-      addElection(newElec);
-      showToast(`Created election: ${electionForm.name}`);
+      showToast(`Updated election: ${electionForm.name}`);
     }
     setIsElectionModalOpen(false);
-  };
-
-  const handleDeleteElection = (elecId: string, name: string) => {
-    if (confirm(`Are you sure you want to delete election "${name}"?`)) {
-      deleteElection(elecId);
-      showToast(`Deleted election: ${name}`);
-    }
   };
 
   // ============================================================
@@ -1361,7 +1307,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     </td>
                     <td>
                       <span style={{ fontFamily: 'var(--font-mono)' }}>
-                        {c.age || 50} yrs &bull; {c.gender || 'M'}
+                        {c.age ? `${c.age} yrs • ${c.gender || 'M'}` : '—'}
                       </span>
                     </td>
                     <td style={{ maxWidth: 280, whiteSpace: 'normal', fontSize: '11.5px', color: 'var(--text-secondary)' }}>
@@ -1457,7 +1403,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   </div>
                   <div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Demographics</div>
-                    <div>{c.age || 50} yrs &bull; {c.gender || 'M'}</div>
+                    <div>{c.age ? `${c.age} yrs • ${c.gender || 'M'}` : '—'}</div>
                   </div>
                   <div>
                     <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>Qualifications</div>
@@ -1515,15 +1461,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
             </div>
 
             <div className="flex items-center gap-3">
-              <button
-                type="button"
-                onClick={handleOpenAddElection}
-                className="btn btn-primary"
-                style={{ height: 40, padding: '0 16px', fontSize: '12.5px', fontWeight: 700, gap: 6 }}
-              >
-                <IconPlus size={15} />
-                <span>Create Election</span>
-              </button>
               <button
                 type="button"
                 onClick={resetElections}
@@ -1643,14 +1580,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                         >
                           <IconEdit size={12} />
                           <span>Edit</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteElection(elec.id, elec.name)}
-                          className="btn btn-ghost btn-sm text-critical"
-                          style={{ padding: '4px 8px', fontSize: '12px' }}
-                        >
-                          <IconTrash size={12} />
                         </button>
                       </div>
                     </td>
@@ -3158,10 +3087,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     onChange={(e) => setElectionForm({ ...electionForm, type: e.target.value as ElectionType })}
                   >
                     <option value="GOVERNORSHIP">Governorship</option>
-                    <option value="SENATORIAL">Senatorial</option>
-                    <option value="FEDERAL_HOUSE_OF_REPRESENTATIVES">House of Representatives</option>
-                    <option value="STATE_HOUSE_OF_ASSEMBLY">State House of Assembly</option>
-                    <option value="LOCAL_GOVERNMENT">Local Government Council</option>
+                    <option value="LOCAL_GOVERNMENT_CHAIRMANSHIP">Local Government</option>
                   </select>
                 </div>
               </div>
@@ -3628,8 +3554,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                       justifyContent: 'space-between',
                     }}
                   >
-                    <span>🌟 <strong>All Elections Attached:</strong> Gubernatorial, 3 Senatorial Districts &amp; 14 Reps Constituencies</span>
-                    <span className="badge badge-mustard" style={{ fontSize: '12px' }}>18 Elections</span>
+                    <span>🌟 <strong>All Elections Attached:</strong> Governorship, Ibadan North LGA &amp; Saki East LGA</span>
+                    <span className="badge badge-mustard" style={{ fontSize: '12px' }}>3 Elections</span>
                   </div>
                 ) : (
                   <div
@@ -3894,7 +3820,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     color: 'var(--text-secondary)',
                   }}
                 >
-                  🛡️ <strong>Statewide Operations Authority:</strong> Unrestricted master governance across all 33 LGAs, 351 Wards, and 6,289 Polling Units.
+                  🛡️ <strong>Statewide Operations Authority:</strong> Unrestricted master governance across all 33 LGAs, 351 Wards, and 6,390 Polling Units.
                 </div>
               )}
 

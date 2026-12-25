@@ -4,6 +4,7 @@ import React, { createContext, useContext, useState, useEffect, useCallback, Rea
 import {
   PublicElectionEvent,
   PUBLIC_ELECTIONS,
+  normalizeElections,
   CandidateStanding,
   ELECTION_CANDIDATES_MAP,
   GUBERNATORIAL_CANDIDATES,
@@ -23,7 +24,7 @@ import { Result, Ward, PollingUnit, LGA } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { createClient } from '@/lib/supabase/client';
 import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, isLgaElection, normalizeElectionId } from '@/lib/results/active-election';
 
 type RealtimeChannel = {
   on: (event: string, filter: Record<string, unknown>, callback: (payload: unknown) => void) => RealtimeChannel;
@@ -46,7 +47,7 @@ export interface AnnouncementItem {
 const DEFAULT_ANNOUNCEMENTS: AnnouncementItem[] = [
   {
     id: 'ann-1',
-    text: 'Oyo State Election Monitoring & Verification Platform active across all 33 LGAs, 351 Wards, and 6,289 Polling Units.',
+    text: 'Oyo State Election Monitoring & Verification Platform active across all 33 LGAs, 351 Wards, and 6,390 Polling Units.',
     active: true,
     timestamp: 'Just now',
   },
@@ -70,9 +71,7 @@ interface ElectionDataContextType {
   selectedElectionId: string;
   setSelectedElectionId: (id: string) => void;
   currentElection: PublicElectionEvent;
-  addElection: (election: PublicElectionEvent) => void;
   updateElection: (id: string, updates: Partial<PublicElectionEvent>) => void;
-  deleteElection: (id: string) => void;
   resetElections: () => void;
   declareElectionWinner: (electionId: string, winnerName?: string) => void;
   revokeElectionDeclaration: (electionId: string) => void;
@@ -154,6 +153,16 @@ const STORAGE_KEYS = {
   SELECTED_ELECTION: 'oyo_election_monitor_selected_election_v3',
 };
 
+// LGA elections always use the party list; only governorship candidates are editable data.
+function normalizeCandidatesMap(
+  stored: Record<string, CandidateStanding[]> | null | undefined
+): Record<string, CandidateStanding[]> {
+  const governorship = stored?.[GOVERNORSHIP_ELECTION_ID];
+  return Array.isArray(governorship) && governorship.length > 0
+    ? { ...ELECTION_CANDIDATES_MAP, [GOVERNORSHIP_ELECTION_ID]: governorship }
+    : ELECTION_CANDIDATES_MAP;
+}
+
 export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [isLoaded, setIsLoaded] = useState(false);
   const [elections, setElections] = useState<PublicElectionEvent[]>(PUBLIC_ELECTIONS);
@@ -193,13 +202,17 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
       queueMicrotask(() => {
         const storedElections = localStorage.getItem(STORAGE_KEYS.ELECTIONS);
-        if (storedElections) setElections(JSON.parse(storedElections));
+        if (storedElections) setElections(normalizeElections(JSON.parse(storedElections)));
 
         const storedSelectedElec = localStorage.getItem(STORAGE_KEYS.SELECTED_ELECTION);
-        if (storedSelectedElec) setSelectedElectionId(storedSelectedElec);
+        if (storedSelectedElec) {
+          // saveToStorage JSON-encodes the ID, so strip quotes before matching
+          const storedId = storedSelectedElec.replace(/"/g, '');
+          if (PUBLIC_ELECTIONS.some((e) => e.id === storedId)) setSelectedElectionId(storedId);
+        }
 
         const storedCandidatesMap = localStorage.getItem(STORAGE_KEYS.CANDIDATES_MAP);
-        if (storedCandidatesMap) setCandidatesMap(JSON.parse(storedCandidatesMap));
+        if (storedCandidatesMap) setCandidatesMap(normalizeCandidatesMap(JSON.parse(storedCandidatesMap)));
 
         const storedParties = localStorage.getItem(STORAGE_KEYS.PARTIES);
         if (storedParties) setParties(JSON.parse(storedParties));
@@ -223,15 +236,17 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       // Asynchronously fetch from Supabase (sole source of truth when configured)
       SupabaseDataService.fetchElections().then((remoteElections) => {
         if (remoteElections && remoteElections.length > 0) {
-          setElections(remoteElections);
-          saveToStorage(STORAGE_KEYS.ELECTIONS, remoteElections);
+          const official = normalizeElections(remoteElections);
+          setElections(official);
+          saveToStorage(STORAGE_KEYS.ELECTIONS, official);
         }
       });
 
       SupabaseDataService.fetchCandidates().then((remoteCandidates) => {
         if (remoteCandidates && Object.keys(remoteCandidates).length > 0) {
-          setCandidatesMap(remoteCandidates);
-          saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, remoteCandidates);
+          const official = normalizeCandidatesMap(remoteCandidates);
+          setCandidatesMap(official);
+          saveToStorage(STORAGE_KEYS.CANDIDATES_MAP, official);
         }
       });
 
@@ -268,13 +283,8 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         }
       });
 
-      // Fetch polling units in bounded batches instead of 10,000 all at once.
-      // Clients page on demand via loadPollingUnitsFromSupabase for selected LGA/ward.
-      SupabaseDataService.fetchPollingUnits({ limit: 200 }).then((remotePUs) => {
-        if (remotePUs && remotePUs.length > 0) {
-          setPollingUnits(remotePUs);
-        }
-      });
+      // Polling units start from the complete bundled INEC list (6,390). Do not replace it
+      // with a partial fetch: every coverage total is computed from this pool.
 
       SupabaseDataService.fetchResults().then((remoteResults) => {
         if (Array.isArray(remoteResults)) {
@@ -309,10 +319,10 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
           }
           break;
         case 'ELECTIONS_UPDATED':
-          if (event.payload) setElections(event.payload);
+          if (event.payload) setElections(normalizeElections(event.payload));
           break;
         case 'CANDIDATES_UPDATED':
-          if (event.payload) setCandidatesMap(event.payload);
+          if (event.payload) setCandidatesMap(normalizeCandidatesMap(event.payload));
           break;
         case 'SITE_CONTENT_UPDATED':
           if (event.payload) setSiteContent(event.payload);
@@ -525,16 +535,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   // ELECTIONS CRUD
   // ------------------------------------------------------------
-  const addElection = useCallback((election: PublicElectionEvent) => {
-    setElections((prev) => {
-      const next = [election, ...prev];
-      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
-      broadcastLiveEvent('ELECTIONS_UPDATED', next);
-      return next;
-    });
-    SupabaseDataService.saveElection(election);
-  }, []);
-
   const updateElection = useCallback((id: string, updates: Partial<PublicElectionEvent>) => {
     setElections((prev) => {
       const next = prev.map((e) => (e.id === id ? { ...e, ...updates } : e));
@@ -544,16 +544,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
       if (updated) SupabaseDataService.saveElection(updated);
       return next;
     });
-  }, []);
-
-  const deleteElection = useCallback((id: string) => {
-    setElections((prev) => {
-      const next = prev.filter((e) => e.id !== id);
-      saveToStorage(STORAGE_KEYS.ELECTIONS, next);
-      broadcastLiveEvent('ELECTIONS_UPDATED', next);
-      return next;
-    });
-    SupabaseDataService.deleteElection(id);
   }, []);
 
   const resetElections = useCallback(() => {
@@ -569,7 +559,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
           return {
             ...e,
             isDeclared: true,
-            declaredWinnerName: winnerName || e.declaredWinnerName || 'Adeleke Michael (APM)',
+            declaredWinnerName: winnerName || e.declaredWinnerName,
             declaredAt: new Date().toISOString(),
             status: 'COMPLETED' as const,
           };
@@ -638,6 +628,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // CANDIDATES CRUD
   // ------------------------------------------------------------
   const addCandidate = useCallback((electionId: string, candidate: CandidateStanding) => {
+    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const next = { ...prev, [electionId]: [candidate, ...currentList] };
@@ -649,6 +640,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateCandidate = useCallback((electionId: string, candidateId: string, updates: Partial<CandidateStanding>) => {
+    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const updatedList = currentList.map((c) => (c.id === candidateId ? { ...c, ...updates } : c));
@@ -662,6 +654,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteCandidate = useCallback((electionId: string, candidateId: string) => {
+    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const next = { ...prev, [electionId]: currentList.filter((c) => c.id !== candidateId) };
@@ -733,9 +726,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   const addResult = useCallback((result: Result) => {
     setResults((prev) => {
-      const targetElection = result.election_id || getActiveElectionId();
+      const targetElection = normalizeElectionId(result.election_id);
       const filtered = prev.filter(
-        r => r.polling_unit_id !== result.polling_unit_id || (r.election_id || getActiveElectionId()) !== targetElection
+        r => r.polling_unit_id !== result.polling_unit_id || normalizeElectionId(r.election_id) !== targetElection
       );
       const next = [result, ...filtered];
       saveToStorage(STORAGE_KEYS.RESULTS, next);
@@ -931,7 +924,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   // ------------------------------------------------------------
-  // HIERARCHY HELPER QUERIES (351 Wards, 6,289 Polling Units)
+  // HIERARCHY HELPER QUERIES (351 Wards, 6,390 Polling Units)
   // ------------------------------------------------------------
   const getWardsForLga = useCallback((lgaId?: string) => {
     if (!lgaId || lgaId === 'all') return wards;
@@ -973,7 +966,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const currentElection = elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
-  const currentCandidates = candidatesMap[selectedElectionId] || candidatesMap[getActiveElectionId()] || GUBERNATORIAL_CANDIDATES;
+  const currentCandidates = candidatesMap[selectedElectionId] || GUBERNATORIAL_CANDIDATES;
 
   return (
     <ElectionDataContext.Provider
@@ -982,9 +975,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         selectedElectionId,
         setSelectedElectionId: handleSelectElection,
         currentElection,
-        addElection,
         updateElection,
-        deleteElection,
         resetElections,
         declareElectionWinner,
         revokeElectionDeclaration,

@@ -104,18 +104,13 @@ export function PublicFooter() {
                 </Link>
               </li>
               <li>
-                <Link href="/results?type=senate" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
-                  Oyo Senatorial Districts
+                <Link href="/results/lga/elec-oyo-lg-ibadan-north-2027" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
+                  Ibadan North LGA Results
                 </Link>
               </li>
               <li>
-                <Link href="/results?type=reps" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
-                  Federal House of Representatives
-                </Link>
-              </li>
-              <li>
-                <Link href="/results?type=assembly" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
-                  State House of Assembly
+                <Link href="/results/lga/elec-oyo-lg-saki-east-2027" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
+                  Saki East LGA Results
                 </Link>
               </li>
               <li>

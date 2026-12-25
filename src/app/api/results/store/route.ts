@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
 import type { Result } from '@/types';
 import { getLastBroadcastTimestamp } from '@/lib/results/server-store';
+import { normalizeElectionId } from '@/lib/results/active-election';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -115,9 +116,9 @@ export async function POST(request: NextRequest) {
     if (body?.action === 'submit' && body?.result) {
       const newResult = body.result as Result;
       const existing = await readStoredResults();
-      const targetElection = newResult.election_id || 'elec-oyo-gov-2027';
+      const targetElection = normalizeElectionId(newResult.election_id);
       const filtered = existing.filter(
-        (r) => r.polling_unit_id !== newResult.polling_unit_id || (r.election_id || 'elec-oyo-gov-2027') !== targetElection,
+        (r) => r.polling_unit_id !== newResult.polling_unit_id || normalizeElectionId(r.election_id) !== targetElection,
       );
       filtered.unshift(newResult);
       await writeStoredResults(filtered);

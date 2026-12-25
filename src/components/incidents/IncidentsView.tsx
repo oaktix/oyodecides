@@ -1,10 +1,10 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { MOCK_INCIDENTS, OYO_LGAS } from '@/data/oyo-data';
+import { MOCK_INCIDENTS, OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { Incident } from '@/types';
 import { subscribeToLiveEvents, broadcastLiveEvent } from '@/lib/sync/live-sync';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, getElectionForLga } from '@/lib/results/active-election';
 import {
   IconAlertTriangle,
   IconCheck,
@@ -56,7 +56,7 @@ export function IncidentsView({ assignedLgaId, assignedLgaName, currentRole }: I
           idempotency_key: `idem-inc-${Date.now()}`,
           report_id: null,
           agent_id: payload.agent_id || 'usr-ag-001',
-          election_id: getActiveElectionId(),
+          election_id: getElectionForLga(OYO_POLLING_UNITS.find((p) => p.id === payload.polling_unit_id)?.lga_id)?.electionId ?? GOVERNORSHIP_ELECTION_ID,
           polling_unit_id: payload.polling_unit_id || 'pu-001',
           category: payload.category || 'SECURITY_PRESENCE',
           severity: payload.severity || 'CRITICAL',

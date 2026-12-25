@@ -34,7 +34,7 @@ import {
   MOCK_PARTIES,
 } from '@/data/oyo-data';
 import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
-import { getActiveElectionConfig } from '@/lib/results/active-election';
+import { getElectionForLga, normalizeElectionId, type ElectionConfig } from '@/lib/results/active-election';
 import type {
   Result,
   ResultEntry,
@@ -65,6 +65,7 @@ interface WhatsAppSession {
   puCode?: string;
   lgaId?: string;
   lgaName?: string;
+  election?: ElectionConfig;
   bvas?: number;
   validVotes?: number;
   invalidVotes?: number;
@@ -261,11 +262,13 @@ function isElectionMessage(messageText: string, mediaUrl: string | null, trigger
   return false;
 }
 
-// ─── Active Election by Date ─────────────────────────────────────────────────────
-// Determines which election submissions are valid for based on the current date.
-// LGA elections: 29 Dec 2026 (±7 days)
-// Governorship: 6 Feb 2027 (±7 days)
-// See src/lib/results/active-election.ts (shared across app).
+function noActiveElectionReply(lgaName: string): string {
+  return (
+    `⛔ *OYO DECIDES* — There is no active election in your LGA (*${lgaName}*).\n\n` +
+    `Only *Ibadan North* and *Saki East* are voting in the current Local Government elections, so this result was not accepted.\n\n` +
+    `If the PU code was wrong, please check it and re-send your results.`
+  );
+}
 
 async function sendResultsInstructionsAndTemplate(senderPhone: string) {
   await sendWhatsApp(
@@ -566,8 +569,24 @@ export async function POST(req: NextRequest) {
       console.warn('[WhatsApp Webhook] Could not look up agent by phone:', lookupErr);
     }
 
-    const activeElection = getActiveElectionConfig();
-    const authoritativeCandidates = getCandidatesForElectionType(activeElection.electionType);
+    // Fixed when the results were accepted; sessions started before that field existed
+    // fall back to the polling unit's LGA.
+    const activeElection =
+      existingSession.election ?? getElectionForLga(matchedLga?.id ?? existingSession.lgaId);
+    if (!activeElection) {
+      const reply = noActiveElectionReply(existingSession.lgaName || 'Oyo State');
+      await saveSession(phoneKey, {
+        ...existingSession,
+        step: 'AWAITING_RESULTS',
+        history: appendHistory(existingSession.history, '[Closing Selfie]', reply),
+        updatedAt: new Date().toISOString(),
+      });
+      await sendWhatsApp(senderPhone, reply);
+      return NextResponse.json({ received: true, action: 'no_active_election' });
+    }
+    const authoritativeCandidates = getCandidatesForElectionType(activeElection.electionType, {
+      electionId: activeElection.electionId,
+    });
     const resultId = uuidv4();
     const sessionVotes = existingSession.votes || [];
     const bvas = existingSession.bvas || 0;
@@ -686,7 +705,7 @@ export async function POST(req: NextRequest) {
         ...existing.filter(
           (r) =>
             r.polling_unit_id !== existingSession.puId ||
-            (r.election_id || activeElection.electionId) !== activeElection.electionId,
+            normalizeElectionId(r.election_id) !== activeElection.electionId,
         ),
       ];
 
@@ -819,6 +838,19 @@ export async function POST(req: NextRequest) {
   const matchedWard = OYO_WARDS.find((w) => w.id === matchedPu.ward_id);
   const matchedLga = OYO_LGAS.find((l) => l.id === (matchedWard?.lga_id ?? matchedPu.lga_id));
 
+  // The election follows the polling unit's LGA; other LGAs are rejected during the LGA elections
+  const election = getElectionForLga(matchedLga?.id ?? matchedPu.lga_id);
+  if (!election) {
+    const reply = noActiveElectionReply(matchedLga?.name ?? 'Oyo State');
+    await saveSession(phoneKey, {
+      ...existingSession,
+      history: appendHistory(existingSession.history, messageText, reply),
+      updatedAt: new Date().toISOString(),
+    });
+    await sendWhatsApp(senderPhone, reply);
+    return NextResponse.json({ received: true, action: 'no_active_election', lga: matchedLga?.name });
+  }
+
   // Deterministic math accuracy validation (AI cannot bypass)
   const validVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);
   const invalidVotes = parsed.rejectedVotes;
@@ -882,6 +914,7 @@ export async function POST(req: NextRequest) {
     puCode: matchedPu.delimitation_code || matchedPu.code || matchedPu.id,
     lgaId: matchedLga?.id ?? matchedPu.lga_id,
     lgaName: matchedLga?.name ?? 'Oyo State',
+    election,
     bvas,
     validVotes,
     invalidVotes,

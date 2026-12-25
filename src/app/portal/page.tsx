@@ -130,13 +130,7 @@ export default function SituationRoomPortal() {
   const getTabLabel = (tab: MainTab): string => {
     switch (tab) {
       case 'situation-room':
-        return 'Gubernatorial Results';
-      case 'senatorial':
-        return 'Senatorial Districts';
-      case 'reps':
-        return 'House of Representatives';
-      case 'assembly':
-        return 'State House of Assembly';
+        return 'Election Results';
       case 'field-agent':
         return 'Polling Unit Console';
       case 'lga-desks':
@@ -321,15 +315,9 @@ export default function SituationRoomPortal() {
           return <IncidentsView currentRole={currentRole} assignedLgaId="lga-ibadan-north" assignedLgaName="Ibadan North" />;
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
-        case 'senatorial':
-          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
-        case 'reps':
-          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
-        case 'assembly':
-          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
+          return <SituationRoomView key="situation-room" />;
       }
     }
 
@@ -364,15 +352,9 @@ export default function SituationRoomPortal() {
           return <LGADesksView currentRole={currentRole} assignedLgaId={currentDemoAccount?.assigned_lga_id || 'lga-ibadan-north'} />;
         case 'discrepancies':
           return <DiscrepancyWorkspaceView />;
-        case 'senatorial':
-          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
-        case 'reps':
-          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
-        case 'assembly':
-          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
+          return <SituationRoomView key="situation-room" />;
       }
     }
 
@@ -387,15 +369,9 @@ export default function SituationRoomPortal() {
           return <LGADesksView />;
         case 'incidents':
           return <IncidentsView />;
-        case 'senatorial':
-          return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
-        case 'reps':
-          return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
-        case 'assembly':
-          return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
         case 'situation-room':
         default:
-          return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
+          return <SituationRoomView key="situation-room" />;
       }
     }
 
@@ -403,17 +379,11 @@ export default function SituationRoomPortal() {
     switch (activeTab) {
       case 'field-agent':
         return <FieldAgentApp />;
-      case 'senatorial':
-        return <SituationRoomView key="senatorial" initialElectionType="SENATORIAL" />;
-      case 'reps':
-        return <SituationRoomView key="reps" initialElectionType="FEDERAL_HOUSE_OF_REPRESENTATIVES" />;
-      case 'assembly':
-        return <SituationRoomView key="assembly" initialElectionType="STATE_HOUSE_OF_ASSEMBLY" initialLevel="EC8C" />;
       case 'lga-desks':
-        return <SituationRoomView key="lga-desks" initialElectionType="GOVERNORSHIP" initialLevel="EC8C" />;
+        return <SituationRoomView key="lga-desks" initialLevel="EC8C" />;
       case 'situation-room':
       default:
-        return <SituationRoomView key="situation-room" initialElectionType="GOVERNORSHIP" />;
+        return <SituationRoomView key="situation-room" />;
     }
   };
 

@@ -7,12 +7,21 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import { SpotlightCard, ShimmerBadge, GradientText, RollingNumber } from '@/components/common/ReactBits';
 import { HeroLiveCollationSimulation } from '@/components/public/HeroLiveCollationSimulation';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { LGA_ELECTION_IDS, getElectionResultsHref } from '@/lib/results/active-election';
+import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+
+const formatCount = (n: number) => n.toLocaleString('en-US');
+const TOTAL_PUS = OYO_POLLING_UNITS.length;
+const scopeOf = (lgaId: string) => ({
+  wards: OYO_WARDS.filter((w) => w.lga_id === lgaId).length,
+  pus: OYO_POLLING_UNITS.filter((p) => p.lga_id === lgaId).length,
+});
+const IBADAN_NORTH = scopeOf('lga-ibadan-north');
+const SAKI_EAST = scopeOf('lga-saki-east');
 
 export default function OyoElectionMonitorLandingPage() {
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>('lga-ibadan-north');
-  const activeElectionId = getActiveElectionId();
 
   const faqItems = [
     {
@@ -194,7 +203,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    <RollingNumber value={6390} duration={1400} />
+                    <RollingNumber value={TOTAL_PUS} duration={1400} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Polling units mapped
@@ -327,8 +336,7 @@ export default function OyoElectionMonitorLandingPage() {
 
         {/* ============================================================
             4. SECTION 2: ELECTIONS CATALOG (COINBASE 24PX CARDS)
-            Replaces general/osun/ogun with Oyo Governorship,
-            Senate elections, and Oyo State legislative elections.
+            Oyo Governorship plus the Ibadan North and Saki East LGA elections.
             Clean overview cards linking to individual election details pages.
            ============================================================ */}
         <section
@@ -393,7 +401,7 @@ export default function OyoElectionMonitorLandingPage() {
               </p>
             </div>
 
-            {/* 4 Election Catalog Cards Grid (Coinbase 24px Rounded Cards) */}
+            {/* Election Catalog Cards Grid (Coinbase 24px Rounded Cards) */}
             <div
               style={{
                 display: 'grid',
@@ -403,7 +411,7 @@ export default function OyoElectionMonitorLandingPage() {
             >
               {/* Card 1: 2027 Oyo State Governorship Election (Featured) */}
               <Link
-                href={`/results?election=${activeElectionId}`}
+                href="/results"
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -497,7 +505,6 @@ export default function OyoElectionMonitorLandingPage() {
                     }}
                   >
                     Executive office of the Governor of Oyo State across all 33 Local Government Areas and 351 Wards.
-                    APM candidate ADEKANMBI ABIMBOLA leads in 24 LGAs with 52.4% plurality.
                   </p>
                 </div>
 
@@ -519,21 +526,21 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        6,289
+                        {formatCount(TOTAL_PUS)}
                       </strong>{' '}
                       polling units
                     </span>
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        351
+                        {OYO_WARDS.length}
                       </strong>{' '}
                       wards
                     </span>
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        33
+                        {OYO_LGAS.length}
                       </strong>{' '}
                       LGAs
                     </span>
@@ -557,7 +564,7 @@ export default function OyoElectionMonitorLandingPage() {
 
               {/* Card 2: Ibadan North Local Government Election */}
               <Link
-                href="/results?election=elec-oyo-lg-ibadan-north-2027"
+                href={getElectionResultsHref(LGA_ELECTION_IDS['lga-ibadan-north'])}
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -661,14 +668,14 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        12
+                        {IBADAN_NORTH.wards}
                       </strong>{' '}
                       Wards
                     </span>
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        512
+                        {formatCount(IBADAN_NORTH.pus)}
                       </strong>{' '}
                       PUs
                     </span>
@@ -692,7 +699,7 @@ export default function OyoElectionMonitorLandingPage() {
 
               {/* Card 3: Saki East Local Government Election */}
               <Link
-                href="/results?election=elec-oyo-lg-saki-east-2027"
+                href={getElectionResultsHref(LGA_ELECTION_IDS['lga-saki-east'])}
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -796,14 +803,14 @@ export default function OyoElectionMonitorLandingPage() {
                   >
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        11
+                        {SAKI_EAST.wards}
                       </strong>{' '}
                       Wards
                     </span>
                     <span>•</span>
                     <span>
                       <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        158
+                        {formatCount(SAKI_EAST.pus)}
                       </strong>{' '}
                       PUs
                     </span>
@@ -961,7 +968,7 @@ export default function OyoElectionMonitorLandingPage() {
                 </div>
 
                 <Link
-                  href={`/results?election=${activeElectionId}`}
+                  href="/results"
                   style={{
                     height: 38,
                     padding: '0 18px',
@@ -1388,7 +1395,7 @@ export default function OyoElectionMonitorLandingPage() {
                       margin: 0,
                     }}
                   >
-                    Independent field reports from accredited monitors across all 6,289 polling stations,
+                    Independent field reports from accredited monitors across all {formatCount(TOTAL_PUS)} polling stations,
                     logging voter accreditation rates, voting materials arrival, and peaceful conduct.
                   </p>
                 </div>
@@ -1686,7 +1693,7 @@ export default function OyoElectionMonitorLandingPage() {
                     color: '#7C828A',
                   }}
                 >
-                  6,289 PUs
+                  {formatCount(TOTAL_PUS)} PUs
                 </div>
               </div>
 

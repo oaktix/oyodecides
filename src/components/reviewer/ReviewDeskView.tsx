@@ -4,7 +4,7 @@ import React, { useState, useId } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { getActiveElectionId } from '@/lib/results/active-election';
+import { GOVERNORSHIP_ELECTION_ID, getElectionForLga, normalizeElectionId } from '@/lib/results/active-election';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
@@ -63,14 +63,13 @@ export function ReviewDeskView({
   assignedLgaId?: string;
   currentRole?: UserRole;
 } = {}) {
-  const { results, updateResult, addResult, parties, candidatesMap, selectedElectionId } = useElectionData();
+  const { results, updateResult, addResult, parties, candidatesMap } = useElectionData();
   const fileInputId = useId();
   const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
 
   // Lookup helpers for party/candidate names on result entries (joined fields are
   // not always populated on stored results, so resolve from context data)
-  const electionCandidates = React.useMemo(() => candidatesMap[selectedElectionId] || [], [candidatesMap, selectedElectionId]);
   const findParty = (partyId?: string | null) => {
     if (!partyId) return undefined;
     return (
@@ -78,13 +77,15 @@ export function ReviewDeskView({
       parties.find((p) => p.abbreviation?.toLowerCase() === partyId.toLowerCase().replace('party-', ''))
     );
   };
-  const findCandidate = (candidateId?: string | null, partyAbbreviation?: string | null) => {
+  const findCandidate = (electionId: string | null | undefined, candidateId?: string | null, partyAbbreviation?: string | null) => {
+    const electionCandidates = candidatesMap[normalizeElectionId(electionId)] || [];
     if (candidateId) {
       const byId = electionCandidates.find((c) => c.id === candidateId);
       if (byId) return byId;
     }
     if (partyAbbreviation) {
       // Each party has exactly one candidate in the gubernatorial race; match by acronym
+      // (LGA elections resolve to the party name)
       return electionCandidates.find((c) => c.partyAcronym?.toLowerCase() === partyAbbreviation.toLowerCase());
     }
     return undefined;
@@ -150,6 +151,7 @@ export function ReviewDeskView({
     const pu = OYO_POLLING_UNITS.find((p) => p.id === manualPuId);
     if (!pu) return;
 
+    const electionId = getElectionForLga(pu.lga_id)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
     const validVotes = Object.values(manualPartyVotes).reduce((sum, v) => sum + (parseInt(v, 10) || 0), 0);
     const invalidVotes = parseInt(manualRejected, 10) || 0;
     const totalVotesCast = validVotes + invalidVotes;
@@ -160,7 +162,7 @@ export function ReviewDeskView({
 
     const entries = Object.entries(manualPartyVotes).map(([acronym, val], idx) => {
       const partyObj = findParty(`party-${acronym.toLowerCase()}`);
-      const candObj = findCandidate(undefined, acronym);
+      const candObj = findCandidate(electionId, undefined, acronym);
       return {
         id: `entry-${id}-${idx}`,
         result_id: id,
@@ -176,7 +178,7 @@ export function ReviewDeskView({
       id,
       idempotency_key: `idem-${id}`,
       agent_id: 'reviewer-manual-entry',
-      election_id: selectedElectionId || getActiveElectionId(),
+      election_id: electionId,
       polling_unit_id: pu.id,
       assignment_id: `assign-${pu.id}`,
       source: 'WEBAPP',
@@ -1868,7 +1870,7 @@ export function ReviewDeskView({
                       <tbody>
                         {(inspectedResult.entries || []).map((e) => {
                           const party = findParty(e.party_id);
-                          const candidate = findCandidate(e.candidate_id, party?.abbreviation);
+                          const candidate = findCandidate(inspectedResult.election_id, e.candidate_id, party?.abbreviation);
                           return (
                             <tr key={e.id} style={{ borderBottom: '1px solid #F1F5F9' }}>
                               <td style={{ padding: '8px 12px', fontWeight: 700 }}>

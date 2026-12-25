@@ -16,7 +16,6 @@ import {
 interface FormEC8CViewProps {
   lga: LGA;
   electionId: string;
-  electionType: string;
   electionName: string;
   lgaBreakdown: LgaVoteBreakdown;
   lgaWards: Ward[];
@@ -27,7 +26,6 @@ interface FormEC8CViewProps {
 
 export function FormEC8CView({
   lga,
-  electionType,
   electionName,
   lgaBreakdown,
   lgaWards,
@@ -35,7 +33,6 @@ export function FormEC8CView({
   onDrillUpToState,
   onDrillDownToWard,
 }: FormEC8CViewProps) {
-  const isStateAssembly = electionType === 'STATE_HOUSE_OF_ASSEMBLY';
   const {
     totalPUs,
     registeredVoters,
@@ -143,117 +140,6 @@ export function FormEC8CView({
           </div>
         </div>
       </div>
-
-      {/* STATUTORY DECLARATION CERTIFICATE BANNER (FOR STATE HOUSE OF ASSEMBLY) */}
-      {isStateAssembly && (
-        <div
-          style={{
-            marginBottom: 24,
-            borderRadius: 20,
-            border: '2px solid #C99A27',
-            backgroundColor: '#FFFCF5',
-            padding: '24px 28px',
-            boxShadow: '0 8px 24px -4px rgba(201, 154, 39, 0.15)',
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12, marginBottom: 12 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <div
-                style={{
-                  width: 36,
-                  height: 36,
-                  borderRadius: 9999,
-                  backgroundColor: '#C99A27',
-                  color: '#FFFFFF',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontWeight: 800,
-                  fontSize: 16,
-                }}
-              >
-                ★
-              </div>
-              <div>
-                <span
-                  style={{
-                    fontSize: 11,
-                    fontWeight: 800,
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.08em',
-                    color: '#B45309',
-                  }}
-                >
-                  INEC Official Return &amp; Declaration Point (Form EC8E)
-                </span>
-                <h3 style={{ margin: 0, fontSize: 18, fontWeight: 700, color: 'var(--text-primary)' }}>
-                  State House of Assembly Constituency Declaration
-                </h3>
-              </div>
-            </div>
-
-            <span
-              style={{
-                padding: '4px 12px',
-                borderRadius: 9999,
-                backgroundColor: '#DCFCE7',
-                border: '1px solid #86EFAC',
-                color: '#15803D',
-                fontSize: 12,
-                fontWeight: 700,
-              }}
-            >
-              ✓ OFFICIAL DECLARATION CONCLUDED
-            </span>
-          </div>
-
-          <div
-            style={{
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-              gap: 16,
-              paddingTop: 12,
-              borderTop: '1px dashed rgba(201, 154, 39, 0.3)',
-            }}
-          >
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                Declared Member-Elect
-              </div>
-              <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--text-primary)', marginTop: 2 }}>
-                {leadingCandidate.candidateName}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                Party: <strong>{leadingCandidate.partyAcronym}</strong> ({leadingCandidate.partyName})
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                Total Valid Votes
-              </div>
-              <div className="font-mono" style={{ fontSize: 18, fontWeight: 800, color: '#15803D', marginTop: 2 }}>
-                {leadingCandidate.votes.toLocaleString()}
-              </div>
-              <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-                Vote Share: {leadingCandidate.sharePercentage}%
-              </div>
-            </div>
-
-            <div>
-              <div style={{ fontSize: 11, color: 'var(--text-muted)', textTransform: 'uppercase', fontWeight: 600 }}>
-                Statutory Authority
-              </div>
-              <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text-primary)', marginTop: 2 }}>
-                LGA Collation Centre
-              </div>
-              <div style={{ fontSize: 11.5, color: 'var(--text-muted)' }}>
-                Final return issued by LGA Returning Officer
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
 
       {/* Aggregate Metrics Row */}
       <div
