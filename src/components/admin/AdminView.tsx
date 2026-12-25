@@ -374,7 +374,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     constituencyCode: 'ST/30/GOV',
     date: 'Saturday, 13 March 2027',
     status: 'ACTIVE' as 'ACTIVE' | 'CONFIGURED' | 'COMPLETED',
-    totalEligiblePUs: 6289,
+    totalEligiblePUs: 6390,
     description: '',
   });
 
@@ -387,7 +387,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       constituencyCode: 'ST/30/GOV',
       date: 'Saturday, 13 March 2027',
       status: 'ACTIVE',
-      totalEligiblePUs: 6289,
+      totalEligiblePUs: 6390,
       description: '',
     });
     setIsElectionModalOpen(true);

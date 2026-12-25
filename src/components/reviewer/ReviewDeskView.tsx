@@ -4,6 +4,7 @@ import React, { useState, useId } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { getActiveElectionId } from '@/lib/results/active-election';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
@@ -175,7 +176,7 @@ export function ReviewDeskView({
       id,
       idempotency_key: `idem-${id}`,
       agent_id: 'reviewer-manual-entry',
-      election_id: selectedElectionId || 'elec-oyo-gov-2027',
+      election_id: selectedElectionId || getActiveElectionId(),
       polling_unit_id: pu.id,
       assignment_id: `assign-${pu.id}`,
       source: 'WEBAPP',

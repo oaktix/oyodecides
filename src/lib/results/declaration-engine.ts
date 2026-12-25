@@ -49,7 +49,7 @@ export function computeDeclarationStatus(
   const runnerUp = sorted[1];
   const marginOfLead = Math.max(0, leading.verifiedVotes - (runnerUp ? runnerUp.verifiedVotes : 0));
 
-  const totalEligiblePUs = election.totalEligiblePUs || 6289;
+  const totalEligiblePUs = election.totalEligiblePUs || 6390;
   const pusReporting = Math.min(totalEligiblePUs, election.pusReporting || 0);
   const remainingPUs = Math.max(0, totalEligiblePUs - pusReporting);
   const coveragePercentage = totalEligiblePUs > 0 ? Number(((pusReporting / totalEligiblePUs) * 100).toFixed(1)) : 0.0;

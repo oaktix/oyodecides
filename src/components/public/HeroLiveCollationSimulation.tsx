@@ -3,6 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { SpotlightCard } from '@/components/common/ReactBits';
+import { getActiveElectionId } from '@/lib/results/active-election';
 
 interface SimulatedParty {
   id: string;
@@ -64,6 +65,7 @@ const INITIAL_PARTIES: SimulatedParty[] = [
 ];
 
 export function HeroLiveCollationSimulation() {
+  const activeElectionId = getActiveElectionId();
   const [pusProcessed, setPusProcessed] = useState<number>(3842);
   const [pulseActive, setPulseActive] = useState<boolean>(false);
   const [lastFeedTime, setLastFeedTime] = useState<string>('Live Inflow');
@@ -103,7 +105,7 @@ export function HeroLiveCollationSimulation() {
     return () => clearInterval(timer);
   }, []);
 
-  const totalPUs = 6289;
+  const totalPUs = 6390;
   const coveragePercent = ((pusProcessed / totalPUs) * 100).toFixed(1);
 
   return (
@@ -459,7 +461,7 @@ export function HeroLiveCollationSimulation() {
             🔒 Form EC8A Audit Engine Ready
           </span>
           <Link
-            href="/results?electionId=elec-oyo-gov-2027"
+            href={`/results?electionId=${activeElectionId}`}
             style={{
               color: '#2A1C16',
               fontWeight: 700,

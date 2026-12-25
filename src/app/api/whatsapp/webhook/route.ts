@@ -34,6 +34,7 @@ import {
   MOCK_PARTIES,
 } from '@/data/oyo-data';
 import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
+import { getActiveElectionConfig } from '@/lib/results/active-election';
 import type {
   Result,
   ResultEntry,
@@ -259,6 +260,12 @@ function isElectionMessage(messageText: string, mediaUrl: string | null, trigger
 
   return false;
 }
+
+// ─── Active Election by Date ─────────────────────────────────────────────────────
+// Determines which election submissions are valid for based on the current date.
+// LGA elections: 29 Dec 2026 (±7 days)
+// Governorship: 6 Feb 2027 (±7 days)
+// See src/lib/results/active-election.ts (shared across app).
 
 async function sendResultsInstructionsAndTemplate(senderPhone: string) {
   await sendWhatsApp(
@@ -559,7 +566,8 @@ export async function POST(req: NextRequest) {
       console.warn('[WhatsApp Webhook] Could not look up agent by phone:', lookupErr);
     }
 
-    const authoritativeCandidates = getCandidatesForElectionType('GOVERNORSHIP');
+    const activeElection = getActiveElectionConfig();
+    const authoritativeCandidates = getCandidatesForElectionType(activeElection.electionType);
     const resultId = uuidv4();
     const sessionVotes = existingSession.votes || [];
     const bvas = existingSession.bvas || 0;
@@ -595,7 +603,7 @@ export async function POST(req: NextRequest) {
               id: candidateMatch.id,
               full_name: candidateMatch.candidateName,
               party_id: partyMatch?.id ?? `party-${partyAbbr.toLowerCase()}`,
-              election_id: 'elec-oyo-gov-2027',
+              election_id: activeElection.electionId,
               is_running: true,
               created_at: receivedAt,
             }
@@ -617,7 +625,7 @@ export async function POST(req: NextRequest) {
       id: resultId,
       idempotency_key: idempotencyKey,
       agent_id: agentId,
-      election_id: 'elec-oyo-gov-2027',
+      election_id: activeElection.electionId,
       polling_unit_id: existingSession.puId || '',
       assignment_id: `whatsapp-assignment-${existingSession.puId}`,
       source: 'WHATSAPP' as ResultSource,
@@ -678,7 +686,7 @@ export async function POST(req: NextRequest) {
         ...existing.filter(
           (r) =>
             r.polling_unit_id !== existingSession.puId ||
-            (r.election_id || 'elec-oyo-gov-2027') !== 'elec-oyo-gov-2027',
+            (r.election_id || activeElection.electionId) !== activeElection.electionId,
         ),
       ];
 

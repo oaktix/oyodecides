@@ -29,6 +29,7 @@ import {
 } from '@/data/oyo-data';
 import { Result, PollingUnit } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { getActiveElectionId } from '@/lib/results/active-election';
 import {
   calculatePuVotes,
   calculateWardVotes,
@@ -45,7 +46,7 @@ import {
 function ResultsExplorerContent() {
   const searchParams = useSearchParams();
   const qElection = searchParams.get('electionId');
-  const [internalElectionId, setInternalElectionId] = useState<string>('elec-oyo-gov-2027');
+  const [internalElectionId, setInternalElectionId] = useState<string>(PUBLIC_ELECTIONS[0]?.id || getActiveElectionId());
   const selectedElectionId = qElection || internalElectionId;
 
   const { elections, candidatesMap, lgaStatuses, siteContent, wards, pollingUnits, results, declareElectionWinner, revokeElectionDeclaration, toggleAllPUsReturned } = useElectionData();
@@ -63,6 +64,9 @@ function ResultsExplorerContent() {
 
   const currentElection =
     elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
+
+  // Countdown to current election date
+  const electionTargetDate = currentElection.isoDate || currentElection.date;
 
   // Determine if the viewer is an admin (role-based via storage fallback)
   const isAdmin = useMemo(() => {
@@ -203,7 +207,7 @@ function ResultsExplorerContent() {
       const lgaIds = new Set(eligibleLgas.map((l) => l.id));
       eligiblePus = allCurrentPus.filter((p) => lgaIds.has(p.lga_id));
     }
-    const totalEligible = eligiblePus.length > 0 ? eligiblePus.length : (currentElection.totalEligiblePUs || 6289);
+    const totalEligible = eligiblePus.length > 0 ? eligiblePus.length : (currentElection.totalEligiblePUs || 6390);
 
     const eligiblePuIds = new Set(eligiblePus.map(p => p.id).concat(eligiblePus.map(p => p.code || '')));
     const reportingResults = results.filter(
@@ -355,6 +359,16 @@ function ResultsExplorerContent() {
       }}
     >
       <PublicHeader />
+
+      {electionTargetDate && (
+        <div style={{ padding: '0 clamp(20px, 3vw, 40px) 20px 60px', marginBottom: 16 }}>
+          <CountdownTimer
+            targetDate={electionTargetDate}
+            title={`Countdown to ${currentElection.name}`}
+            compact
+          />
+        </div>
+      )}
 
       <main style={{ flex: 1, padding: 'clamp(20px, 3vw, 40px) 20px 60px' }}>
         <div style={{ maxWidth: 1320, margin: '0 auto' }}>

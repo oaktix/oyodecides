@@ -18,13 +18,10 @@ import {
   PuVoteBreakdown,
   CandidateVoteShare,
 } from '@/lib/results/pu-vote-calculator';
-import {
-  GUBERNATORIAL_CANDIDATES,
-  CandidateStanding,
-  getCandidatesForElectionType,
-} from '@/data/authoritative-candidates';
+import { GUBERNATORIAL_CANDIDATES, CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
+import { getActiveElectionId } from '@/lib/results/active-election';
 import {
   IconBarChart2,
   IconCheckCircle,
@@ -132,7 +129,7 @@ export function SituationRoomView({
   };
 
   // Determine scoped election parameters
-  let electionId = 'elec-oyo-gov-2027';
+  let electionId = getActiveElectionId();
   let electionName = 'Oyo State Governorship Election 2027';
   let candidatePool: CandidateStanding[] = GUBERNATORIAL_CANDIDATES;
   let scopedLgas = OYO_LGAS;

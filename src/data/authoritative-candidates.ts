@@ -310,6 +310,24 @@ export const GUBERNATORIAL_CANDIDATES: CandidateStanding[] = [
   }
 ];
 
+// 3. Local Government Chairmanship (Party-based, no specific candidate names)
+export const LGA_CHAIRMANSHIP_CANDIDATES: CandidateStanding[] = AUTHORITATIVE_PARTIES.map((party, idx) => ({
+  id: `lg-${party.abbreviation.toLowerCase()}`,
+  candidateName: `${party.name} Candidate`,
+  runningMate: undefined,
+  partyName: party.name,
+  partyAcronym: party.abbreviation,
+  age: 40 + idx,
+  gender: "M",
+  qualifications: "Awaiting INEC final list",
+  verifiedVotes: 0,
+  percentageShare: 0,
+  lgasLeadingCount: 0,
+  verificationStatus: "VERIFIED_INDEPENDENT_TALLY",
+  evidenceSheetsCount: 0,
+  lastUpdated: "Awaiting returns",
+}));
+
 // 2. Senatorial Districts (38 Candidates)
 // Oyo Central Senatorial District (11 Candidates)
 export const SENATORIAL_CENTRAL_CANDIDATES: CandidateStanding[] = [
@@ -3209,6 +3227,14 @@ export const ELECTION_CANDIDATES_MAP: Record<string, CandidateStanding[]> = {
   'elec-oyo-2027': GUBERNATORIAL_CANDIDATES,
   'elec-gov': GUBERNATORIAL_CANDIDATES,
   'GOVERNORSHIP': GUBERNATORIAL_CANDIDATES,
+
+  // Local Government Chairmanship
+  'elec-oyo-lg-ibadan-north-2027': LGA_CHAIRMANSHIP_CANDIDATES,
+  'elec-oyo-lg-saki-east-2027': LGA_CHAIRMANSHIP_CANDIDATES,
+  'elec-oyo-lg-ibadan-north': LGA_CHAIRMANSHIP_CANDIDATES,
+  'elec-oyo-lg-saki-east': LGA_CHAIRMANSHIP_CANDIDATES,
+  'elec-lg-chairmanship': LGA_CHAIRMANSHIP_CANDIDATES,
+  'LOCAL_GOVERNMENT_CHAIRMANSHIP': LGA_CHAIRMANSHIP_CANDIDATES,
 
   // Senatorial Districts
   'elec-oyo-sen-south-2027': SENATORIAL_SOUTH_CANDIDATES,

@@ -88,7 +88,7 @@ export function ElectionDiscoverySelector({
 
   // Compute pure live metrics per election from submitted results
   const getElectionLiveMetrics = (election: PublicElectionEvent) => {
-    const totalEligible = election.totalEligiblePUs || 6289;
+    const totalEligible = election.totalEligiblePUs || 6390;
     const electionResults = results.filter(
       (r) => (!r.election_id || r.election_id === election.id || (election.type === 'GOVERNORSHIP' && (!r.election_id || r.election_id.includes('gov')))) &&
              (r.status !== 'REJECTED')

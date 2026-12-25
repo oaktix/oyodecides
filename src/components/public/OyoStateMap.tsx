@@ -4,6 +4,7 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { OYO_LGAS, LGA } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { getActiveElectionId } from '@/lib/results/active-election';
 import { calculateLgaVotes, getPartyColour } from '@/lib/results/pu-vote-calculator';
 import {
   IconMapPin,
@@ -90,7 +91,7 @@ export const OYO_MAP_HOTSPOTS: LgaMapHotspot[] = [
 export function OyoStateMap({
   onSelectLga,
   selectedLgaId = null,
-  electionId = 'elec-oyo-gov-2027',
+  electionId = getActiveElectionId(),
   allowedLgaIds,
   electionName,
 }: OyoStateMapProps) {

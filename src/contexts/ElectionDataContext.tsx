@@ -23,6 +23,7 @@ import { Result, Ward, PollingUnit, LGA } from '@/types';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { createClient } from '@/lib/supabase/client';
 import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/sync/live-sync';
+import { getActiveElectionId } from '@/lib/results/active-election';
 
 type RealtimeChannel = {
   on: (event: string, filter: Record<string, unknown>, callback: (payload: unknown) => void) => RealtimeChannel;
@@ -732,9 +733,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // ------------------------------------------------------------
   const addResult = useCallback((result: Result) => {
     setResults((prev) => {
-      const targetElection = result.election_id || 'elec-oyo-gov-2027';
+      const targetElection = result.election_id || getActiveElectionId();
       const filtered = prev.filter(
-        r => r.polling_unit_id !== result.polling_unit_id || (r.election_id || 'elec-oyo-gov-2027') !== targetElection
+        r => r.polling_unit_id !== result.polling_unit_id || (r.election_id || getActiveElectionId()) !== targetElection
       );
       const next = [result, ...filtered];
       saveToStorage(STORAGE_KEYS.RESULTS, next);
@@ -972,7 +973,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const currentElection = elections.find((e) => e.id === selectedElectionId) || elections[0] || PUBLIC_ELECTIONS[0];
-  const currentCandidates = candidatesMap[selectedElectionId] || candidatesMap['elec-oyo-gov-2027'] || GUBERNATORIAL_CANDIDATES;
+  const currentCandidates = candidatesMap[selectedElectionId] || candidatesMap[getActiveElectionId()] || GUBERNATORIAL_CANDIDATES;
 
   return (
     <ElectionDataContext.Provider

@@ -7,10 +7,12 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import { SpotlightCard, ShimmerBadge, GradientText, RollingNumber } from '@/components/common/ReactBits';
 import { HeroLiveCollationSimulation } from '@/components/public/HeroLiveCollationSimulation';
+import { getActiveElectionId } from '@/lib/results/active-election';
 
 export default function OyoElectionMonitorLandingPage() {
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>('lga-ibadan-north');
+  const activeElectionId = getActiveElectionId();
 
   const faqItems = [
     {
@@ -192,7 +194,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.02em',
                     }}
                   >
-                    <RollingNumber value={6289} duration={1400} />
+                    <RollingNumber value={6390} duration={1400} />
                   </div>
                   <div style={{ fontSize: '12px', color: '#7C828A', marginTop: 2 }}>
                     Polling units mapped
@@ -401,7 +403,7 @@ export default function OyoElectionMonitorLandingPage() {
             >
               {/* Card 1: 2027 Oyo State Governorship Election (Featured) */}
               <Link
-                href="/results?election=elec-oyo-gov-2027"
+                href={`/results?election=${activeElectionId}`}
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -959,7 +961,7 @@ export default function OyoElectionMonitorLandingPage() {
                 </div>
 
                 <Link
-                  href="/results?election=elec-oyo-gov-2027"
+                  href={`/results?election=${activeElectionId}`}
                   style={{
                     height: 38,
                     padding: '0 18px',

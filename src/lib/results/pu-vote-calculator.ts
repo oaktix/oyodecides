@@ -7,6 +7,7 @@ import {
   normalizePartyAcronym,
 } from '@/data/authoritative-candidates';
 import { PublicElectionEvent } from '@/data/oyo-data';
+import { getActiveElectionId } from './active-election';
 
 export interface CandidateVoteShare {
   candidateId: string;
@@ -116,10 +117,11 @@ export function calculatePuVotes(
   savedResults?: Result[]
 ): PuVoteBreakdown {
   // Check if there is a real saved certified or submitted result for this polling unit from database/storage!
-  const isGovElection = electionId === 'elec-oyo-2027' || electionId.includes('gov');
+  const activeElectionId = getActiveElectionId();
+  const isGovElection = electionId === 'elec-oyo-2027' || electionId.includes('gov') || electionId === activeElectionId;
   const saved = savedResults?.find(
     (r) => (r.polling_unit_id === pu.id || r.polling_unit_id === pu.code) &&
-      (!r.election_id || r.election_id === electionId || (isGovElection && (r.election_id === 'elec-oyo-gov-2027' || r.election_id === 'elec-oyo-2027' || r.election_id.includes('gov')))) &&
+      (!r.election_id || r.election_id === electionId || (isGovElection && (r.election_id === activeElectionId || r.election_id === 'elec-oyo-2027' || r.election_id.includes('gov')))) &&
       (r.status !== 'REJECTED')
   );
 
@@ -481,7 +483,9 @@ export function getPuResultForInspection(
       ? 'Senator'
       : election.type === 'FEDERAL_HOUSE_OF_REPRESENTATIVES'
         ? 'Member House of Representatives'
-        : 'Governor';
+        : election.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP' || election.type === 'LOCAL_GOVERNMENT'
+          ? 'Chairman'
+          : 'Governor';
 
   if (saved) {
     return {

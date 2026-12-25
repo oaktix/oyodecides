@@ -11,16 +11,18 @@ import {
 } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
+import { getActiveElectionId } from '@/lib/results/active-election';
 import {
   IconSearch,
   IconArrowRight,
 } from '@/components/common/Icons';
 
 export default function CoveragePage() {
-  const { results, pollingUnits, currentCandidates } = useElectionData();
+  const { results, pollingUnits, currentCandidates, selectedElectionId } = useElectionData();
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>(null);
+  const activeElectionId = getActiveElectionId();
 
   // Compute live LGA coverage rows directly from authoritative PUs & submitted results
   const liveLgaRows = useMemo(() => {
@@ -42,7 +44,7 @@ export default function CoveragePage() {
                r.status === 'SYSTEM_VERIFIED'
       ).length;
 
-      const votes = calculateLgaVotes(lga, 'elec-oyo-gov-2027', lgaPUs, currentCandidates, results);
+      const votes = calculateLgaVotes(lga, selectedElectionId, lgaPUs, currentCandidates, results);
 
       return {
         lga,
@@ -69,7 +71,7 @@ export default function CoveragePage() {
     });
   }, [liveLgaRows, districtFilter, searchQuery]);
 
-  const totalPUs = liveLgaRows.reduce((acc, r) => acc + r.total_pus, 0) || 6289;
+  const totalPUs = liveLgaRows.reduce((acc, r) => acc + r.total_pus, 0) || 6390;
   const coveredPUs = liveLgaRows.reduce((acc, r) => acc + r.covered_pus, 0);
   const overallCoverage = totalPUs > 0 ? ((coveredPUs / totalPUs) * 100).toFixed(1) : '0.0';
   const totalVerifiedReturns = liveLgaRows.reduce((acc, r) => acc + r.verified_results, 0);
@@ -382,7 +384,7 @@ export default function CoveragePage() {
 
                         <td style={{ padding: '14px 20px', textAlign: 'right' }}>
                           <Link
-                            href={`/results?electionId=elec-oyo-gov-2027&lgaId=${row.lga.id}`}
+                            href={`/results?electionId=${activeElectionId}&lgaId=${row.lga.id}`}
                             style={{
                               display: 'inline-flex',
                               alignItems: 'center',

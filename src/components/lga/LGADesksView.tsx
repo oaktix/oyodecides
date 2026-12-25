@@ -16,7 +16,7 @@ export function LGADesksView({
   currentRole = 'OWNER',
   assignedLgaId = 'lga-ibadan-north',
 }: LGADesksViewProps) {
-  const { results, pollingUnits, currentCandidates } = useElectionData();
+  const { results, pollingUnits, currentCandidates, selectedElectionId } = useElectionData();
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
   const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
   const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || OYO_LGAS[0];
@@ -44,7 +44,7 @@ export function LGADesksView({
                r.status === 'SYSTEM_VERIFIED'
       ).length;
 
-      const votes = calculateLgaVotes(lga, 'elec-oyo-gov-2027', lgaPUs, currentCandidates, results);
+      const votes = calculateLgaVotes(lga, selectedElectionId, lgaPUs, currentCandidates, results);
 
       let deskStatus: 'OPTIMAL' | 'ATTENTION' | 'CRITICAL' = 'OPTIMAL';
       if (lgaResults.some((r) => r.has_mathematical_discrepancy || r.status === 'CLARIFICATION_REQUIRED')) {
