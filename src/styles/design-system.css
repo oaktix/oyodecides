@@ -2419,6 +2419,21 @@ html.lenis, html.lenis body {
   transform: scale(0.97) !important;
 }
 
+/* Polling unit agent console */
+.agent-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+}
 
-
-
+@media (min-width: 1025px) {
+  .agent-layout {
+    grid-template-columns: 320px minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+  }
+  .agent-main {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}

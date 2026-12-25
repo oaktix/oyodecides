@@ -641,11 +641,11 @@ function AgentConsole({
 
       {/* 3. MAIN RESPONSIVE CONTENT AREA */}
       <main style={{ maxWidth: 1400, margin: '0 auto', width: '100%', boxSizing: 'border-box', padding: '20px clamp(12px, 2vw, 32px) 80px', flex: 1, overflowX: 'hidden' }}>
-        {/* Layout Grid: 3 columns on desktop, 1 on mobile */}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 20, alignItems: 'start' }}>
+        {/* Phone: station, selfie, checklist, Form EC8A, then everything else. Desktop: two columns. */}
+        <div className="agent-layout">
 
-          {/* COLUMN 1: Station Status, Proximity, Supervisor & SOS */}
-          <div className={activeTab === 'results' ? 'hide-mobile' : ''} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+          {/* Station and morning selfie */}
+          <div className={`agent-start ${activeTab === 'workspace' ? '' : 'hide-mobile'}`} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
             {/* PU Verification Box */}
             <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
               <div className="flex items-center justify-between">
@@ -730,74 +730,10 @@ function AgentConsole({
               )}
             </div>
 
-            {/* Assigned Supervisor Card */}
-            <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
-              <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
-                LGA SUPERVISOR
-              </div>
-              <div className="flex items-center gap-3">
-                <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--color-warm-surface)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--color-chocolate)' }}>
-                  {(supervisor?.name ?? '-').split(' ').map((w) => w[0]).slice(0, 2).join('')}
-                </div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
-                    {supervisor?.name ?? 'Not assigned yet'}
-                  </div>
-                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                    {activeLga?.name} LGA Supervisor
-                  </div>
-                  <div className="font-mono" style={{ fontSize: '11.5px', color: 'var(--color-warm-brown)', marginTop: 2 }}>
-                    {supervisor?.phone}
-                  </div>
-                </div>
-              </div>
-
-              {supervisor && (
-                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8 }}>
-                  <a href={`tel:${supervisor.phone}`} className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
-                    Call
-                  </a>
-                  <a href={whatsAppLink(supervisor.phone)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
-                    <IconMessageSquare size={14} />
-                    <span>WhatsApp</span>
-                  </a>
-                </div>
-              )}
-            </div>
-
-            {/* Trigger Button with Sync Queue Tag */}
-            <div style={{ width: '100%' }}>
-              <button
-                type="button"
-                onClick={handleManualSync}
-                disabled={isSyncing}
-                className="btn btn-outline"
-                style={{
-                  width: '100%',
-                  justifyContent: 'space-between',
-                  padding: '12px 16px',
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: 'var(--radius-md)',
-                  cursor: isSyncing ? 'not-allowed' : 'pointer',
-                }}
-              >
-                <div className="flex items-center gap-2">
-                  <IconRefresh size={14} className={isSyncing ? 'animate-spin' : ''} />
-                  <span style={{ fontWeight: 700, fontSize: '13px' }}>{isSyncing ? 'Syncing...' : 'Sync Queue'}</span>
-                </div>
-                <span
-                  className={`badge font-mono ${pendingCount === 0 ? 'badge-verified' : 'badge-mustard'}`}
-                  style={{ fontSize: '12px' }}
-                >
-                  {pendingCount === 0 ? '0 Queued' : `${pendingCount} Queued`}
-                </span>
-              </button>
-            </div>
           </div>
 
           {/* COLUMN 2: Active Tab Content (Workspace, Results, Chat, History) */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 20, gridColumn: 'span 2', minWidth: 0 }}>
+          <div className="agent-main" style={{ display: 'flex', flexDirection: 'column', gap: 20, minWidth: 0 }}>
 
             {/* Contextual Back Navigation for phones without hardware buttons */}
             {activeTab !== 'workspace' && (
@@ -838,63 +774,6 @@ function AgentConsole({
             {/* VIEW 1: OBSERVATION WORKSPACE */}
             {activeTab === 'workspace' && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
-                {/* Decluttered Section Cards pointing to dedicated views */}
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 14 }}>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('results')}
-                    className="card"
-                    style={{
-                      padding: '16px 18px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: 'var(--radius-md)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(201, 154, 39, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
-                        <IconFileText size={20} />
-                      </div>
-                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
-                        Form EC8A Results
-                      </div>
-                    </div>
-                    <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('history')}
-                    className="card"
-                    style={{
-                      padding: '16px 18px',
-                      textAlign: 'left',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      cursor: 'pointer',
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--border-default)',
-                      borderRadius: 'var(--radius-md)',
-                    }}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(42, 28, 22, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-chocolate)' }}>
-                        <IconClock size={20} />
-                      </div>
-                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
-                        Local Submission Ledger
-                      </div>
-                    </div>
-                    <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
-                  </button>
-                </div>
-
                 {/* Pre-election & Material Readiness Status Grid (Must be checked first before uploads) */}
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)', border: isChecklistComplete ? '1.5px solid #16A34A' : '1.5px solid #C99A27' }}>
                   <div className="flex items-center justify-between flex-wrap gap-2" style={{ marginBottom: 14 }}>
@@ -979,10 +858,44 @@ function AgentConsole({
                   </div>
                 </div>
 
+                {/* Form EC8A, unlocked by the checklist */}
+                <button
+                  type="button"
+                  disabled={!isChecklistComplete}
+                  onClick={() => setActiveTab('results')}
+                  className="card"
+                  style={{
+                    padding: '16px 18px',
+                    textAlign: 'left',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: isChecklistComplete ? 'pointer' : 'not-allowed',
+                    background: 'var(--bg-surface)',
+                    border: isChecklistComplete ? '1.5px solid var(--color-mustard)' : '1px solid var(--border-default)',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(201, 154, 39, 0.12)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-mustard)' }}>
+                      <IconFileText size={20} />
+                    </div>
+                    <div>
+                      <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
+                        STEP 2: Form EC8A Results
+                      </div>
+                      <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
+                        {isChecklistComplete ? 'Ready. Tap to submit your result.' : 'Complete the checklist above first.'}
+                      </div>
+                    </div>
+                  </div>
+                  {isChecklistComplete ? <IconChevronRight size={16} /> : <IconLock size={16} />}
+                </button>
+
                 {/* Structured Action Triggers */}
                 <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
                   <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 14 }}>
-                    OBSERVATION REPORTS &amp; RESULT UPLOAD
+                    OBSERVATION REPORTS
                   </div>
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
@@ -1054,35 +967,35 @@ function AgentConsole({
                       </span>
                       <IconAlertTriangle size={16} style={{ color: 'var(--color-status-critical)' }} />
                     </button>
-
-                    {/* Action 4: Submit Final Results (gated until checklist is complete) */}
-                    <button
-                      type="button"
-                      disabled={!isChecklistComplete}
-                      onClick={() => {
-                        if (isChecklistComplete) setActiveTab('results');
-                      }}
-                      className="btn btn-primary"
-                      title={isChecklistComplete ? 'Proceed to Form EC8A Upload' : 'Complete Station Readiness Checklist above first'}
-                      style={{
-                        padding: '14px 16px',
-                        height: 'auto',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        textAlign: 'left',
-                        borderRadius: 'var(--radius-md)',
-                        opacity: isChecklistComplete ? 1 : 0.55,
-                        cursor: isChecklistComplete ? 'pointer' : 'not-allowed',
-                      }}
-                    >
-                      <span style={{ fontSize: '13.5px', fontWeight: 800 }}>
-                        {isChecklistComplete ? 'Submit Final Form EC8A' : 'Complete Checklist to Upload'}
-                      </span>
-                      {isChecklistComplete ? <IconChevronRight size={16} /> : <IconLock size={16} />}
-                    </button>
                   </div>
                 </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('history')}
+                  className="card"
+                  style={{
+                    padding: '16px 18px',
+                    textAlign: 'left',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    cursor: 'pointer',
+                    background: 'var(--bg-surface)',
+                    border: '1px solid var(--border-default)',
+                    borderRadius: 'var(--radius-md)',
+                  }}
+                >
+                  <div className="flex items-center gap-3">
+                    <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(42, 28, 22, 0.08)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--color-chocolate)' }}>
+                      <IconClock size={20} />
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: '14px', color: 'var(--text-primary)' }}>
+                      Local Submission Ledger
+                    </div>
+                  </div>
+                  <IconChevronRight size={16} style={{ color: 'var(--text-muted)' }} />
+                </button>
               </div>
             )}
 
@@ -1199,6 +1112,74 @@ function AgentConsole({
                 </div>
               </div>
             )}
+          </div>
+
+          {/* Supervisor and sync */}
+          <div className={`agent-more ${activeTab === 'workspace' ? '' : 'hide-mobile'}`} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            {/* Assigned Supervisor Card */}
+            <div className="card" style={{ padding: '20px', background: 'var(--bg-surface)' }}>
+              <div style={{ fontSize: '12px', fontWeight: 800, textTransform: 'uppercase', color: 'var(--text-secondary)', letterSpacing: '0.06em', marginBottom: 10 }}>
+                LGA SUPERVISOR
+              </div>
+              <div className="flex items-center gap-3">
+                <div style={{ width: 42, height: 42, borderRadius: '50%', background: 'var(--color-warm-surface)', border: '1px solid var(--border-default)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--color-chocolate)' }}>
+                  {(supervisor?.name ?? '-').split(' ').map((w) => w[0]).slice(0, 2).join('')}
+                </div>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: '14.5px', fontWeight: 800, color: 'var(--text-primary)' }}>
+                    {supervisor?.name ?? 'Not assigned yet'}
+                  </div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
+                    {activeLga?.name} LGA Supervisor
+                  </div>
+                  <div className="font-mono" style={{ fontSize: '11.5px', color: 'var(--color-warm-brown)', marginTop: 2 }}>
+                    {supervisor?.phone}
+                  </div>
+                </div>
+              </div>
+
+              {supervisor && (
+                <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--border-subtle)', display: 'flex', gap: 8 }}>
+                  <a href={`tel:${supervisor.phone}`} className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                    Call
+                  </a>
+                  <a href={whatsAppLink(supervisor.phone)} target="_blank" rel="noreferrer" className="btn btn-secondary btn-sm" style={{ flex: 1, justifyContent: 'center' }}>
+                    <IconMessageSquare size={14} />
+                    <span>WhatsApp</span>
+                  </a>
+                </div>
+              )}
+            </div>
+
+            {/* Trigger Button with Sync Queue Tag */}
+            <div style={{ width: '100%' }}>
+              <button
+                type="button"
+                onClick={handleManualSync}
+                disabled={isSyncing}
+                className="btn btn-outline"
+                style={{
+                  width: '100%',
+                  justifyContent: 'space-between',
+                  padding: '12px 16px',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-default)',
+                  borderRadius: 'var(--radius-md)',
+                  cursor: isSyncing ? 'not-allowed' : 'pointer',
+                }}
+              >
+                <div className="flex items-center gap-2">
+                  <IconRefresh size={14} className={isSyncing ? 'animate-spin' : ''} />
+                  <span style={{ fontWeight: 700, fontSize: '13px' }}>{isSyncing ? 'Syncing...' : 'Sync Queue'}</span>
+                </div>
+                <span
+                  className={`badge font-mono ${pendingCount === 0 ? 'badge-verified' : 'badge-mustard'}`}
+                  style={{ fontSize: '12px' }}
+                >
+                  {pendingCount === 0 ? '0 Queued' : `${pendingCount} Queued`}
+                </span>
+              </button>
+            </div>
           </div>
         </div>
       </main>
