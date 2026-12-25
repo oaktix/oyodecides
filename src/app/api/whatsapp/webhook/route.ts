@@ -264,6 +264,36 @@ async function sendResultsInstructionsAndTemplate(senderPhone: string, session: 
   );
 }
 
+// WhatsApp can hide a number behind a privacy ID such as "35872338665643@lid". Numa then sends
+// `from: null` and the ID in `lid`. Its `sender_id` is our own line, never the agent.
+
+const lidKey = (lid: string) => `wa-lid:${lid}`;
+
+function readLid(data: Record<string, unknown>): string | null {
+  const ids = [data.lid, data.from, data.sender, data.chat_id].map((v) => String(v ?? '').trim());
+  return ids.find((v) => v.endsWith('@lid')) ?? null;
+}
+
+/**
+ * The sender's phone number. If it is hidden, the number last seen with the same privacy ID,
+ * or else the ID itself, which still works for replies. Empty if there is neither.
+ */
+async function readSenderPhone(data: Record<string, unknown>, lid: string | null): Promise<string> {
+  const ids = [data.from, data.phone_number, data.sender].map((v) => String(v ?? '').trim());
+  const phone = ids.find((v) => v && !v.endsWith('@lid'));
+  if (phone || !lid) return phone ?? '';
+  return (await getSetting<string>(lidKey(lid))) ?? lid;
+}
+
+/** Remembers whose privacy ID this is, for messages that arrive without a number. */
+async function rememberLid(lid: string, phone: string): Promise<void> {
+  try {
+    if ((await getSetting<string>(lidKey(lid))) !== phone) await setSetting(lidKey(lid), phone);
+  } catch (err) {
+    console.error('[WhatsApp Webhook] Could not remember privacy ID:', err);
+  }
+}
+
 // ─── Main Webhook Handler ──────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
@@ -292,7 +322,16 @@ export async function POST(req: NextRequest) {
 
   const data = (event.data ?? {}) as Record<string, unknown>;
   const contentObj = (data.content ?? {}) as Record<string, unknown>;
-  const senderPhone = ((data.from ?? data.sender ?? '') as string).trim();
+  const chatIds = [data.from, data.sender, data.chat_id].map((v) => String(v ?? ''));
+
+  // Ignore WhatsApp groups (@g.us) and status broadcasts (@broadcast)
+  if (data.is_group === true || chatIds.some((id) => id.includes('@g.us') || id.includes('@broadcast'))) {
+    return NextResponse.json({ received: true, skipped: true, reason: 'group_or_broadcast_ignored' });
+  }
+
+  const lid = readLid(data);
+  const senderPhone = await readSenderPhone(data, lid);
+  const numberHidden = senderPhone.endsWith('@lid');
   const rawText = String(data.body ?? data.text ?? contentObj.text ?? contentObj.caption ?? '').trim();
   const media = readMedia(data, rawText);
   // Numa puts a stand-in such as "[Image]" where a photo has no caption
@@ -302,11 +341,6 @@ export async function POST(req: NextRequest) {
 
   if (!senderPhone) {
     return NextResponse.json({ error: 'Missing sender phone in webhook payload' }, { status: 400 });
-  }
-
-  // Ignore WhatsApp groups (@g.us) and status broadcasts (@broadcast)
-  if (senderPhone.includes('@g.us') || senderPhone.includes('@broadcast')) {
-    return NextResponse.json({ received: true, skipped: true, reason: 'group_or_broadcast_ignored' });
   }
 
   const phoneKey = toPhoneKey(senderPhone) ?? senderPhone;
@@ -348,6 +382,7 @@ export async function POST(req: NextRequest) {
 
   // ── GATE: Ignore all unrelated messages unless session is active or codeword is used ──
   if (!existingSession && !hasTriggerCodeword) return notStarted();
+  if (lid && !numberHidden) await rememberLid(lid, senderPhone);
 
   // ── WHO IS THIS, AND WHAT CAN THEY SUBMIT TODAY? ───────────────────────────
   // Live: the phone number decides the polling unit. Training: anyone can practise by PU code.
@@ -362,7 +397,15 @@ export async function POST(req: NextRequest) {
       : getSubmissionStatus(null, modes, false, now);
 
   if (status && !status.open) {
-    if (hasTriggerCodeword) await sendWhatsApp(senderPhone, `ℹ️ *OYO DECIDES* — ${status.message}`);
+    if (hasTriggerCodeword) {
+      await sendWhatsApp(
+        senderPhone,
+        `ℹ️ *OYO DECIDES* — ${status.message}` +
+          (numberHidden
+            ? `\n\nWhatsApp is hiding your phone number, so we cannot tell which agent you are. If you are registered, sign in at ${PORTAL_URL} and submit there.`
+            : ''),
+      );
+    }
     return NextResponse.json({ received: true, action: 'not_open', reason: status.reason });
   }
 
