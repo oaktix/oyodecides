@@ -234,6 +234,32 @@ function parseSubmissionText(text: string): ParsedSubmission {
   return { puCode, bvas, declaredValid, declaredTotal, votes, rejectedVotes };
 }
 
+// ─── Ordinary Message Filter ─────────────────────────────────────────────────────
+// Returns true only if the message is election-relevant (media or election keywords).
+// Ordinary personal chat is silently ignored — no election reply is sent.
+function isElectionMessage(messageText: string, mediaUrl: string | null, triggerCodeword: string): boolean {
+  if (mediaUrl) return true;
+
+  const normalized = messageText.trim();
+  const upper = normalized.toUpperCase();
+
+  if (new RegExp(`(?:^|\\s|#)${triggerCodeword}(?:\\b|\\s|$)`, 'i').test(normalized)) return true;
+  if (/\bRESULTS?\b/i.test(upper)) return true;
+  if (/\bPU\s*:/i.test(upper)) return true;
+  if (/\b(READY|CHECKLIST|CONFIRM|CONFIRMED|YES|OK|DONE|VERIFIED)\b/i.test(upper)) return true;
+  if (/\b(SKIP|LATER|NO EC8A|NOT READY|DONT HAVE|DON'T HAVE|WITHOUT EC8A)\b/i.test(upper)) return true;
+  if (/\bEC8A\b/i.test(upper)) return true;
+  if (/\bSELFIE\b/i.test(upper)) return true;
+  if (/\b(BVAS|REJECTED|INVALID|VALID|TOTAL)\b/i.test(upper)) return true;
+
+  const partyCodes = ['APM', 'APC', 'PDP', 'LP', 'A', 'NNPP', 'SDP', 'ADC', 'ZLP', 'NRM'];
+  for (const code of partyCodes) {
+    if (new RegExp(`\\b${code}\\s*:`, 'i').test(upper)) return true;
+  }
+
+  return false;
+}
+
 async function sendResultsInstructionsAndTemplate(senderPhone: string) {
   await sendWhatsApp(
     senderPhone,
@@ -307,6 +333,15 @@ export async function POST(req: NextRequest) {
       received: true,
       skipped: true,
       reason: 'no_trigger_codeword',
+    });
+  }
+
+  // ── ORDINARY MESSAGE FILTER: Ignore personal chat during an active session ──
+  if (existingSession && existingSession.step !== 'LOCKED' && !isElectionMessage(messageText, mediaUrl, triggerCodeword)) {
+    return NextResponse.json({
+      received: true,
+      skipped: true,
+      reason: 'ordinary_message_ignored',
     });
   }
 
