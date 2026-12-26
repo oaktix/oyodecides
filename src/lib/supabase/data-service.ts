@@ -6,6 +6,8 @@ import {
   SiteContent,
   DemoAccount,
   DEFAULT_SITE_CONTENT,
+  OYO_LGAS,
+  OYO_WARDS,
 } from '@/data/oyo-data';
 import {
   Ward,
@@ -16,6 +18,14 @@ import { GOVERNORSHIP_ELECTION_ID } from '@/lib/results/active-election';
 import { updateResultOnServer } from '@/lib/results/results-api';
 
 const supabase = createClient();
+
+// LGA and ward codes always come from the bundled INEC list, so they match the polling unit codes
+const INEC_CODES = new Map([...OYO_LGAS, ...OYO_WARDS].map((row) => [row.id, row.code]));
+const withInecCode = <T extends { id: string; code: string | null }>(row: T): T => ({
+  ...row,
+  code: INEC_CODES.get(row.id) ?? row.code,
+});
+const byCode = (a: { code: string | null }, b: { code: string | null }) => (a.code ?? '').localeCompare(b.code ?? '');
 
 export const SupabaseDataService = {
   // ============================================================
@@ -272,7 +282,7 @@ export const SupabaseDataService = {
         .select('*')
         .order('name', { ascending: true });
       if (error || !data || data.length === 0) return null;
-      return data;
+      return (data as LGA[]).map(withInecCode).sort(byCode);
     } catch (err) {
       console.warn('Supabase fetchLGAs error:', err);
       return null;
@@ -281,13 +291,13 @@ export const SupabaseDataService = {
 
   async fetchWards(lgaId?: string): Promise<Ward[] | null> {
     try {
-      let query = supabase.from('wards').select('*').order('name', { ascending: true });
+      let query = supabase.from('wards').select('*').order('code', { ascending: true });
       if (lgaId && lgaId !== 'all') {
         query = query.eq('lga_id', lgaId);
       }
       const { data, error } = await query;
       if (error || !data || data.length === 0) return null;
-      return data;
+      return (data as Ward[]).map(withInecCode).sort(byCode);
     } catch (err) {
       console.warn('Supabase fetchWards error:', err);
       return null;

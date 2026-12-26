@@ -258,43 +258,43 @@ ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, code = EXCLUDED.code;
 
 INSERT INTO lgas (id, state_id, senatorial_district_id, federal_constituency_id, name, code) VALUES
 -- Oyo South (9 LGAs)
-('lga-ibadan-north', 'state-oyo', 'sd-south', 'fc-ibadan-north', 'Ibadan North', 'OY/01'),
-('lga-ibadan-ne', 'state-oyo', 'sd-south', 'fc-ibadan-ne-se', 'Ibadan North-East', 'OY/02'),
-('lga-ibadan-nw', 'state-oyo', 'sd-south', 'fc-ibadan-nw-sw', 'Ibadan North-West', 'OY/03'),
-('lga-ibadan-se', 'state-oyo', 'sd-south', 'fc-ibadan-ne-se', 'Ibadan South-East', 'OY/04'),
-('lga-ibadan-sw', 'state-oyo', 'sd-south', 'fc-ibadan-nw-sw', 'Ibadan South-West', 'OY/05'),
-('lga-ido', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ido', 'OY/06'),
-('lga-ibarapa-central', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa Central', 'OY/07'),
-('lga-ibarapa-east', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa East', 'OY/08'),
-('lga-ibarapa-north', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa North', 'OY/09'),
+('lga-ibadan-north', 'state-oyo', 'sd-south', 'fc-ibadan-north', 'Ibadan North', '30/06'),
+('lga-ibadan-ne', 'state-oyo', 'sd-south', 'fc-ibadan-ne-se', 'Ibadan North-East', '30/07'),
+('lga-ibadan-nw', 'state-oyo', 'sd-south', 'fc-ibadan-nw-sw', 'Ibadan North-West', '30/08'),
+('lga-ibadan-se', 'state-oyo', 'sd-south', 'fc-ibadan-ne-se', 'Ibadan South-East', '30/09'),
+('lga-ibadan-sw', 'state-oyo', 'sd-south', 'fc-ibadan-nw-sw', 'Ibadan South-West', '30/10'),
+('lga-ido', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ido', '30/14'),
+('lga-ibarapa-central', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa Central', '30/11'),
+('lga-ibarapa-east', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa East', '30/12'),
+('lga-ibarapa-north', 'state-oyo', 'sd-south', 'fc-ido-ibarapa', 'Ibarapa North', '30/13'),
 
 -- Oyo Central (11 LGAs)
-('lga-afijio', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Afijio', 'OY/10'),
-('lga-akinyele', 'state-oyo', 'sd-central', 'fc-akinyele-lagelu', 'Akinyele', 'OY/11'),
-('lga-atiba', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Atiba', 'OY/12'),
-('lga-egbeda', 'state-oyo', 'sd-central', 'fc-egbeda-onaara', 'Egbeda', 'OY/13'),
-('lga-lagelu', 'state-oyo', 'sd-central', 'fc-akinyele-lagelu', 'Lagelu', 'OY/14'),
-('lga-ogo-oluwa', 'state-oyo', 'sd-central', 'fc-ogbomoso-surulere', 'Ogo Oluwa', 'OY/15'),
-('lga-oluyole', 'state-oyo', 'sd-central', 'fc-oluyole', 'Oluyole', 'OY/16'),
-('lga-ona-ara', 'state-oyo', 'sd-central', 'fc-egbeda-onaara', 'Ona Ara', 'OY/17'),
-('lga-oyo-east', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Oyo East', 'OY/18'),
-('lga-oyo-west', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Oyo West', 'OY/19'),
-('lga-surulere', 'state-oyo', 'sd-central', 'fc-ogbomoso-surulere', 'Surulere', 'OY/20'),
+('lga-afijio', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Afijio', '30/01'),
+('lga-akinyele', 'state-oyo', 'sd-central', 'fc-akinyele-lagelu', 'Akinyele', '30/02'),
+('lga-atiba', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Atiba', '30/03'),
+('lga-egbeda', 'state-oyo', 'sd-central', 'fc-egbeda-onaara', 'Egbeda', '30/05'),
+('lga-lagelu', 'state-oyo', 'sd-central', 'fc-akinyele-lagelu', 'Lagelu', '30/20'),
+('lga-ogo-oluwa', 'state-oyo', 'sd-central', 'fc-ogbomoso-surulere', 'Ogo Oluwa', '30/23'),
+('lga-oluyole', 'state-oyo', 'sd-central', 'fc-oluyole', 'Oluyole', '30/25'),
+('lga-ona-ara', 'state-oyo', 'sd-central', 'fc-egbeda-onaara', 'Ona Ara', '30/26'),
+('lga-oyo-east', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Oyo East', '30/29'),
+('lga-oyo-west', 'state-oyo', 'sd-central', 'fc-afijio-atiba-oyo', 'Oyo West', '30/30'),
+('lga-surulere', 'state-oyo', 'sd-central', 'fc-ogbomoso-surulere', 'Surulere', '30/33'),
 
 -- Oyo North (13 LGAs)
-('lga-atisbo', 'state-oyo', 'sd-north', 'fc-saki', 'Atisbo', 'OY/21'),
-('lga-irepo', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Irepo', 'OY/22'),
-('lga-iseyin', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Iseyin', 'OY/23'),
-('lga-itesiwaju', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Itesiwaju', 'OY/24'),
-('lga-iwajowa', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Iwajowa', 'OY/25'),
-('lga-kajola', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Kajola', 'OY/26'),
-('lga-ogbomoso-north', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Ogbomoso North', 'OY/27'),
-('lga-ogbomoso-south', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Ogbomoso South', 'OY/28'),
-('lga-olorunsogo', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Olorunsogo', 'OY/29'),
-('lga-oorelope', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Oorelope', 'OY/30'),
-('lga-oriire', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Oriire', 'OY/31'),
-('lga-saki-east', 'state-oyo', 'sd-north', 'fc-saki', 'Saki East', 'OY/32'),
-('lga-saki-west', 'state-oyo', 'sd-north', 'fc-saki', 'Saki West', 'OY/33')
+('lga-atisbo', 'state-oyo', 'sd-north', 'fc-saki', 'Atisbo', '30/04'),
+('lga-irepo', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Irepo', '30/15'),
+('lga-iseyin', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Iseyin', '30/16'),
+('lga-itesiwaju', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Itesiwaju', '30/17'),
+('lga-iwajowa', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Iwajowa', '30/18'),
+('lga-kajola', 'state-oyo', 'sd-north', 'fc-iseyin-itesiwaju', 'Kajola', '30/19'),
+('lga-ogbomoso-north', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Ogbomoso North', '30/21'),
+('lga-ogbomoso-south', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Ogbomoso South', '30/22'),
+('lga-olorunsogo', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Olorunsogo', '30/24'),
+('lga-oorelope', 'state-oyo', 'sd-north', 'fc-irepo-olornsogo', 'Oorelope', '30/27'),
+('lga-oriire', 'state-oyo', 'sd-north', 'fc-ogbomoso-north-south', 'Oriire', '30/28'),
+('lga-saki-east', 'state-oyo', 'sd-north', 'fc-saki', 'Saki East', '30/31'),
+('lga-saki-west', 'state-oyo', 'sd-north', 'fc-saki', 'Saki West', '30/32')
 ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, code = EXCLUDED.code;
 
 -- ============================================================
@@ -329,13 +329,13 @@ INSERT INTO elections (
 ),
 (
   'elec-oyo-lg-ibadan-north-2027', 'Ibadan North Local Government Election', 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
-  'Ibadan North LGA', 'OY/01', 'Tuesday, 29 December 2026',
+  'Ibadan North LGA', '30/06', 'Tuesday, 29 December 2026',
   'ACTIVE', true, 512, 0, 0, 0, 0, 0,
   'Local Government Council Chairmanship & Councillorship election in Ibadan North LGA.', 19
 ),
 (
   'elec-oyo-lg-saki-east-2027', 'Saki East Local Government Election', 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
-  'Saki East LGA', 'OY/32', 'Tuesday, 29 December 2026',
+  'Saki East LGA', '30/31', 'Tuesday, 29 December 2026',
   'ACTIVE', true, 105, 0, 0, 0, 0, 0,
   'Local Government Council Chairmanship & Councillorship election in Saki East LGA.', 19
 )

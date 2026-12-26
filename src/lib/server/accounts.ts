@@ -211,35 +211,53 @@ function parseDelimited(text: string): string[][] {
   }
   row.push(cell.trim());
   rows.push(row);
-  return rows.filter((r) => r.some(Boolean));
+  return rows;
 }
+
+/**
+ * Reads rows with the given columns, by header name or, without a header, by position.
+ * Returns null when there is a header but a column is missing.
+ */
+function readTable<K extends string>(csv: string, columns: Record<K, string[]>) {
+  const rows = parseDelimited(csv.replace(/^\uFEFF/, ''))
+    .map((cells, i) => ({ line: i + 1, cells }))
+    .filter((r) => r.cells.some(Boolean));
+  const keys = Object.keys(columns) as K[];
+  const header = (rows[0]?.cells ?? []).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
+  const hasHeader = header.some((h) => h.includes('phone') || h === 'name');
+  const position = (key: K) => (hasHeader ? header.findIndex((h) => columns[key].includes(h)) : keys.indexOf(key));
+  if (keys.some((key) => position(key) < 0)) return null;
+  return rows.slice(hasHeader ? 1 : 0).map(({ line, cells }) => ({
+    line,
+    values: Object.fromEntries(keys.map((key) => [key, cells[position(key)] ?? ''])) as Record<K, string>,
+  }));
+}
+
+const NAME_HEADERS = ['name', 'fullname', 'agentname', 'agent', 'reviewername', 'reviewer'];
+const PHONE_HEADERS = ['phone', 'phonenumber', 'agentphone', 'reviewerphone', 'whatsapp', 'whatsappnumber'];
 
 export interface ImportReport {
   valid: number;
   added: number;
   replaced: number;
   errors: Array<{ line: number; message: string }>;
+  /** Where the accepted people will be placed, so a wrong LGA is seen before saving. */
+  placements: Array<{ code: string; place: string; people: number }>;
 }
+
+const headerError = (message: string): ImportReport => ({
+  valid: 0, added: 0, replaced: 0, placements: [], errors: [{ line: 1, message }],
+});
 
 /** Imports `pu_code, name, phone` rows. Rows with problems are skipped and reported. */
 export async function importAgents(csv: string, dryRun: boolean): Promise<ImportReport> {
-  const rows = parseDelimited(csv.replace(/^\uFEFF/, ''));
+  const rows = readTable(csv, {
+    pu: ['pucode', 'pu', 'code', 'pollingunitcode', 'pollingunit'],
+    name: NAME_HEADERS,
+    phone: PHONE_HEADERS,
+  });
+  if (!rows) return headerError('The header must have pu_code, name and phone columns.');
   const errors: ImportReport['errors'] = [];
-
-  let columns = { pu: 0, name: 1, phone: 2 };
-  const header = (rows[0] ?? []).map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
-  const hasHeader = header.some((h) => h.includes('phone')) || header.some((h) => h === 'name');
-  if (hasHeader) {
-    const find = (...names: string[]) => header.findIndex((h) => names.includes(h));
-    columns = {
-      pu: find('pucode', 'pu', 'code', 'pollingunitcode', 'pollingunit'),
-      name: find('name', 'fullname', 'agentname', 'agent'),
-      phone: find('phone', 'phonenumber', 'agentphone', 'whatsapp', 'whatsappnumber'),
-    };
-    if (columns.pu < 0 || columns.name < 0 || columns.phone < 0) {
-      return { valid: 0, added: 0, replaced: 0, errors: [{ line: 1, message: 'The header must have pu_code, name and phone columns.' }] };
-    }
-  }
 
   const [staff, existing] = await Promise.all([listStaff(), listSettings<AgentRecord>(AGENT_PREFIX)]);
   const staffPhones = new Map(staff.map((a) => [phoneKey(a.phone), a.name]));
@@ -250,12 +268,8 @@ export async function importAgents(csv: string, dryRun: boolean): Promise<Import
   const lineOfPu = new Map<string, number>();
   const lineOfPhone = new Map<string, number>();
 
-  rows.slice(hasHeader ? 1 : 0).forEach((cells, index) => {
-    const line = index + (hasHeader ? 2 : 1);
+  rows.forEach(({ line, values: { pu: code, name, phone } }) => {
     const fail = (message: string) => errors.push({ line, message });
-    const code = cells[columns.pu] ?? '';
-    const name = cells[columns.name] ?? '';
-    const phone = cells[columns.phone] ?? '';
 
     const pu = findPollingUnitByCode(code);
     if (!pu) return fail(`Polling unit code "${code}" was not found`);
@@ -295,6 +309,99 @@ export async function importAgents(csv: string, dryRun: boolean): Promise<Import
     await setSettings([...accepted].map(([key, value]) => ({ key, value })));
     await deleteSettings(outdated);
   }
+  const agentsByWard = new Map<string, number>();
+  for (const { pu_id } of accepted.values()) {
+    const wardId = puById.get(pu_id)!.ward_id;
+    agentsByWard.set(wardId, (agentsByWard.get(wardId) ?? 0) + 1);
+  }
+  const placements = OYO_WARDS.filter((w) => agentsByWard.has(w.id))
+    .map((w) => ({
+      code: w.code ?? '',
+      place: `${OYO_LGAS.find((l) => l.id === w.lga_id)?.name}, ${w.name}`,
+      people: agentsByWard.get(w.id)!,
+    }))
+    .sort((a, b) => a.code.localeCompare(b.code));
+
   errors.sort((a, b) => a.line - b.line);
-  return { valid: accepted.size, added: accepted.size - replaced, replaced, errors };
+  return { valid: accepted.size, added: accepted.size - replaced, replaced, errors, placements };
+}
+
+// ─── Reviewer list ───────────────────────────────────────────────────────────
+
+const ALL_LGAS = { id: 'all', code: '30', name: 'All LGAs' };
+const lgaKey = (text: string) =>
+  text.toLowerCase().replace(/\b(lga|local government( area)?)\b/g, '').replace(/[^a-z0-9]/g, '');
+const lgaByKey = new Map<string, { id: string; code: string; name: string }>([
+  ['all', ALL_LGAS],
+  ['alllgas', ALL_LGAS],
+]);
+// Names and full codes only. A bare "31" is refused: lists made before the INEC codes used other numbers
+for (const { id, name, code } of OYO_LGAS) {
+  const lga = { id, name, code: code ?? '' };
+  for (const text of [name, lga.code]) lgaByKey.set(lgaKey(text), lga);
+}
+
+/** Imports `lga, name, phone` rows. A phone that is already a reviewer is updated. */
+export async function importReviewers(csv: string, dryRun: boolean): Promise<ImportReport> {
+  const rows = readTable(csv, {
+    lga: ['lga', 'lganame', 'lgacode', 'localgovernment', 'localgovernmentarea'],
+    name: NAME_HEADERS,
+    phone: PHONE_HEADERS,
+  });
+  if (!rows) return headerError('The header must have lga, name and phone columns.');
+
+  const [accounts, agents] = await Promise.all([readStaffList(), listSettings<AgentRecord>(AGENT_PREFIX)]);
+  const agentKeys = new Set(agents.map((r) => r.key));
+  const staffByPhone = new Map(
+    accounts.filter((a) => a.role !== 'FIELD_AGENT').map((a) => [phoneKey(a.phone), a]),
+  );
+  const errors: ImportReport['errors'] = [];
+  const accepted = new Map<string, DemoAccount>(); // by account id
+  const lineOfPhone = new Map<string, number>();
+  const placed = new Map<string, ImportReport['placements'][number]>();
+  let replaced = 0;
+
+  for (const { line, values } of rows) {
+    const fail = (message: string) => errors.push({ line, message });
+    const { name, phone } = values;
+    const lga = lgaByKey.get(lgaKey(values.lga));
+    if (!lga) { fail(`LGA "${values.lga}" was not found. Use the name, e.g. Saki East`); continue; }
+    if (!name) { fail('Name is missing'); continue; }
+    if (!isUsablePhone(phone)) { fail(`Phone number "${phone}" is not valid`); continue; }
+
+    const key = phoneKey(phone)!;
+    const existing = staffByPhone.get(key);
+    if (existing && existing.role !== 'REVIEWER') { fail(`Phone number belongs to ${existing.name}, who is not a reviewer`); continue; }
+    if (agentKeys.has(AGENT_PREFIX + key)) { fail('Phone number belongs to a polling unit agent'); continue; }
+    if (lineOfPhone.has(key)) { fail(`Same phone number as line ${lineOfPhone.get(key)}`); continue; }
+    lineOfPhone.set(key, line);
+
+    if (existing) replaced++;
+    const id = existing?.id ?? `account-${crypto.randomUUID()}`;
+    accepted.set(id, {
+      ...(existing ?? { id, role: 'REVIEWER', title: 'Reviewer', email: '' }),
+      name,
+      full_name: name,
+      phone: formatPhone(phone),
+      assigned_lga_id: lga.id,
+      assigned_lga_ids: undefined,
+      jurisdiction:
+        lga.id === 'all'
+          ? 'All Local Governments (Statewide Verification Desk)'
+          : `${lga.name} (EC8A Audit Queue)`,
+    });
+    const placement = placed.get(lga.id) ?? { code: lga.code, place: lga.name, people: 0 };
+    placement.people++;
+    placed.set(lga.id, placement);
+  }
+
+  if (!dryRun && accepted.size > 0) {
+    const known = new Set(accounts.map((a) => a.id));
+    await setSetting(STAFF_KEY, [
+      ...accounts.map((a) => accepted.get(a.id) ?? a),
+      ...[...accepted.values()].filter((a) => !known.has(a.id)),
+    ]);
+  }
+  const placements = [...placed.values()].sort((a, b) => a.code.localeCompare(b.code));
+  return { valid: accepted.size, added: accepted.size - replaced, replaced, errors, placements };
 }

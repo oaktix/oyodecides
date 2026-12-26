@@ -7,7 +7,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward I N2",
-    "code": "01/01",
+    "code": "30/06/01",
     "created_at": "2026-01-01"
   },
   {
@@ -15,7 +15,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward II N3",
-    "code": "01/02",
+    "code": "30/06/02",
     "created_at": "2026-01-01"
   },
   {
@@ -23,7 +23,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward III N4",
-    "code": "01/03",
+    "code": "30/06/03",
     "created_at": "2026-01-01"
   },
   {
@@ -31,7 +31,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward IV N5a",
-    "code": "01/04",
+    "code": "30/06/04",
     "created_at": "2026-01-01"
   },
   {
@@ -39,7 +39,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward V N5b",
-    "code": "01/05",
+    "code": "30/06/05",
     "created_at": "2026-01-01"
   },
   {
@@ -47,7 +47,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward VI N6a Part I",
-    "code": "01/06",
+    "code": "30/06/06",
     "created_at": "2026-01-01"
   },
   {
@@ -55,7 +55,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward VII N6a Part II",
-    "code": "01/07",
+    "code": "30/06/07",
     "created_at": "2026-01-01"
   },
   {
@@ -63,7 +63,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward VIII N6a Part III",
-    "code": "01/08",
+    "code": "30/06/08",
     "created_at": "2026-01-01"
   },
   {
@@ -71,7 +71,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward IX N6b Part I",
-    "code": "01/09",
+    "code": "30/06/09",
     "created_at": "2026-01-01"
   },
   {
@@ -79,7 +79,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward X N6b Part II",
-    "code": "01/10",
+    "code": "30/06/10",
     "created_at": "2026-01-01"
   },
   {
@@ -87,7 +87,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward XI Nw8",
-    "code": "01/11",
+    "code": "30/06/11",
     "created_at": "2026-01-01"
   },
   {
@@ -95,7 +95,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-north",
     "state_id": "oyo",
     "name": "Ward XII Nw8",
-    "code": "01/12",
+    "code": "30/06/12",
     "created_at": "2026-01-01"
   },
   {
@@ -103,7 +103,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward I Ei",
-    "code": "02/01",
+    "code": "30/07/01",
     "created_at": "2026-01-01"
   },
   {
@@ -111,7 +111,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward 2 Ni Part II",
-    "code": "02/02",
+    "code": "30/07/02",
     "created_at": "2026-01-01"
   },
   {
@@ -119,7 +119,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward III E3",
-    "code": "02/03",
+    "code": "30/07/03",
     "created_at": "2026-01-01"
   },
   {
@@ -127,7 +127,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward IV E4",
-    "code": "02/04",
+    "code": "30/07/04",
     "created_at": "2026-01-01"
   },
   {
@@ -135,7 +135,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward V E5a",
-    "code": "02/05",
+    "code": "30/07/05",
     "created_at": "2026-01-01"
   },
   {
@@ -143,7 +143,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward VI E5b",
-    "code": "02/06",
+    "code": "30/07/06",
     "created_at": "2026-01-01"
   },
   {
@@ -151,7 +151,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward VII E6",
-    "code": "02/07",
+    "code": "30/07/07",
     "created_at": "2026-01-01"
   },
   {
@@ -159,7 +159,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward VIII E7 I",
-    "code": "02/08",
+    "code": "30/07/08",
     "created_at": "2026-01-01"
   },
   {
@@ -167,7 +167,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward IX E7ii",
-    "code": "02/09",
+    "code": "30/07/09",
     "created_at": "2026-01-01"
   },
   {
@@ -175,7 +175,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward X E8",
-    "code": "02/10",
+    "code": "30/07/10",
     "created_at": "2026-01-01"
   },
   {
@@ -183,7 +183,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward XI E9 I",
-    "code": "02/11",
+    "code": "30/07/11",
     "created_at": "2026-01-01"
   },
   {
@@ -191,7 +191,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-ne",
     "state_id": "oyo",
     "name": "Ward XII E9 II",
-    "code": "02/12",
+    "code": "30/07/12",
     "created_at": "2026-01-01"
   },
   {
@@ -199,7 +199,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward I Ni Part I",
-    "code": "03/01",
+    "code": "30/08/01",
     "created_at": "2026-01-01"
   },
   {
@@ -207,7 +207,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 2 Ni Part II",
-    "code": "03/02",
+    "code": "30/08/02",
     "created_at": "2026-01-01"
   },
   {
@@ -215,7 +215,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 3 Nw1",
-    "code": "03/03",
+    "code": "30/08/03",
     "created_at": "2026-01-01"
   },
   {
@@ -223,7 +223,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 4 Nw2",
-    "code": "03/04",
+    "code": "30/08/04",
     "created_at": "2026-01-01"
   },
   {
@@ -231,7 +231,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 5 Nw3 Part I",
-    "code": "03/05",
+    "code": "30/08/05",
     "created_at": "2026-01-01"
   },
   {
@@ -239,7 +239,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 6 Nw3 Part I",
-    "code": "03/06",
+    "code": "30/08/06",
     "created_at": "2026-01-01"
   },
   {
@@ -247,7 +247,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 7 Nw4",
-    "code": "03/07",
+    "code": "30/08/07",
     "created_at": "2026-01-01"
   },
   {
@@ -255,7 +255,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 8 Nw5",
-    "code": "03/08",
+    "code": "30/08/08",
     "created_at": "2026-01-01"
   },
   {
@@ -263,7 +263,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 9 Nw6",
-    "code": "03/09",
+    "code": "30/08/09",
     "created_at": "2026-01-01"
   },
   {
@@ -271,7 +271,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 10 Nw7",
-    "code": "03/10",
+    "code": "30/08/10",
     "created_at": "2026-01-01"
   },
   {
@@ -279,7 +279,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-nw",
     "state_id": "oyo",
     "name": "Ward 11 Nw7",
-    "code": "03/11",
+    "code": "30/08/11",
     "created_at": "2026-01-01"
   },
   {
@@ -287,7 +287,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "C1",
-    "code": "04/01",
+    "code": "30/09/01",
     "created_at": "2026-01-01"
   },
   {
@@ -295,7 +295,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 1",
-    "code": "04/02",
+    "code": "30/09/02",
     "created_at": "2026-01-01"
   },
   {
@@ -303,7 +303,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 2a",
-    "code": "04/03",
+    "code": "30/09/03",
     "created_at": "2026-01-01"
   },
   {
@@ -311,7 +311,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 2b",
-    "code": "04/04",
+    "code": "30/09/04",
     "created_at": "2026-01-01"
   },
   {
@@ -319,7 +319,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 3",
-    "code": "04/05",
+    "code": "30/09/05",
     "created_at": "2026-01-01"
   },
   {
@@ -327,7 +327,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 4a",
-    "code": "04/06",
+    "code": "30/09/06",
     "created_at": "2026-01-01"
   },
   {
@@ -335,7 +335,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 4b",
-    "code": "04/07",
+    "code": "30/09/07",
     "created_at": "2026-01-01"
   },
   {
@@ -343,7 +343,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S S5",
-    "code": "04/08",
+    "code": "30/09/08",
     "created_at": "2026-01-01"
   },
   {
@@ -351,7 +351,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 6a",
-    "code": "04/09",
+    "code": "30/09/09",
     "created_at": "2026-01-01"
   },
   {
@@ -359,7 +359,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 6b",
-    "code": "04/10",
+    "code": "30/09/10",
     "created_at": "2026-01-01"
   },
   {
@@ -367,7 +367,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 7a",
-    "code": "04/11",
+    "code": "30/09/11",
     "created_at": "2026-01-01"
   },
   {
@@ -375,7 +375,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-se",
     "state_id": "oyo",
     "name": "S 7b",
-    "code": "04/12",
+    "code": "30/09/12",
     "created_at": "2026-01-01"
   },
   {
@@ -383,7 +383,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 1 C2",
-    "code": "05/01",
+    "code": "30/10/01",
     "created_at": "2026-01-01"
   },
   {
@@ -391,7 +391,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 2 Sw1",
-    "code": "05/02",
+    "code": "30/10/02",
     "created_at": "2026-01-01"
   },
   {
@@ -399,7 +399,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 3 Sw2",
-    "code": "05/03",
+    "code": "30/10/03",
     "created_at": "2026-01-01"
   },
   {
@@ -407,7 +407,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 4 Sw3a 3b",
-    "code": "05/04",
+    "code": "30/10/04",
     "created_at": "2026-01-01"
   },
   {
@@ -415,7 +415,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 5 Sw4",
-    "code": "05/05",
+    "code": "30/10/05",
     "created_at": "2026-01-01"
   },
   {
@@ -423,7 +423,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 6 Sw5",
-    "code": "05/06",
+    "code": "30/10/06",
     "created_at": "2026-01-01"
   },
   {
@@ -431,7 +431,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 7 Sw6",
-    "code": "05/07",
+    "code": "30/10/07",
     "created_at": "2026-01-01"
   },
   {
@@ -439,7 +439,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 08 Sw7",
-    "code": "05/08",
+    "code": "30/10/08",
     "created_at": "2026-01-01"
   },
   {
@@ -447,7 +447,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 9 Sw8 1",
-    "code": "05/09",
+    "code": "30/10/09",
     "created_at": "2026-01-01"
   },
   {
@@ -455,7 +455,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 10 Sw8 II",
-    "code": "05/10",
+    "code": "30/10/10",
     "created_at": "2026-01-01"
   },
   {
@@ -463,7 +463,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 11 Sw9 1",
-    "code": "05/11",
+    "code": "30/10/11",
     "created_at": "2026-01-01"
   },
   {
@@ -471,7 +471,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibadan-sw",
     "state_id": "oyo",
     "name": "Ward 12 Sw9 II",
-    "code": "05/12",
+    "code": "30/10/12",
     "created_at": "2026-01-01"
   },
   {
@@ -479,7 +479,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Aba Emo Ilaju Alako",
-    "code": "06/01",
+    "code": "30/14/01",
     "created_at": "2026-01-01"
   },
   {
@@ -487,7 +487,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Akufo Idigba Araromi",
-    "code": "06/02",
+    "code": "30/14/02",
     "created_at": "2026-01-01"
   },
   {
@@ -495,7 +495,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Akinware Akindele",
-    "code": "06/03",
+    "code": "30/14/03",
     "created_at": "2026-01-01"
   },
   {
@@ -503,7 +503,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Apete Ayegun Awotan",
-    "code": "06/04",
+    "code": "30/14/04",
     "created_at": "2026-01-01"
   },
   {
@@ -511,7 +511,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Batake Idi Iya",
-    "code": "06/05",
+    "code": "30/14/05",
     "created_at": "2026-01-01"
   },
   {
@@ -519,7 +519,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Erinwusi Koguo Odetola",
-    "code": "06/06",
+    "code": "30/14/06",
     "created_at": "2026-01-01"
   },
   {
@@ -527,7 +527,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Fenwa Oganla Elenusonso",
-    "code": "06/07",
+    "code": "30/14/07",
     "created_at": "2026-01-01"
   },
   {
@@ -535,7 +535,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Ido Onikede Okuna Awo",
-    "code": "06/08",
+    "code": "30/14/08",
     "created_at": "2026-01-01"
   },
   {
@@ -543,7 +543,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Omi Adio Omi Onigbagbo Bakatari",
-    "code": "06/09",
+    "code": "30/14/09",
     "created_at": "2026-01-01"
   },
   {
@@ -551,7 +551,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ido",
     "state_id": "oyo",
     "name": "Ogundele Alaho Siba Idi Ahun",
-    "code": "06/10",
+    "code": "30/14/10",
     "created_at": "2026-01-01"
   },
   {
@@ -559,7 +559,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Idere I Molete",
-    "code": "07/01",
+    "code": "30/11/01",
     "created_at": "2026-01-01"
   },
   {
@@ -567,7 +567,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Idere II Ominigbo Oke Oba",
-    "code": "07/02",
+    "code": "30/11/02",
     "created_at": "2026-01-01"
   },
   {
@@ -575,7 +575,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Idere III Koso Apa",
-    "code": "07/03",
+    "code": "30/11/03",
     "created_at": "2026-01-01"
   },
   {
@@ -583,7 +583,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Iberekodo I Pataoju",
-    "code": "07/04",
+    "code": "30/11/04",
     "created_at": "2026-01-01"
   },
   {
@@ -591,7 +591,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Iberekodo Agbooro Ita Baale",
-    "code": "07/05",
+    "code": "30/11/05",
     "created_at": "2026-01-01"
   },
   {
@@ -599,7 +599,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Idofin Isaganun",
-    "code": "07/06",
+    "code": "30/11/06",
     "created_at": "2026-01-01"
   },
   {
@@ -607,7 +607,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Igbole Pako",
-    "code": "07/07",
+    "code": "30/11/07",
     "created_at": "2026-01-01"
   },
   {
@@ -615,7 +615,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Isale Oba",
-    "code": "07/08",
+    "code": "30/11/08",
     "created_at": "2026-01-01"
   },
   {
@@ -623,7 +623,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Okeserin I II",
-    "code": "07/09",
+    "code": "30/11/09",
     "created_at": "2026-01-01"
   },
   {
@@ -631,7 +631,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-central",
     "state_id": "oyo",
     "name": "Oke Odo",
-    "code": "07/10",
+    "code": "30/11/10",
     "created_at": "2026-01-01"
   },
   {
@@ -639,7 +639,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Oke Oba",
-    "code": "08/01",
+    "code": "30/12/01",
     "created_at": "2026-01-01"
   },
   {
@@ -647,7 +647,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Anko",
-    "code": "08/02",
+    "code": "30/12/02",
     "created_at": "2026-01-01"
   },
   {
@@ -655,7 +655,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Isaba",
-    "code": "08/03",
+    "code": "30/12/03",
     "created_at": "2026-01-01"
   },
   {
@@ -663,7 +663,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Aborerin",
-    "code": "08/04",
+    "code": "30/12/04",
     "created_at": "2026-01-01"
   },
   {
@@ -671,7 +671,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "New Eruwa",
-    "code": "08/05",
+    "code": "30/12/05",
     "created_at": "2026-01-01"
   },
   {
@@ -679,7 +679,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Sango",
-    "code": "08/06",
+    "code": "30/12/06",
     "created_at": "2026-01-01"
   },
   {
@@ -687,7 +687,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Oke Imale",
-    "code": "08/07",
+    "code": "30/12/07",
     "created_at": "2026-01-01"
   },
   {
@@ -695,7 +695,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Isale Togun",
-    "code": "08/08",
+    "code": "30/12/08",
     "created_at": "2026-01-01"
   },
   {
@@ -703,7 +703,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Oke Otun",
-    "code": "08/09",
+    "code": "30/12/09",
     "created_at": "2026-01-01"
   },
   {
@@ -711,7 +711,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-east",
     "state_id": "oyo",
     "name": "Itabo",
-    "code": "08/10",
+    "code": "30/12/10",
     "created_at": "2026-01-01"
   },
   {
@@ -719,7 +719,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Ayete I",
-    "code": "09/01",
+    "code": "30/13/01",
     "created_at": "2026-01-01"
   },
   {
@@ -727,7 +727,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Ayete II",
-    "code": "09/02",
+    "code": "30/13/02",
     "created_at": "2026-01-01"
   },
   {
@@ -735,7 +735,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Igangan I",
-    "code": "09/03",
+    "code": "30/13/03",
     "created_at": "2026-01-01"
   },
   {
@@ -743,7 +743,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Igangan II",
-    "code": "09/04",
+    "code": "30/13/04",
     "created_at": "2026-01-01"
   },
   {
@@ -751,7 +751,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Igangan III",
-    "code": "09/05",
+    "code": "30/13/05",
     "created_at": "2026-01-01"
   },
   {
@@ -759,7 +759,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Igangan IV",
-    "code": "09/06",
+    "code": "30/13/06",
     "created_at": "2026-01-01"
   },
   {
@@ -767,7 +767,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Ofiki I",
-    "code": "09/07",
+    "code": "30/13/07",
     "created_at": "2026-01-01"
   },
   {
@@ -775,7 +775,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Ofiki II",
-    "code": "09/08",
+    "code": "30/13/08",
     "created_at": "2026-01-01"
   },
   {
@@ -783,7 +783,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Tapa I",
-    "code": "09/09",
+    "code": "30/13/09",
     "created_at": "2026-01-01"
   },
   {
@@ -791,7 +791,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ibarapa-north",
     "state_id": "oyo",
     "name": "Tapa II",
-    "code": "09/10",
+    "code": "30/13/10",
     "created_at": "2026-01-01"
   },
   {
@@ -799,7 +799,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Ilora I",
-    "code": "10/01",
+    "code": "30/01/01",
     "created_at": "2026-01-01"
   },
   {
@@ -807,7 +807,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Ilora II",
-    "code": "10/02",
+    "code": "30/01/02",
     "created_at": "2026-01-01"
   },
   {
@@ -815,7 +815,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Ilora III",
-    "code": "10/03",
+    "code": "30/01/03",
     "created_at": "2026-01-01"
   },
   {
@@ -823,7 +823,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Fiditi I",
-    "code": "10/04",
+    "code": "30/01/04",
     "created_at": "2026-01-01"
   },
   {
@@ -831,7 +831,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Fiditi II",
-    "code": "10/05",
+    "code": "30/01/05",
     "created_at": "2026-01-01"
   },
   {
@@ -839,7 +839,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Awe I",
-    "code": "10/06",
+    "code": "30/01/06",
     "created_at": "2026-01-01"
   },
   {
@@ -847,7 +847,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Awe II",
-    "code": "10/07",
+    "code": "30/01/07",
     "created_at": "2026-01-01"
   },
   {
@@ -855,7 +855,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Akinmorin Jobele",
-    "code": "10/08",
+    "code": "30/01/08",
     "created_at": "2026-01-01"
   },
   {
@@ -863,7 +863,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Iware",
-    "code": "10/09",
+    "code": "30/01/09",
     "created_at": "2026-01-01"
   },
   {
@@ -871,7 +871,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-afijio",
     "state_id": "oyo",
     "name": "Imini",
-    "code": "10/10",
+    "code": "30/01/10",
     "created_at": "2026-01-01"
   },
   {
@@ -879,7 +879,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Ikereku",
-    "code": "11/01",
+    "code": "30/02/01",
     "created_at": "2026-01-01"
   },
   {
@@ -887,7 +887,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Olanla Oboda Labode",
-    "code": "11/02",
+    "code": "30/02/02",
     "created_at": "2026-01-01"
   },
   {
@@ -895,7 +895,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Arulogun Eniosa Aroro",
-    "code": "11/03",
+    "code": "30/02/03",
     "created_at": "2026-01-01"
   },
   {
@@ -903,7 +903,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Olode Amosun Onidundu",
-    "code": "11/04",
+    "code": "30/02/04",
     "created_at": "2026-01-01"
   },
   {
@@ -911,7 +911,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Ojo Emo Moniya",
-    "code": "11/05",
+    "code": "30/02/05",
     "created_at": "2026-01-01"
   },
   {
@@ -919,7 +919,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Akinyele Isabiyi Irepodun",
-    "code": "11/06",
+    "code": "30/02/06",
     "created_at": "2026-01-01"
   },
   {
@@ -927,7 +927,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Iwokoto Talontan Idi Oro",
-    "code": "11/07",
+    "code": "30/02/07",
     "created_at": "2026-01-01"
   },
   {
@@ -935,7 +935,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Ojoo Ajibode Laniba",
-    "code": "11/08",
+    "code": "30/02/08",
     "created_at": "2026-01-01"
   },
   {
@@ -943,7 +943,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Ijaye Ojedeji",
-    "code": "11/09",
+    "code": "30/02/09",
     "created_at": "2026-01-01"
   },
   {
@@ -951,7 +951,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Ajibade Alabata Elekuru",
-    "code": "11/10",
+    "code": "30/02/10",
     "created_at": "2026-01-01"
   },
   {
@@ -959,7 +959,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Olorisa Oko Okegbemi Mele",
-    "code": "11/11",
+    "code": "30/02/11",
     "created_at": "2026-01-01"
   },
   {
@@ -967,7 +967,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-akinyele",
     "state_id": "oyo",
     "name": "Iroko",
-    "code": "11/12",
+    "code": "30/02/12",
     "created_at": "2026-01-01"
   },
   {
@@ -975,7 +975,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Oke Afin 1",
-    "code": "12/01",
+    "code": "30/03/01",
     "created_at": "2026-01-01"
   },
   {
@@ -983,7 +983,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Oke Afin II",
-    "code": "12/02",
+    "code": "30/03/02",
     "created_at": "2026-01-01"
   },
   {
@@ -991,7 +991,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Aremo",
-    "code": "12/03",
+    "code": "30/03/03",
     "created_at": "2026-01-01"
   },
   {
@@ -999,7 +999,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Bashorun",
-    "code": "12/04",
+    "code": "30/03/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1007,7 +1007,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Agunpopo I",
-    "code": "12/05",
+    "code": "30/03/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1015,7 +1015,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Agunpopo II",
-    "code": "12/06",
+    "code": "30/03/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1023,7 +1023,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Agunpopo III",
-    "code": "12/07",
+    "code": "30/03/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1031,7 +1031,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Ashipa I",
-    "code": "12/08",
+    "code": "30/03/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1039,7 +1039,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Ashipa II",
-    "code": "12/09",
+    "code": "30/03/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1047,7 +1047,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atiba",
     "state_id": "oyo",
     "name": "Ashipa III",
-    "code": "12/10",
+    "code": "30/03/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1055,7 +1055,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Erunmu",
-    "code": "13/01",
+    "code": "30/05/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1063,7 +1063,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Ayede Alugbo Koloko",
-    "code": "13/02",
+    "code": "30/05/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1071,7 +1071,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Owobaale Kasumu",
-    "code": "13/03",
+    "code": "30/05/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1079,7 +1079,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olodan Ajiwogbo",
-    "code": "13/04",
+    "code": "30/05/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1087,7 +1087,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olodo Kumapayi I",
-    "code": "13/05",
+    "code": "30/05/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1095,7 +1095,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olodo II",
-    "code": "13/06",
+    "code": "30/05/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1103,7 +1103,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olodo III",
-    "code": "13/07",
+    "code": "30/05/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1111,7 +1111,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Osegere Awaye",
-    "code": "13/08",
+    "code": "30/05/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1119,7 +1119,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Egbeda",
-    "code": "13/09",
+    "code": "30/05/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1127,7 +1127,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olode Alakia",
-    "code": "13/10",
+    "code": "30/05/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1135,7 +1135,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-egbeda",
     "state_id": "oyo",
     "name": "Olubadan Estate",
-    "code": "13/11",
+    "code": "30/05/11",
     "created_at": "2026-01-01"
   },
   {
@@ -1143,7 +1143,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Ajara Opeodu",
-    "code": "14/01",
+    "code": "30/20/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1151,7 +1151,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Apatere Kuffi Ogunbode Ogo",
-    "code": "14/02",
+    "code": "30/20/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1159,7 +1159,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Arulogun Ehin Kelebe",
-    "code": "14/03",
+    "code": "30/20/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1167,7 +1167,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Ejioku Igbon Ariku",
-    "code": "14/04",
+    "code": "30/20/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1175,7 +1175,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Lagelu Market Kajola Gbena",
-    "code": "14/05",
+    "code": "30/20/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1183,7 +1183,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Lagun",
-    "code": "14/06",
+    "code": "30/20/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1191,7 +1191,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Lalupon I",
-    "code": "14/07",
+    "code": "30/20/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1199,7 +1199,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Lalupon II",
-    "code": "14/08",
+    "code": "30/20/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1207,7 +1207,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Lalupon III",
-    "code": "14/09",
+    "code": "30/20/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1215,7 +1215,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Ofa Igbo",
-    "code": "14/10",
+    "code": "30/20/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1223,7 +1223,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Ogunjana Olowode Ogburo",
-    "code": "14/11",
+    "code": "30/20/11",
     "created_at": "2026-01-01"
   },
   {
@@ -1231,7 +1231,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Ogunremi Ogunsina",
-    "code": "14/12",
+    "code": "30/20/12",
     "created_at": "2026-01-01"
   },
   {
@@ -1239,7 +1239,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Oyedeji Olode Kutayi",
-    "code": "14/13",
+    "code": "30/20/13",
     "created_at": "2026-01-01"
   },
   {
@@ -1247,7 +1247,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-lagelu",
     "state_id": "oyo",
     "name": "Sagbe Pabiekun",
-    "code": "14/14",
+    "code": "30/20/14",
     "created_at": "2026-01-01"
   },
   {
@@ -1255,7 +1255,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Ajaawa I",
-    "code": "15/01",
+    "code": "30/23/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1263,7 +1263,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Ajaawa II",
-    "code": "15/02",
+    "code": "30/23/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1271,7 +1271,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Ayede",
-    "code": "15/03",
+    "code": "30/23/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1279,7 +1279,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Ayetoro",
-    "code": "15/04",
+    "code": "30/23/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1287,7 +1287,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Idewure",
-    "code": "15/05",
+    "code": "30/23/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1295,7 +1295,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Lagbedu",
-    "code": "15/06",
+    "code": "30/23/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1303,7 +1303,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Mowolowo Iwo Ate",
-    "code": "15/07",
+    "code": "30/23/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1311,7 +1311,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Odo Oba",
-    "code": "15/08",
+    "code": "30/23/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1319,7 +1319,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Opete",
-    "code": "15/09",
+    "code": "30/23/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1327,7 +1327,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogo-oluwa",
     "state_id": "oyo",
     "name": "Otamokun",
-    "code": "15/10",
+    "code": "30/23/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1335,7 +1335,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Ayegun",
-    "code": "16/01",
+    "code": "30/25/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1343,7 +1343,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Idi Iroko Ikereku",
-    "code": "16/02",
+    "code": "30/25/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1351,7 +1351,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Idi Osan Egbeda Atuba",
-    "code": "16/03",
+    "code": "30/25/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1359,7 +1359,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Muslim Ogbere",
-    "code": "16/04",
+    "code": "30/25/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1367,7 +1367,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Odo Ona Nla",
-    "code": "16/05",
+    "code": "30/25/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1375,7 +1375,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Okanhinde Latunde",
-    "code": "16/06",
+    "code": "30/25/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1383,7 +1383,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Olomi Olurinde",
-    "code": "16/07",
+    "code": "30/25/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1391,7 +1391,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Olonde Aba Nla",
-    "code": "16/08",
+    "code": "30/25/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1399,7 +1399,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Onipe",
-    "code": "16/09",
+    "code": "30/25/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1407,7 +1407,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oluyole",
     "state_id": "oyo",
     "name": "Orisunbare Ojo Ekun",
-    "code": "16/10",
+    "code": "30/25/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1415,7 +1415,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Akanran Olorunda",
-    "code": "17/01",
+    "code": "30/26/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1423,7 +1423,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Araromi Aperin",
-    "code": "17/02",
+    "code": "30/26/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1431,7 +1431,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Badeku",
-    "code": "17/03",
+    "code": "30/26/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1439,7 +1439,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Gbada Efon",
-    "code": "17/04",
+    "code": "30/26/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1447,7 +1447,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Odi Odeyale Odi Aperin",
-    "code": "17/05",
+    "code": "30/26/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1455,7 +1455,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Ogbere",
-    "code": "17/06",
+    "code": "30/26/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1463,7 +1463,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Ogbere Tioya",
-    "code": "17/07",
+    "code": "30/26/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1471,7 +1471,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Ojoku Ajia",
-    "code": "17/08",
+    "code": "30/26/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1479,7 +1479,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Olorunsogo",
-    "code": "17/09",
+    "code": "30/26/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1487,7 +1487,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Olode Gbedun Ojebode",
-    "code": "17/10",
+    "code": "30/26/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1495,7 +1495,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ona-ara",
     "state_id": "oyo",
     "name": "Oremeji Agugu",
-    "code": "17/11",
+    "code": "30/26/11",
     "created_at": "2026-01-01"
   },
   {
@@ -1503,7 +1503,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Agboye Molete",
-    "code": "18/01",
+    "code": "30/29/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1511,7 +1511,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Ajagba",
-    "code": "18/02",
+    "code": "30/29/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1519,7 +1519,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Alaodi Modeke",
-    "code": "18/03",
+    "code": "30/29/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1527,7 +1527,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Apaara",
-    "code": "18/04",
+    "code": "30/29/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1535,7 +1535,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Apinni",
-    "code": "18/05",
+    "code": "30/29/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1543,7 +1543,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Balogun",
-    "code": "18/06",
+    "code": "30/29/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1551,7 +1551,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Jabata",
-    "code": "18/07",
+    "code": "30/29/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1559,7 +1559,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Oke Apo",
-    "code": "18/08",
+    "code": "30/29/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1567,7 +1567,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Oluajo",
-    "code": "18/09",
+    "code": "30/29/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1575,7 +1575,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-east",
     "state_id": "oyo",
     "name": "Owode Araromi",
-    "code": "18/10",
+    "code": "30/29/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1583,7 +1583,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Akeetan",
-    "code": "19/01",
+    "code": "30/30/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1591,7 +1591,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Ajokidero Akewugberu",
-    "code": "19/02",
+    "code": "30/30/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1599,7 +1599,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Fasola Soku",
-    "code": "19/03",
+    "code": "30/30/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1607,7 +1607,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Iseke",
-    "code": "19/04",
+    "code": "30/30/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1615,7 +1615,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Isokun I",
-    "code": "19/05",
+    "code": "30/30/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1623,7 +1623,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Isokun II",
-    "code": "19/06",
+    "code": "30/30/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1631,7 +1631,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Iyaji",
-    "code": "19/07",
+    "code": "30/30/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1639,7 +1639,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Opapa",
-    "code": "19/08",
+    "code": "30/30/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1647,7 +1647,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Owode",
-    "code": "19/09",
+    "code": "30/30/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1655,7 +1655,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oyo-west",
     "state_id": "oyo",
     "name": "Pakoyi Idode",
-    "code": "19/10",
+    "code": "30/30/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1663,7 +1663,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Baya Oje",
-    "code": "20/01",
+    "code": "30/33/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1671,7 +1671,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Igbon Gambari",
-    "code": "20/02",
+    "code": "30/33/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1679,7 +1679,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Iresaapa",
-    "code": "20/03",
+    "code": "30/33/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1687,7 +1687,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Arolu",
-    "code": "20/04",
+    "code": "30/33/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1695,7 +1695,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Iresaadu",
-    "code": "20/05",
+    "code": "30/33/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1703,7 +1703,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Iregba",
-    "code": "20/06",
+    "code": "30/33/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1711,7 +1711,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Iwofin",
-    "code": "20/07",
+    "code": "30/33/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1719,7 +1719,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Oko",
-    "code": "20/08",
+    "code": "30/33/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1727,7 +1727,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Ilajue",
-    "code": "20/09",
+    "code": "30/33/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1735,7 +1735,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-surulere",
     "state_id": "oyo",
     "name": "Mayin",
-    "code": "20/10",
+    "code": "30/33/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1743,7 +1743,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Tede I",
-    "code": "21/01",
+    "code": "30/04/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1751,7 +1751,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Tede II",
-    "code": "21/02",
+    "code": "30/04/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1759,7 +1759,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Irawo Ile",
-    "code": "21/03",
+    "code": "30/04/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1767,7 +1767,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Irawo Owode",
-    "code": "21/04",
+    "code": "30/04/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1775,7 +1775,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Ofiki",
-    "code": "21/05",
+    "code": "30/04/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1783,7 +1783,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Alaga",
-    "code": "21/06",
+    "code": "30/04/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1791,7 +1791,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Ago Are I",
-    "code": "21/07",
+    "code": "30/04/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1799,7 +1799,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Ago Are II",
-    "code": "21/08",
+    "code": "30/04/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1807,7 +1807,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Owo Agunrege Sabe",
-    "code": "21/09",
+    "code": "30/04/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1815,7 +1815,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-atisbo",
     "state_id": "oyo",
     "name": "Baasi",
-    "code": "21/10",
+    "code": "30/04/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1823,7 +1823,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Agoro",
-    "code": "22/01",
+    "code": "30/15/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1831,7 +1831,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Ajagunna",
-    "code": "22/02",
+    "code": "30/15/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1839,7 +1839,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Atipa",
-    "code": "22/03",
+    "code": "30/15/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1847,7 +1847,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Iba I",
-    "code": "22/04",
+    "code": "30/15/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1855,7 +1855,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Iba II",
-    "code": "22/05",
+    "code": "30/15/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1863,7 +1863,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Iba III",
-    "code": "22/06",
+    "code": "30/15/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1871,7 +1871,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Iba IV",
-    "code": "22/07",
+    "code": "30/15/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1879,7 +1879,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Iba V",
-    "code": "22/08",
+    "code": "30/15/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1887,7 +1887,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Ikolaba",
-    "code": "22/09",
+    "code": "30/15/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1895,7 +1895,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-irepo",
     "state_id": "oyo",
     "name": "Laha Ajana",
-    "code": "22/10",
+    "code": "30/15/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1903,7 +1903,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Ado Awaye",
-    "code": "23/01",
+    "code": "30/16/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1911,7 +1911,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Akinwumi Osoogun",
-    "code": "23/02",
+    "code": "30/16/02",
     "created_at": "2026-01-01"
   },
   {
@@ -1919,7 +1919,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Ekunle I",
-    "code": "23/03",
+    "code": "30/16/03",
     "created_at": "2026-01-01"
   },
   {
@@ -1927,7 +1927,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Ekunle II",
-    "code": "23/04",
+    "code": "30/16/04",
     "created_at": "2026-01-01"
   },
   {
@@ -1935,7 +1935,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Faramora",
-    "code": "23/05",
+    "code": "30/16/05",
     "created_at": "2026-01-01"
   },
   {
@@ -1943,7 +1943,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Ijemba Oke Ola Oke Oja",
-    "code": "23/06",
+    "code": "30/16/06",
     "created_at": "2026-01-01"
   },
   {
@@ -1951,7 +1951,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Isalu I",
-    "code": "23/07",
+    "code": "30/16/07",
     "created_at": "2026-01-01"
   },
   {
@@ -1959,7 +1959,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Isalu II",
-    "code": "23/08",
+    "code": "30/16/08",
     "created_at": "2026-01-01"
   },
   {
@@ -1967,7 +1967,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Koso I",
-    "code": "23/09",
+    "code": "30/16/09",
     "created_at": "2026-01-01"
   },
   {
@@ -1975,7 +1975,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Koso II",
-    "code": "23/10",
+    "code": "30/16/10",
     "created_at": "2026-01-01"
   },
   {
@@ -1983,7 +1983,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iseyin",
     "state_id": "oyo",
     "name": "Ladogan Oke Eyin",
-    "code": "23/11",
+    "code": "30/16/11",
     "created_at": "2026-01-01"
   },
   {
@@ -1991,7 +1991,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Babaode",
-    "code": "24/01",
+    "code": "30/17/01",
     "created_at": "2026-01-01"
   },
   {
@@ -1999,7 +1999,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Igbojaiye",
-    "code": "24/02",
+    "code": "30/17/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2007,7 +2007,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Ipapo",
-    "code": "24/03",
+    "code": "30/17/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2015,7 +2015,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Komu",
-    "code": "24/04",
+    "code": "30/17/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2023,7 +2023,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Okaka I",
-    "code": "24/05",
+    "code": "30/17/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2031,7 +2031,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Okaka II",
-    "code": "24/06",
+    "code": "30/17/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2039,7 +2039,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Oke Amu",
-    "code": "24/07",
+    "code": "30/17/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2047,7 +2047,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Otu 1",
-    "code": "24/08",
+    "code": "30/17/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2055,7 +2055,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Otu II",
-    "code": "24/09",
+    "code": "30/17/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2063,7 +2063,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-itesiwaju",
     "state_id": "oyo",
     "name": "Owode Ipapo",
-    "code": "24/10",
+    "code": "30/17/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2071,7 +2071,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Agbaakin I",
-    "code": "25/01",
+    "code": "30/18/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2079,7 +2079,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Agbaakin II",
-    "code": "25/02",
+    "code": "30/18/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2087,7 +2087,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Iwere Ile I",
-    "code": "25/03",
+    "code": "30/18/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2095,7 +2095,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Iwere Ile II",
-    "code": "25/04",
+    "code": "30/18/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2103,7 +2103,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Iwere Ile III",
-    "code": "25/05",
+    "code": "30/18/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2111,7 +2111,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Iwere Ile IV",
-    "code": "25/06",
+    "code": "30/18/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2119,7 +2119,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Sabi Gana I",
-    "code": "25/07",
+    "code": "30/18/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2127,7 +2127,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Sabi Gana II",
-    "code": "25/08",
+    "code": "30/18/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2135,7 +2135,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Sabi Gana III",
-    "code": "25/09",
+    "code": "30/18/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2143,7 +2143,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-iwajowa",
     "state_id": "oyo",
     "name": "Sabi Gana IV",
-    "code": "25/10",
+    "code": "30/18/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2151,7 +2151,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Ayetoro Oke I",
-    "code": "26/01",
+    "code": "30/19/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2159,7 +2159,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Elero",
-    "code": "26/02",
+    "code": "30/19/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2167,7 +2167,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Gbelekale I II",
-    "code": "26/03",
+    "code": "30/19/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2175,7 +2175,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Iba Ogan",
-    "code": "26/04",
+    "code": "30/19/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2183,7 +2183,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Ijo",
-    "code": "26/05",
+    "code": "30/19/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2191,7 +2191,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Ilaji Oke Iwere Oke",
-    "code": "26/06",
+    "code": "30/19/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2199,7 +2199,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Imoba Oke Ogun",
-    "code": "26/07",
+    "code": "30/19/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2207,7 +2207,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Isemi Ile Imia Ilua",
-    "code": "26/08",
+    "code": "30/19/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2215,7 +2215,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Isia",
-    "code": "26/09",
+    "code": "30/19/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2223,7 +2223,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Kajola",
-    "code": "26/10",
+    "code": "30/19/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2231,7 +2231,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-kajola",
     "state_id": "oyo",
     "name": "Olele",
-    "code": "26/11",
+    "code": "30/19/11",
     "created_at": "2026-01-01"
   },
   {
@@ -2239,7 +2239,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Abogunde",
-    "code": "27/01",
+    "code": "30/21/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2247,7 +2247,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Aaje Ogunbado",
-    "code": "27/02",
+    "code": "30/21/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2255,7 +2255,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Aguodo Masifa",
-    "code": "27/03",
+    "code": "30/21/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2263,7 +2263,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Isale Afon",
-    "code": "27/04",
+    "code": "30/21/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2271,7 +2271,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Isale Alaasa",
-    "code": "27/05",
+    "code": "30/21/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2279,7 +2279,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Isale Ora Saja",
-    "code": "27/06",
+    "code": "30/21/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2287,7 +2287,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Jagun",
-    "code": "27/07",
+    "code": "30/21/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2295,7 +2295,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Okelerin",
-    "code": "27/08",
+    "code": "30/21/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2303,7 +2303,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Osupa",
-    "code": "27/09",
+    "code": "30/21/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2311,7 +2311,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-north",
     "state_id": "oyo",
     "name": "Sabo Tara",
-    "code": "27/10",
+    "code": "30/21/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2319,7 +2319,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Akata",
-    "code": "28/01",
+    "code": "30/22/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2327,7 +2327,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Alapata",
-    "code": "28/02",
+    "code": "30/22/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2335,7 +2335,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Arowomole",
-    "code": "28/03",
+    "code": "30/22/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2343,7 +2343,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Ibapon",
-    "code": "28/04",
+    "code": "30/22/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2351,7 +2351,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Ijeru I",
-    "code": "28/05",
+    "code": "30/22/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2359,7 +2359,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Ijeru II",
-    "code": "28/06",
+    "code": "30/22/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2367,7 +2367,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Ilogbo",
-    "code": "28/07",
+    "code": "30/22/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2375,7 +2375,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Isoko",
-    "code": "28/08",
+    "code": "30/22/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2383,7 +2383,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Lagbedu",
-    "code": "28/09",
+    "code": "30/22/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2391,7 +2391,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-ogbomoso-south",
     "state_id": "oyo",
     "name": "Oke Ola Farm Settlement",
-    "code": "28/10",
+    "code": "30/22/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2399,7 +2399,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Aboke Aboyun Ogun",
-    "code": "29/01",
+    "code": "30/24/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2407,7 +2407,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Elerugba Elehinke Sagbo Aperu",
-    "code": "29/02",
+    "code": "30/24/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2415,7 +2415,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Ikolaba Obadimo",
-    "code": "29/03",
+    "code": "30/24/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2423,7 +2423,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Onigbeti I Iyamopo",
-    "code": "29/04",
+    "code": "30/24/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2431,7 +2431,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Onigbeti II Sagbon Agoro Sagbon",
-    "code": "29/05",
+    "code": "30/24/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2439,7 +2439,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Onigbeti III IV Agbeni",
-    "code": "29/06",
+    "code": "30/24/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2447,7 +2447,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Opa Ogunniyi",
-    "code": "29/07",
+    "code": "30/24/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2455,7 +2455,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Seriki I Abosino Okin",
-    "code": "29/08",
+    "code": "30/24/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2463,7 +2463,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Seriki II Agbele",
-    "code": "29/09",
+    "code": "30/24/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2471,7 +2471,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-olorunsogo",
     "state_id": "oyo",
     "name": "Waro Apata Alaje",
-    "code": "29/10",
+    "code": "30/24/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2479,7 +2479,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Alepata",
-    "code": "30/01",
+    "code": "30/27/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2487,7 +2487,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Aare",
-    "code": "30/02",
+    "code": "30/27/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2495,7 +2495,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Bonni",
-    "code": "30/03",
+    "code": "30/27/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2503,7 +2503,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Igbope Iyeye I",
-    "code": "30/04",
+    "code": "30/27/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2511,7 +2511,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Igbope Iyeye II",
-    "code": "30/05",
+    "code": "30/27/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2519,7 +2519,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Igi Isubu",
-    "code": "30/06",
+    "code": "30/27/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2527,7 +2527,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Onibode I",
-    "code": "30/07",
+    "code": "30/27/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2535,7 +2535,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Onibode II",
-    "code": "30/08",
+    "code": "30/27/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2543,7 +2543,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Onibode III",
-    "code": "30/09",
+    "code": "30/27/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2551,7 +2551,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oorelope",
     "state_id": "oyo",
     "name": "Onigboho Alomo Okere",
-    "code": "30/10",
+    "code": "30/27/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2559,7 +2559,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire I",
-    "code": "31/01",
+    "code": "30/28/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2567,7 +2567,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire II",
-    "code": "31/02",
+    "code": "30/28/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2575,7 +2575,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire III",
-    "code": "31/03",
+    "code": "30/28/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2583,7 +2583,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire IV",
-    "code": "31/04",
+    "code": "30/28/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2591,7 +2591,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire V",
-    "code": "31/05",
+    "code": "30/28/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2599,7 +2599,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire VI",
-    "code": "31/06",
+    "code": "30/28/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2607,7 +2607,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire VII",
-    "code": "31/07",
+    "code": "30/28/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2615,7 +2615,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire VIII",
-    "code": "31/08",
+    "code": "30/28/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2623,7 +2623,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire IX",
-    "code": "31/09",
+    "code": "30/28/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2631,7 +2631,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-oriire",
     "state_id": "oyo",
     "name": "Ori Ire X",
-    "code": "31/10",
+    "code": "30/28/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2639,7 +2639,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Agbonle",
-    "code": "32/01",
+    "code": "30/31/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2647,7 +2647,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Ago Amodu I",
-    "code": "32/02",
+    "code": "30/31/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2655,7 +2655,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Ago Amodu II",
-    "code": "32/03",
+    "code": "30/31/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2663,7 +2663,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Ogbooro I",
-    "code": "32/04",
+    "code": "30/31/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2671,7 +2671,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Ogbooro II",
-    "code": "32/05",
+    "code": "30/31/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2679,7 +2679,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Oje Owode I",
-    "code": "32/06",
+    "code": "30/31/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2687,7 +2687,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Oje Owode II",
-    "code": "32/07",
+    "code": "30/31/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2695,7 +2695,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Sepeteri I",
-    "code": "32/08",
+    "code": "30/31/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2703,7 +2703,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Sepeteri II",
-    "code": "32/09",
+    "code": "30/31/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2711,7 +2711,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Sepeteri III",
-    "code": "32/10",
+    "code": "30/31/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2719,7 +2719,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-east",
     "state_id": "oyo",
     "name": "Sepeteri IV",
-    "code": "32/11",
+    "code": "30/31/11",
     "created_at": "2026-01-01"
   },
   {
@@ -2727,7 +2727,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Aganmu Kooko",
-    "code": "33/01",
+    "code": "30/32/01",
     "created_at": "2026-01-01"
   },
   {
@@ -2735,7 +2735,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Ajegunle",
-    "code": "33/02",
+    "code": "30/32/02",
     "created_at": "2026-01-01"
   },
   {
@@ -2743,7 +2743,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Bagii",
-    "code": "33/03",
+    "code": "30/32/03",
     "created_at": "2026-01-01"
   },
   {
@@ -2751,7 +2751,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Ekokan Imua",
-    "code": "33/04",
+    "code": "30/32/04",
     "created_at": "2026-01-01"
   },
   {
@@ -2759,7 +2759,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Iya",
-    "code": "33/05",
+    "code": "30/32/05",
     "created_at": "2026-01-01"
   },
   {
@@ -2767,7 +2767,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Ogidigbo Kinnikinni",
-    "code": "33/06",
+    "code": "30/32/06",
     "created_at": "2026-01-01"
   },
   {
@@ -2775,7 +2775,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Oke Oro",
-    "code": "33/07",
+    "code": "30/32/07",
     "created_at": "2026-01-01"
   },
   {
@@ -2783,7 +2783,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Okere I",
-    "code": "33/08",
+    "code": "30/32/08",
     "created_at": "2026-01-01"
   },
   {
@@ -2791,7 +2791,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Okere II",
-    "code": "33/09",
+    "code": "30/32/09",
     "created_at": "2026-01-01"
   },
   {
@@ -2799,7 +2799,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Sangote Booda Baabo Ilua",
-    "code": "33/10",
+    "code": "30/32/10",
     "created_at": "2026-01-01"
   },
   {
@@ -2807,7 +2807,7 @@ export const ALL_OYO_WARDS: Ward[] = [
     "lga_id": "lga-saki-west",
     "state_id": "oyo",
     "name": "Sepeteri Bapon",
-    "code": "33/11",
+    "code": "30/32/11",
     "created_at": "2026-01-01"
   }
 ];

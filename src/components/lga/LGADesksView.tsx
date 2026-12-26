@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
-import { OYO_LGAS, OYO_SENATORIAL_DISTRICTS, LGAStatusRow } from '@/data/oyo-data';
+import { DEFAULT_LGA, OYO_LGAS, OYO_SENATORIAL_DISTRICTS, LGAStatusRow } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
 import { IconMapPin, IconSearch, IconX, IconCheck, IconEye, IconShield, IconLock, IconChevronDown, IconChevronUp } from '@/components/common/Icons';
@@ -20,7 +20,7 @@ export function LGADesksView({
   const { results, pollingUnits, candidatesMap } = useElectionData();
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
   const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
-  const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || OYO_LGAS[0];
+  const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || DEFAULT_LGA;
 
   const [selectedDistrict, setSelectedDistrict] = useState<string>('all');
   const [searchLga, setSearchLga] = useState<string>('');

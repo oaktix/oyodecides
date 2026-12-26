@@ -245,7 +245,15 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         if (storedParties) setParties(JSON.parse(storedParties));
 
         const storedLgaStatuses = localStorage.getItem(STORAGE_KEYS.LGA_STATUSES);
-        if (storedLgaStatuses) setLgaStatuses(JSON.parse(storedLgaStatuses));
+        if (storedLgaStatuses) {
+          // Browsers may hold LGA codes from before they were aligned with INEC
+          setLgaStatuses(
+            (JSON.parse(storedLgaStatuses) as LGAStatusRow[]).map((row) => ({
+              ...row,
+              lga: OYO_LGAS.find((l) => l.id === row.lga.id) ?? row.lga,
+            })),
+          );
+        }
 
         const storedResults = localStorage.getItem(STORAGE_KEYS.RESULTS);
         if (storedResults) setResults(JSON.parse(storedResults));

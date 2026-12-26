@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { isUsablePhone } from '@/lib/phone';
+import { readSpreadsheet } from '@/lib/spreadsheet';
 import {
   LGA_ELECTION_IDS,
   getSubmissionWindow,
@@ -16,7 +17,28 @@ interface ImportReport {
   added: number;
   replaced: number;
   errors: Array<{ line: number; message: string }>;
+  placements: Array<{ code: string; place: string; people: number }>;
 }
+
+type UploadKind = 'agents' | 'reviewers';
+
+// The example phone numbers are placeholders the server refuses, so a leftover row is never saved
+const UPLOADS: Array<{ kind: UploadKind; title: string; columns: string; note: string; template: string }> = [
+  {
+    kind: 'agents',
+    title: 'Upload agents',
+    columns: 'pu_code, name, phone',
+    note: 'You can upload again at any time; an agent in the file replaces the one already on that polling unit.',
+    template: 'pu_code,name,phone\n30/06/01/001,Example Agent,08030000000\n',
+  },
+  {
+    kind: 'reviewers',
+    title: 'Upload reviewers',
+    columns: 'lga, name, phone',
+    note: 'Write the LGA name, e.g. Saki East, or All for every LGA. An LGA can have several reviewers. A phone number that is already a reviewer is updated.',
+    template: 'lga,name,phone\nSaki East,Example Reviewer,08030000000\n',
+  },
+];
 
 interface PhotoLogEntry {
   at: string;
@@ -50,7 +72,7 @@ export function AgentRosterPanel() {
   const { users, modes, setModes, refreshUsers, refreshResults } = useElectionData();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ text: string; isError: boolean } | null>(null);
-  const [csv, setCsv] = useState<{ name: string; text: string; report: ImportReport } | null>(null);
+  const [upload, setUpload] = useState<{ kind: UploadKind; name: string; text: string; report: ImportReport } | null>(null);
 
   const [photos, setPhotos] = useState<PhotoLogEntry[]>([]);
   useEffect(() => {
@@ -116,21 +138,30 @@ export function AgentRosterPanel() {
     refreshResults();
   };
 
-  const chooseFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+  const chooseFile = async (kind: UploadKind, e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     e.target.value = '';
     if (!file) return;
-    const text = await file.text();
-    const report = await post('/api/agents/import', { csv: text, dryRun: true });
-    setCsv(report ? { name: file.name, text, report } : null);
+    setUpload(null);
+    setMessage(null);
+    let text: string;
+    try {
+      text = await readSpreadsheet(file);
+    } catch {
+      setMessage({ text: `${file.name} could not be read. Use a CSV, XLS or XLSX file without a password.`, isError: true });
+      return;
+    }
+    const report = await post('/api/agents/import', { kind, csv: text, dryRun: true });
+    if (report) setUpload({ kind, name: file.name, text, report });
   };
 
   const confirmImport = async () => {
-    if (!csv) return;
-    const report: ImportReport | null = await post('/api/agents/import', { csv: csv.text, dryRun: false });
+    if (!upload) return;
+    const { kind, text } = upload;
+    const report: ImportReport | null = await post('/api/agents/import', { kind, csv: text, dryRun: false });
     if (!report) return;
-    setMessage({ text: `${report.valid.toLocaleString()} agents saved.`, isError: false });
-    setCsv(null);
+    setMessage({ text: `${report.valid.toLocaleString()} ${kind} saved.`, isError: false });
+    setUpload(null);
     refreshUsers();
   };
 
@@ -214,43 +245,57 @@ export function AgentRosterPanel() {
         </div>
       )}
 
-      <div className="card" style={CARD}>
-        <h3 style={HEADING}>Upload agents</h3>
-        <p style={NOTE}>
-          CSV file with the columns <strong>pu_code, name, phone</strong>. You can upload again at any time; an agent in the
-          file replaces the one already on that polling unit. In Excel, format the phone column as Text first.
-        </p>
-        <div className="flex items-center gap-3 flex-wrap" style={{ marginTop: 14 }}>
-          <label className="btn btn-primary" style={{ cursor: busy ? 'wait' : 'pointer' }}>
-            {busy ? 'Working...' : 'Choose CSV file'}
-            <input type="file" accept=".csv,.tsv,.txt,text/csv" onChange={chooseFile} disabled={busy} style={{ display: 'none' }} />
-          </label>
-          <a className="btn btn-secondary" download="agents-template.csv" href={`data:text/csv,${encodeURIComponent('pu_code,name,phone\n30/06/01/001,Example Agent,08031234567\n')}`}>
-            Download template
-          </a>
-        </div>
-
-        {csv && (
-          <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }}>
-            <div style={{ fontSize: '14px', fontWeight: 700 }}>
-              {csv.name}: {csv.report.valid.toLocaleString()} ready ({csv.report.added.toLocaleString()} new, {csv.report.replaced.toLocaleString()} updated), {csv.report.errors.length.toLocaleString()} with problems
-            </div>
-            {csv.report.errors.length > 0 && (
-              <ul style={{ maxHeight: 220, overflowY: 'auto', margin: '10px 0', paddingLeft: 18, fontSize: '12.5px', color: '#B91C1C' }}>
-                {csv.report.errors.map((e) => (
-                  <li key={`${e.line}-${e.message}`}>Line {e.line}: {e.message}</li>
-                ))}
-              </ul>
-            )}
-            <div className="flex items-center gap-3" style={{ marginTop: 12 }}>
-              <button type="button" className="btn btn-primary" disabled={busy || csv.report.valid === 0} onClick={confirmImport}>
-                Save {csv.report.valid.toLocaleString()} agents
-              </button>
-              <button type="button" className="btn btn-secondary" onClick={() => setCsv(null)}>Cancel</button>
-            </div>
+      {UPLOADS.map(({ kind, title, columns, note, template }) => (
+        <div key={kind} className="card" style={CARD}>
+          <h3 style={HEADING}>{title}</h3>
+          <p style={NOTE}>
+            CSV or Excel file (.csv, .xls, .xlsx) with the columns <strong>{columns}</strong>. {note} In Excel, only the
+            first sheet with data is read.
+          </p>
+          <div className="flex items-center gap-3 flex-wrap" style={{ marginTop: 14 }}>
+            <label className="btn btn-primary" style={{ cursor: busy ? 'wait' : 'pointer' }}>
+              {busy ? 'Working...' : 'Choose file'}
+              <input type="file" accept=".csv,.tsv,.txt,.xls,.xlsx" onChange={(e) => chooseFile(kind, e)} disabled={busy} style={{ display: 'none' }} />
+            </label>
+            <a className="btn btn-secondary" download={`${kind}-template.csv`} href={`data:text/csv,${encodeURIComponent(template)}`}>
+              Download template
+            </a>
           </div>
-        )}
-      </div>
+
+          {upload?.kind === kind && (
+            <div style={{ marginTop: 16, paddingTop: 16, borderTop: '1px solid var(--border-subtle)' }}>
+              <div style={{ fontSize: '14px', fontWeight: 700 }}>
+                {upload.name}: {upload.report.valid.toLocaleString()} ready ({upload.report.added.toLocaleString()} new, {upload.report.replaced.toLocaleString()} updated), {upload.report.errors.length.toLocaleString()} with problems
+              </div>
+              {upload.report.placements.length > 0 && (
+                <>
+                  <p style={NOTE}>Check that these are the right places before you save:</p>
+                  <ul style={{ maxHeight: 220, overflowY: 'auto', margin: '10px 0', paddingLeft: 18, fontSize: '12.5px' }}>
+                    {upload.report.placements.map((p) => (
+                      <li key={p.code}>
+                        <span className="font-mono">{p.code}</span> <strong>{p.place}</strong>: {p.people.toLocaleString()}
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {upload.report.errors.length > 0 && (
+                <ul style={{ maxHeight: 220, overflowY: 'auto', margin: '10px 0', paddingLeft: 18, fontSize: '12.5px', color: '#B91C1C' }}>
+                  {upload.report.errors.map((e) => (
+                    <li key={`${e.line}-${e.message}`}>Line {e.line}: {e.message}</li>
+                  ))}
+                </ul>
+              )}
+              <div className="flex items-center gap-3" style={{ marginTop: 12 }}>
+                <button type="button" className="btn btn-primary" disabled={busy || upload.report.valid === 0} onClick={confirmImport}>
+                  Save {upload.report.valid.toLocaleString()} {kind}
+                </button>
+                <button type="button" className="btn btn-secondary" onClick={() => setUpload(null)}>Cancel</button>
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
 
       <div className="card" style={CARD}>
         <h3 style={HEADING}>WhatsApp photo check</h3>

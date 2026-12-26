@@ -3,7 +3,7 @@
 import React, { useState, useId } from 'react';
 import { createPortal } from 'react-dom';
 import { Result, UserRole } from '@/types';
-import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { DEFAULT_LGA, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { GOVERNORSHIP_ELECTION_ID, getElectionForLga, normalizeElectionId } from '@/lib/results/active-election';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
@@ -118,13 +118,13 @@ export function ReviewDeskView({
 
   // Manual Result Entry modal state (for results reported manually, with optional/deferred Form EC8A)
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
-  const [manualLgaId, setManualLgaId] = useState<string>(assignedLgaId || OYO_LGAS[0].id);
+  const [manualLgaId, setManualLgaId] = useState<string>(assignedLgaId || DEFAULT_LGA.id);
   const [manualWardId, setManualWardId] = useState<string>(() => {
-    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || OYO_LGAS[0].id));
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || DEFAULT_LGA.id));
     return firstWard?.id || OYO_WARDS[0].id;
   });
   const [manualPuId, setManualPuId] = useState<string>(() => {
-    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || OYO_LGAS[0].id));
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || DEFAULT_LGA.id));
     const firstPu = OYO_POLLING_UNITS.find((p) => p.ward_id === firstWard?.id);
     return firstPu?.id || OYO_POLLING_UNITS[0].id;
   });

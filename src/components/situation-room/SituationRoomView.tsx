@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { LGA, Ward, PollingUnit, Result } from '@/types';
 import {
+  DEFAULT_LGA,
   OYO_LGAS,
   OYO_WARDS,
   OYO_POLLING_UNITS,
@@ -72,7 +73,7 @@ export function SituationRoomView({
 
   // 3. Collation Hierarchy State (Lookalike at each tier)
   const [activeLevel, setActiveLevel] = useState<CollationLevel>(initialLevel);
-  const [selectedLga, setSelectedLga] = useState<LGA>(OYO_LGAS[0]); // default Ibadan North
+  const [selectedLga, setSelectedLga] = useState<LGA>(DEFAULT_LGA);
   const [selectedWard, setSelectedWard] = useState<Ward>(OYO_WARDS[0]);
   const [selectedPu, setSelectedPu] = useState<PollingUnit>(OYO_POLLING_UNITS[0]);
 

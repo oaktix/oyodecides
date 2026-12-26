@@ -2305,7 +2305,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                                 }}
                               >
                                 <IconLock size={11} />
-                                {assignedLga ? assignedLga.name : 'Ibadan North'} ({assignedLga?.code || 'OY/01'})
+                                {assignedLga ? assignedLga.name : 'Ibadan North'} ({assignedLga?.code || '30/06'})
                               </span>
                             </div>
                           ) : (
