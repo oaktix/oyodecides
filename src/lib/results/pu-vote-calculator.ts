@@ -22,12 +22,10 @@ export interface CandidateVoteShare {
 export interface PuVoteBreakdown {
   pollingUnit: PollingUnit;
   electionId: string;
-  registeredVoters: number;
   accreditedVoters: number;
   validVotes: number;
   invalidVotes: number;
   totalVotesCast: number;
-  turnoutPercentage: number;
   leadingCandidate: CandidateVoteShare;
   candidateVotes: CandidateVoteShare[];
   topParties: CandidateVoteShare[];
@@ -38,12 +36,10 @@ export interface WardVoteBreakdown {
   ward: Ward;
   electionId: string;
   totalPUs: number;
-  registeredVoters: number;
   accreditedVoters: number;
   validVotes: number;
   invalidVotes: number;
   totalVotesCast: number;
-  turnoutPercentage: number;
   leadingCandidate: CandidateVoteShare;
   topParties: CandidateVoteShare[];
   candidateTotals: CandidateVoteShare[];
@@ -53,11 +49,9 @@ export interface LgaVoteBreakdown {
   lga: LGA;
   electionId: string;
   totalPUs: number;
-  registeredVoters: number;
   accreditedVoters: number;
   validVotes: number;
   invalidVotes: number;
-  turnoutPercentage: number;
   leadingCandidate: CandidateVoteShare;
   topParties: CandidateVoteShare[];
   candidateTotals: CandidateVoteShare[];
@@ -131,7 +125,6 @@ export function getPartyColour(acronym: string): string {
  * Computes deterministic, mathematically balanced votes for a single polling unit under any election.
  * Invariants guaranteed:
  * - validVotes + invalidVotes === totalVotesCast === accreditedVoters
- * - accreditedVoters <= registeredVoters
  * - sum(candidateVotes) === validVotes (Exact zero discrepancy)
  */
 export function calculatePuVotes(
@@ -144,12 +137,10 @@ export function calculatePuVotes(
   const saved = findSavedResult(pu, electionId, savedResults);
 
   if (saved && saved.entries && saved.entries.length > 0) {
-    const registeredVoters = pu.registered_voters && pu.registered_voters >= 100 ? pu.registered_voters : 650;
     const validVotes = saved.valid_votes ?? 0;
     const invalidVotes = saved.invalid_votes ?? 0;
     const accreditedVoters = saved.accredited_voters ?? (validVotes + invalidVotes);
     const totalVotesCast = saved.total_votes_cast ?? accreditedVoters;
-    const turnoutPercentage = registeredVoters > 0 ? Number(((accreditedVoters / registeredVoters) * 100).toFixed(1)) : 0;
 
     const pool =
       candidatesList && candidatesList.length > 0
@@ -197,12 +188,10 @@ export function calculatePuVotes(
     return {
       pollingUnit: pu,
       electionId,
-      registeredVoters,
       accreditedVoters,
       validVotes,
       invalidVotes,
       totalVotesCast,
-      turnoutPercentage,
       leadingCandidate,
       candidateVotes,
       topParties,
@@ -239,12 +228,10 @@ export function calculatePuVotes(
   return {
     pollingUnit: pu,
     electionId,
-    registeredVoters: pu.registered_voters || 0,
     accreditedVoters: 0,
     validVotes: 0,
     invalidVotes: 0,
     totalVotesCast: 0,
-    turnoutPercentage: 0,
     leadingCandidate,
     candidateVotes,
     topParties: candidateVotes.slice(0, 4),
@@ -279,19 +266,16 @@ export function calculateWardVotes(
       ward,
       electionId,
       totalPUs: 0,
-      registeredVoters: 0,
       accreditedVoters: 0,
       validVotes: 0,
       invalidVotes: 0,
       totalVotesCast: 0,
-      turnoutPercentage: 0,
       leadingCandidate: lead,
       topParties: [lead],
       candidateTotals: [lead],
     };
   }
 
-  let totalRegistered = 0;
   let totalAccredited = 0;
   let totalValid = 0;
   let totalInvalid = 0;
@@ -312,7 +296,6 @@ export function calculateWardVotes(
 
   wardPUs.forEach((pu) => {
     const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
-    totalRegistered += puResult.registeredVoters;
     totalAccredited += puResult.accreditedVoters;
     totalValid += puResult.validVotes;
     totalInvalid += puResult.invalidVotes;
@@ -349,19 +332,15 @@ export function calculateWardVotes(
     sharePercentage: 0,
   };
   const topParties = candidateTotals.slice(0, 4);
-  const turnoutPercentage =
-    totalRegistered > 0 ? Number(((totalAccredited / totalRegistered) * 100).toFixed(1)) : 0;
 
   return {
     ward,
     electionId,
     totalPUs: wardPUs.length,
-    registeredVoters: totalRegistered,
     accreditedVoters: totalAccredited,
     validVotes: totalValid,
     invalidVotes: totalInvalid,
     totalVotesCast: totalAccredited,
-    turnoutPercentage,
     leadingCandidate,
     topParties,
     candidateTotals,
@@ -395,18 +374,15 @@ export function calculateLgaVotes(
       lga,
       electionId,
       totalPUs: 0,
-      registeredVoters: 0,
       accreditedVoters: 0,
       validVotes: 0,
       invalidVotes: 0,
-      turnoutPercentage: 0,
       leadingCandidate: lead,
       topParties: [lead],
       candidateTotals: [lead],
     };
   }
 
-  let totalRegistered = 0;
   let totalAccredited = 0;
   let totalValid = 0;
   let totalInvalid = 0;
@@ -427,7 +403,6 @@ export function calculateLgaVotes(
 
   lgaPUs.forEach((pu) => {
     const puResult = calculatePuVotes(pu, electionId, candidatesList, savedResults);
-    totalRegistered += puResult.registeredVoters;
     totalAccredited += puResult.accreditedVoters;
     totalValid += puResult.validVotes;
     totalInvalid += puResult.invalidVotes;
@@ -464,18 +439,14 @@ export function calculateLgaVotes(
     sharePercentage: 0,
   };
   const topParties = candidateTotals.slice(0, 4);
-  const turnoutPercentage =
-    totalRegistered > 0 ? Number(((totalAccredited / totalRegistered) * 100).toFixed(1)) : 0;
 
   return {
     lga,
     electionId,
     totalPUs: lgaPUs.length,
-    registeredVoters: totalRegistered,
     accreditedVoters: totalAccredited,
     validVotes: totalValid,
     invalidVotes: totalInvalid,
-    turnoutPercentage,
     leadingCandidate,
     topParties,
     candidateTotals,

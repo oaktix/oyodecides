@@ -231,7 +231,7 @@ export function PollingUnitInspectionModal({
             <>
               {activeTab === 'returns' && (
                 <div>
-                  {/* Four Box Voting Summary */}
+                  {/* Voting Summary */}
               <div
                 style={{
                   display: 'grid',
@@ -240,22 +240,6 @@ export function PollingUnitInspectionModal({
                   marginBottom: 24,
                 }}
               >
-                <div
-                  style={{
-                    padding: '16px 18px',
-                    borderRadius: '16px',
-                    backgroundColor: 'var(--bg-surface-raised, #F4F0E8)',
-                    border: '1px solid var(--border-subtle, #ECE6DC)',
-                  }}
-                >
-                  <div style={{ fontSize: '11px', color: 'var(--text-muted, #8C8278)', fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.02em' }}>
-                    Registered Voters
-                  </div>
-                  <div style={{ fontSize: '22px', fontWeight: 600, fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)', marginTop: 4, letterSpacing: '-0.02em' }}>
-                    {(pu?.registered_voters ?? 0).toLocaleString()}
-                  </div>
-                </div>
-
                 <div
                   style={{
                     padding: '16px 18px',

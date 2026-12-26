@@ -167,25 +167,30 @@ export async function sendSubmissionAck(
   await sendWhatsApp(to, text, { reference: `ack-${resultId}` });
 }
 
-/**
- * Notify a PU agent that their WhatsApp submission was rejected / needs clarification.
- */
-export async function sendRejectionNotice(
+/** Tells a PU agent that the Review Desk wants their result sent again. */
+export async function sendCorrectionRequest(
   to: string,
-  puName: string,
-  reason: string,
-  reviewerNotes?: string | null
-): Promise<void> {
-  const notesPart = reviewerNotes ? `\n📝 Reviewer note: ${reviewerNotes}` : '';
-
+  request: {
+    election: string;
+    pollingUnit: string;
+    reason: string;
+    notes?: string | null;
+    sentOnWhatsApp: boolean;
+    portalUrl: string;
+    training?: boolean;
+  },
+): Promise<NumaSendResult> {
+  const onPortal = `sign in at ${request.portalUrl} and open *Form EC8A Results*`;
   const text =
-    `❌ *OYO DECIDES — Clarification Required*\n\n` +
-    `Polling Unit: *${puName}*\n\n` +
-    `Reason: ${reason}${notesPart}\n\n` +
-    `Please contact your LGA coordinator or re-submit corrected figures with a clearer Form EC8A photograph.\n` +
-    `_Oyo State Governorship Election_`;
-
-  await sendWhatsApp(to, text);
+    `❌ *OYO DECIDES — Please Send Your Result Again*${request.training ? ' (training)' : ''}\n\n` +
+    `*Election:* ${request.election}\n*Polling Unit:* ${request.pollingUnit}\n\n` +
+    `*Reason:* ${request.reason}\n` +
+    (request.notes ? `*Reviewer note:* ${request.notes}\n` : '') +
+    `\nYou need to send the figures, a *new photo of Form EC8A* and a closing selfie.\n\n` +
+    (request.sentOnWhatsApp
+      ? `👉 Reply *READY* here to start, or ${onPortal}.`
+      : `👉 To send it again, ${onPortal}. Or reply *READY* to do it here on WhatsApp.`);
+  return sendWhatsApp(to, text);
 }
 
 /**

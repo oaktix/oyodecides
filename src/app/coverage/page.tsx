@@ -52,7 +52,6 @@ export default function CoveragePage() {
         total_pus: lgaPUs.length,
         covered_pus: reportingCount,
         verified_results: verifiedCount,
-        turnout_rate: votes.turnoutPercentage > 0 ? `${votes.turnoutPercentage}%` : '0.0%',
         coverage_pct: lgaPUs.length > 0 ? Number(((reportingCount / lgaPUs.length) * 100).toFixed(1)) : 0,
       };
     });

@@ -438,7 +438,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
     apcVotes: 0,
     pdpVotes: 0,
     accordVotes: 0,
-    turnout: '62.5%',
     collationStatus: '100% COLLATED & CERTIFIED',
   });
 
@@ -450,7 +449,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       apcVotes: row.apc_votes,
       pdpVotes: row.pdp_votes,
       accordVotes: row.accord_votes,
-      turnout: row.turnout_rate,
       collationStatus: row.collation_status,
     });
   };
@@ -465,7 +463,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       apc_votes: Number(lgaOverrideForm.apcVotes),
       pdp_votes: Number(lgaOverrideForm.pdpVotes),
       accord_votes: Number(lgaOverrideForm.accordVotes),
-      turnout_rate: lgaOverrideForm.turnout,
       collation_status: lgaOverrideForm.collationStatus,
       leading_candidate: `${lgaOverrideForm.leadingParty === 'APM' ? 'ADEKANMBI ABIMBOLA' : lgaOverrideForm.leadingParty === 'APC' ? 'ALLI SHARAFADEEN' : 'GBOLARUMI HAZEEM'} (${lgaOverrideForm.leadingParty})`,
     });
@@ -2073,7 +2070,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   <th style={{ textAlign: 'right' }}>APM Votes</th>
                   <th style={{ textAlign: 'right' }}>APC Votes</th>
                   <th style={{ textAlign: 'right' }}>PDP Votes</th>
-                  <th style={{ textAlign: 'right' }}>Turnout</th>
+                  <th style={{ textAlign: 'right' }}>Accredited (BVAS)</th>
                   <th>Collation Status</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -2109,7 +2106,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)', fontWeight: 650 }}>
                       {row.pdp_votes.toLocaleString()}
                     </td>
-                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{row.turnout_rate}</td>
+                    <td style={{ textAlign: 'right', fontFamily: 'var(--font-mono)' }}>{(row.accredited_voters ?? 0).toLocaleString()}</td>
                     <td>
                       <span className={`badge ${row.collation_status.includes('100%') ? 'badge-verified' : 'badge-warning'}`} style={{ fontSize: '12px' }}>
                         {row.collation_status.includes('100%') ? '100% CERTIFIED' : 'IN PROGRESS'}
@@ -3261,7 +3258,6 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                           <span style={{ fontWeight: 700, color: 'var(--color-mustard)' }}>
                             INEC Delimitation: {selectedPU.delimitation_code || selectedPU.code}
                           </span>
-                          <span>Registered Voters: {selectedPU.registered_voters || 650}</span>
                         </div>
                         <div style={{ color: 'var(--text-muted)', marginTop: 2 }}>{selectedPU.address}</div>
                       </div>

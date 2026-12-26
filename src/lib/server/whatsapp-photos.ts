@@ -59,7 +59,7 @@ export function readMedia(data: Fields, text: string): WhatsAppMedia | null {
   return { url, path, hint, fields };
 }
 
-function imageType(b: Buffer): string | null {
+export function imageType(b: Buffer): string | null {
   if (b.subarray(0, 3).toString('hex') === 'ffd8ff') return 'image/jpeg';
   if (b.subarray(0, 4).toString('hex') === '89504e47') return 'image/png';
   if (b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP') return 'image/webp';

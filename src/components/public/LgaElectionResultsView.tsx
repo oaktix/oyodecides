@@ -8,6 +8,7 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { VerificationBadge } from '@/components/public/VerificationBadge';
 import { TrainingBanner } from '@/components/common/TrainingBanner';
 import { PollingUnitInspectionModal } from '@/components/public/PollingUnitInspectionModal';
+import { DownloadResults } from '@/components/public/DownloadResults';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
 import { IconArrowLeft, IconChevronRight, IconSearch } from '@/components/common/Icons';
 import { OYO_LGAS, OYO_POLLING_UNITS, OYO_WARDS, PUBLIC_ELECTIONS } from '@/data/oyo-data';
@@ -239,6 +240,8 @@ export function LgaElectionResultsView({ electionId, lgaId }: { electionId: stri
           {election.isoDate && (
             <CountdownTimer targetDate={election.isoDate} title={`Countdown to ${election.name}`} compact />
           )}
+
+          <DownloadResults electionId={electionId} />
 
           {/* Coverage */}
           <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 16 }}>

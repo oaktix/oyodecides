@@ -17,6 +17,7 @@ import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { actorFrom, cleanEvidence, type EvidenceActor } from '@/lib/server/evidence';
 import {
   findResultById,
+  needsCorrection,
   readResultsPage,
   redactResult,
   saveResult,
@@ -107,6 +108,8 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     const { opensAt, label } = getSubmissionWindow(getElectionScope(electionId));
     if (!training && electionNow() < opensAt) return fail(`This election opens on ${label}.`, 409);
   }
+  const correcting = isAgent && input.previous_revision_id ? String(input.previous_revision_id) : null;
+  if (correcting && !input.result_sheet_url) return fail('Take a new Form EC8A photo to send a correction.', 422);
   // A form filled in before the switch was flipped must not land on the wrong side of it
   if (Boolean(input.is_training) !== training) {
     return fail(
@@ -134,15 +137,12 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
   // Totals are recalculated here rather than trusted from the browser
   const valid = [...votes.values()].reduce((sum, v) => sum + v, 0);
   const total = valid + invalid;
-  const registeredVoters = pu.registered_voters ?? 0;
   const problem =
     accredited <= 0
       ? 'BVAS accredited voters count is 0 or missing.'
-      : registeredVoters > 0 && accredited > registeredVoters
-        ? `Accredited voters (${accredited}) exceed registered voters for this polling unit (${registeredVoters}).`
-        : total !== accredited
-          ? `Total votes cast (${total}) does not equal BVAS accredited voters (${accredited}).`
-          : null;
+      : total !== accredited
+        ? `Total votes cast (${total}) does not equal BVAS accredited voters (${accredited}).`
+        : null;
 
   // Only the agent's own phone can say where the agent was
   const evidence = isAgent ? cleanEvidence(input.evidence) : null;
@@ -203,9 +203,14 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     })),
   };
 
-  const outcome = await saveResult(result, { overwrite: training || !isAgent, actor });
+  const outcome = await saveResult(result, { overwrite: training || !isAgent, correcting, actor });
   if (outcome.conflict) {
-    return fail('A result has already been submitted for this polling unit. Contact your LGA Reviewer to correct it.', 409);
+    return fail(
+      needsCorrection(outcome.conflict)
+        ? 'The Review Desk asked for a correction after this was entered. Open Form EC8A and enter it again.'
+        : 'A result has already been submitted for this polling unit. Contact your LGA Reviewer to correct it.',
+      409,
+    );
   }
   addIncomingResults([outcome.saved]);
   if (!isAgent) await logActivity(account, 'Entered or corrected a result', { lgaId: pu.lga_id, subject: pu.name, training });

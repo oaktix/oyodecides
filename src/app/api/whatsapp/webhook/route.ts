@@ -31,7 +31,7 @@ import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { getSubmissionStatus, type ElectionConfig } from '@/lib/results/active-election';
 import { phoneKey as toPhoneKey } from '@/lib/phone';
 import { findAccountByPhone, findPollingUnitByCode, puById } from '@/lib/server/accounts';
-import { recordCheckIn } from '@/lib/server/check-ins';
+import { CHECKLIST_ITEMS, getCheckIn, recordCheckIn } from '@/lib/server/check-ins';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { raiseSos } from '@/lib/server/field-alerts';
 import { getStoredResult, needsCorrection, saveResult } from '@/lib/server/results-repo';
@@ -57,8 +57,13 @@ type WhatsAppStep = WhatsAppAiStep;
 interface WhatsAppSession {
   phone: string;
   step: WhatsAppStep;
-  /** Practice session: the agent types a PU code and the result is not counted */
+  /** Practice session: the result is not counted */
   training: boolean;
+  /** The phone number decides the polling unit. Otherwise a trainee types a PU code. */
+  puKnown?: boolean;
+  startedAt?: string;
+  /** ID of the result a reviewer asked to be sent again */
+  correctionOf?: string;
   history?: AiChatTurn[];
   morningSelfieUrl?: string;
   checklistConfirmedAt?: string;
@@ -246,8 +251,11 @@ function isElectionMessage(messageText: string, hasMedia: boolean, triggerCodewo
   return false;
 }
 
+const resultsTemplate = (puKnown?: boolean) =>
+  `RESULTS\n${puKnown ? '' : 'PU: 30-01-01-001\n'}BVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`;
+
 async function sendResultsInstructionsAndTemplate(senderPhone: string, session: WhatsAppSession) {
-  const known = !session.training;
+  const known = session.puKnown;
   await sendWhatsApp(
     senderPhone,
     `✅ *Checklist Confirmed — Ready for Result Submission*\n\n` +
@@ -257,10 +265,24 @@ async function sendResultsInstructionsAndTemplate(senderPhone: string, session: 
     `*Step 4:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
     `*Step 5:* Finally, send your *closing verification selfie* to lock and submit.`,
   );
+  await sendWhatsApp(senderPhone, resultsTemplate(known));
+}
 
-  await sendWhatsApp(
-    senderPhone,
-    `RESULTS\n${known ? '' : 'PU: 30-01-01-001\n'}BVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`,
+/** What to tell an agent whose polling unit already has a result, however it was sent. */
+function alreadySubmittedNotice(result: Result, agentId: string, puLabel: string): string {
+  const channel =
+    result.agent_id !== agentId ? 'your LGA Reviewer' : result.source === 'WHATSAPP' ? 'WhatsApp' : 'the web portal';
+  const time = new Date(result.server_received_at).toLocaleString('en-GB', {
+    timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+  });
+  return (
+    `🔒 *OYO DECIDES — Result Already Submitted*\n\n` +
+    `The result for ${puLabel} was received through *${channel}* on ${time}, so it cannot be sent again.\n\n` +
+    `*Total Votes:* ${result.total_votes_cast} (BVAS: ${result.accredited_voters})\n` +
+    `*Reference ID:* \`${result.id}\`\n\n` +
+    (result.is_training
+      ? `This was *training*. Reply *PRACTISE* to practise again.`
+      : `You can see it at ${PORTAL_URL}. If it is wrong, contact your LGA Supervisor.`)
   );
 }
 
@@ -380,15 +402,18 @@ export async function POST(req: NextRequest) {
   const notStarted = () =>
     NextResponse.json({ received: true, skipped: true, reason: 'no_trigger_codeword' });
 
+  const found = await findAccountByPhone(senderPhone);
+  const agent = found?.role === 'FIELD_AGENT' ? found : null;
+
   // ── GATE: Ignore all unrelated messages unless session is active or codeword is used ──
-  if (!existingSession && !hasTriggerCodeword) return notStarted();
+  // Agents are checked further down, because one asked for a correction can simply reply
+  if (!existingSession && !hasTriggerCodeword && !agent) return notStarted();
   if (lid && !numberHidden) await rememberLid(lid, senderPhone);
 
   // ── WHO IS THIS, AND WHAT CAN THEY SUBMIT TODAY? ───────────────────────────
-  // Live: the phone number decides the polling unit. Training: anyone can practise by PU code.
-  const [modes, found] = await Promise.all([getElectionModes(), findAccountByPhone(senderPhone)]);
+  // An agent's phone number decides the polling unit. In training, anyone else can practise by PU code.
+  const modes = await getElectionModes();
   const now = electionNow();
-  const agent = found?.role === 'FIELD_AGENT' ? found : null;
   const agentPu = agent ? puById.get(agent.assigned_polling_unit_id ?? '') : undefined;
   const status = agentPu
     ? getSubmissionStatus(agentPu.lga_id, modes, true, now)
@@ -409,46 +434,97 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'not_open', reason: status.reason });
   }
 
-  const live = status && !status.training && agentPu ? { status, pu: agentPu } : null;
+  const own = status && agent && agentPu ? { status, agent, pu: agentPu } : null;
+  const official = Boolean(own && !own.status.training);
   // What a new session starts with
-  const context = live
+  const context = own
     ? {
-        training: false,
-        election: { electionId: live.status.electionId, electionType: live.status.electionType },
-        puId: live.pu.id,
-        puName: live.pu.name,
-        puCode: live.pu.delimitation_code || live.pu.code || live.pu.id,
-        lgaId: live.pu.lga_id,
-        lgaName: OYO_LGAS.find((l) => l.id === live.pu.lga_id)?.name ?? 'Oyo State',
+        training: own.status.training,
+        puKnown: true,
+        election: { electionId: own.status.electionId, electionType: own.status.electionType },
+        puId: own.pu.id,
+        puName: own.pu.name,
+        puCode: own.pu.delimitation_code || own.pu.code || own.pu.id,
+        lgaId: own.pu.lga_id,
+        lgaName: OYO_LGAS.find((l) => l.id === own.pu.lga_id)?.name ?? 'Oyo State',
       }
     : { training: true };
+  const nowIso = new Date().toISOString();
+  const practiceWord = own ? 'PRACTISE' : triggerCodeword;
+
+  // What this polling unit has already sent, on WhatsApp or the web portal
+  const inStore = own ? await getStoredResult(own.status.electionId, own.pu.id, own.status.training) : null;
+  const stored = inStore && (official || inStore.agent_id === own?.agent.id) ? inStore : null;
+  const correction = stored && needsCorrection(stored) ? stored : null;
+  const wantsPractice = !official && !correction && /^\W*practi[sc]e\b/i.test(messageText);
+  const canStart = hasTriggerCodeword || Boolean(correction) || Boolean(own && wantsPractice);
+  if (!existingSession && !canStart) return notStarted();
 
   // A session belongs to one election, mode and polling unit. If any of them has changed
   // since (new election day, training switched to live, agent reassigned), start again.
   if (existingSession) {
-    const sameContext = live
-      ? existingSession.training === false &&
-        existingSession.election?.electionId === live.status.electionId &&
-        existingSession.puId === live.pu.id
-      : existingSession.training === true;
-    if (!sameContext) existingSession = null;
-    if (!existingSession && !hasTriggerCodeword) return notStarted();
+    const sameContext = own
+      ? existingSession.training === own.status.training &&
+        existingSession.election?.electionId === own.status.electionId &&
+        existingSession.puId === own.pu.id
+      : existingSession.training === true && !existingSession.puKnown;
+    // Locked, but the result has since been removed or the trainee wants another go
+    const reopened = existingSession.step === 'LOCKED' && (own ? !stored : hasTriggerCodeword || wantsPractice);
+    if (!sameContext || reopened) existingSession = null;
+    if (!existingSession && !canStart) return notStarted();
   }
 
-  // A reviewer asked for a correction: reopen the results step for this polling unit
-  if (existingSession?.step === 'LOCKED' && live) {
-    const stored = await getStoredResult(live.status.electionId, live.pu.id, false);
-    if (stored && needsCorrection(stored)) {
-      existingSession = { ...existingSession, step: 'AWAITING_RESULTS', votes: undefined, ec8aUrl: undefined };
+  // ── ALREADY SUBMITTED: checked on every message, whichever channel was used ──
+  if (own && stored && !correction) {
+    const practising =
+      !official &&
+      (wantsPractice ||
+        (existingSession !== null &&
+          existingSession.step !== 'LOCKED' &&
+          (existingSession.startedAt ?? '') >= stored.server_received_at));
+    if (!practising) {
+      if (!hasTriggerCodeword && !media && !/\bRESULTS?\b|\bPU\s*:|\bBVAS\b|\bREADY\b/i.test(messageText)) {
+        return NextResponse.json({ received: true, skipped: true, reason: 'already_submitted_chat' });
+      }
+      if (existingSession && existingSession.step !== 'LOCKED') {
+        await saveSession(phoneKey, { ...existingSession, step: 'LOCKED', resultId: stored.id, updatedAt: nowIso });
+      }
+      await sendWhatsApp(senderPhone, alreadySubmittedNotice(stored, own.agent.id, `*${context.puName}* (${context.puCode})`));
+      return NextResponse.json({ received: true, action: 'already_submitted' });
     }
+    if (wantsPractice) existingSession = null;
   }
-  // Practice can be repeated as often as needed
-  if (existingSession?.step === 'LOCKED' && existingSession.training && hasTriggerCodeword) {
-    existingSession = null;
+
+  // ── CORRECTION: a reviewer wants the figures, a new Form EC8A photo and a closing selfie ──
+  if (own && correction && (existingSession?.correctionOf !== correction.id || existingSession.step === 'LOCKED')) {
+    existingSession = {
+      phone: senderPhone,
+      ...context,
+      step: 'AWAITING_RESULTS',
+      correctionOf: correction.id,
+      startedAt: nowIso,
+      morningSelfieUrl: correction.morning_selfie_url ?? undefined,
+      updatedAt: nowIso,
+    };
+    await saveSession(phoneKey, existingSession);
+    const sentFigures = /\bRESULTS?\b/i.test(messageText) && /\bBVAS\s*:/i.test(messageText);
+    if (!sentFigures) {
+      await sendWhatsApp(
+        senderPhone,
+        `🔁 *OYO DECIDES — Send Your Result Again*${correction.is_training ? ' (training)' : ''}\n\n` +
+          `*Polling Unit:* ${context.puName} (${context.puCode})\n` +
+          `*Reason:* ${correction.discrepancy_explanation || 'The Review Desk asked for a correction'}\n` +
+          (correction.reviewer_notes ? `*Reviewer note:* ${correction.reviewer_notes}\n` : '') +
+          `\n*1.* Copy the template below and send the correct figures.\n` +
+          `*2.* Send a *new photo of Form EC8A*.\n*3.* Send a closing selfie.`,
+      );
+      await sendWhatsApp(senderPhone, resultsTemplate(true));
+      return NextResponse.json({ received: true, action: 'correction_started' });
+    }
   }
 
   // ── ORDINARY MESSAGE FILTER: Ignore personal chat during an active session ──
-  if (existingSession && existingSession.step !== 'LOCKED' && !isElectionMessage(messageText, Boolean(media), triggerCodeword)) {
+  if (existingSession && existingSession.step !== 'LOCKED' && !wantsPractice && !isElectionMessage(messageText, Boolean(media), triggerCodeword)) {
     return NextResponse.json({
       received: true,
       skipped: true,
@@ -470,7 +546,7 @@ export async function POST(req: NextRequest) {
       `🔒 *OYO DECIDES — Communication Line Closed*\n\n` +
       `Your submission for *${existingSession.puName}* (${existingSession.puCode}) has already been finalized and locked (Ref: \`${existingSession.resultId}\`).\n\n` +
       (existingSession.training
-        ? `This was a *training* submission. Send *${triggerCodeword}* to practise again.`
+        ? `This was a *training* submission. Send *${practiceWord}* to practise again.`
         : `You can no longer message this number to change results. Contact your LGA Supervisor if an official audit is required.`),
     );
     return NextResponse.json({ received: true, action: 'locked_rejected' });
@@ -479,7 +555,7 @@ export async function POST(req: NextRequest) {
   // Stores the attached photo and returns its address. If it is not a photo, or cannot be
   // opened, tells the agent and returns null so the conversation stays on the same step.
   const acceptPhoto = async (what: string, folder: string, alternative = ''): Promise<string | null> => {
-    const outcome = await storeWhatsAppPhoto(media!, folder, { logSuccess: !live });
+    const outcome = await storeWhatsAppPhoto(media!, folder, { logSuccess: !official });
     if ('url' in outcome) return outcome.url;
     await sendWhatsApp(
       senderPhone,
@@ -492,28 +568,65 @@ export async function POST(req: NextRequest) {
   };
   const photoRejected = () => NextResponse.json({ received: true, action: 'photo_rejected' });
   const checkIn = async (update: Parameters<typeof recordCheckIn>[1]) => {
-    if (agent) await recordCheckIn(agent.id, update).catch((err) => console.error('[WhatsApp Webhook] Check-in:', err));
+    if (!agent) return null;
+    return recordCheckIn(agent.id, update).catch((err) => {
+      console.error('[WhatsApp Webhook] Check-in:', err);
+      return null;
+    });
   };
+  const heading =
+    (own ? `📍 *${own.agent.name}* — ${context.puName} (${context.puCode}), ${context.lgaName}\n\n` : '') +
+    (official ? '' : `🎓 *TRAINING MODE* — practice only, results are not counted.\n\n`);
+
+  // ── CARRY OVER: skip what the agent has already done today on the web portal ──
+  const step = existingSession?.step ?? 'AWAITING_MORNING_SELFIE';
+  if (own && (step === 'AWAITING_MORNING_SELFIE' || step === 'AWAITING_CHECKLIST')) {
+    const today = await getCheckIn(own.agent.id);
+    const selfie = existingSession?.morningSelfieUrl ?? today.selfie_url;
+    const checklistDone = (today.checklist_done ?? 0) >= CHECKLIST_ITEMS;
+    const next: WhatsAppStep = !selfie ? 'AWAITING_MORNING_SELFIE' : checklistDone ? 'AWAITING_RESULTS' : 'AWAITING_CHECKLIST';
+    if (next !== step) {
+      const session: WhatsAppSession = {
+        startedAt: nowIso,
+        ...existingSession,
+        phone: senderPhone,
+        ...context,
+        step: next,
+        morningSelfieUrl: selfie,
+        checklistConfirmedAt: checklistDone ? nowIso : undefined,
+        updatedAt: nowIso,
+      };
+      await saveSession(phoneKey, session);
+      if (checklistDone) {
+        await sendWhatsApp(senderPhone, `${heading}✅ Your *morning selfie* and *station checklist* are already recorded for today.`);
+        await sendResultsInstructionsAndTemplate(senderPhone, session);
+      } else {
+        await sendWhatsApp(senderPhone, `${heading}✅ Your *morning selfie* is already recorded for today.\n\n${CHECKLIST_TEXT}`);
+      }
+      return NextResponse.json({ received: true, action: 'progress_carried_over', step: next });
+    }
+  }
 
   // ── STEP 1: NO SESSION OR AWAITING MORNING ATTENDANCE SELFIE ────────────────
   if (!existingSession || existingSession.step === 'AWAITING_MORNING_SELFIE') {
     if (media) {
-      const selfieUrl = await acceptPhoto('morning selfie', 'oyo_agent_selfies');
-      if (!selfieUrl) return photoRejected();
-      await checkIn({ selfie_url: selfieUrl });
-      await saveSession(phoneKey, {
+      const sentSelfie = await acceptPhoto('morning selfie', 'oyo_agent_selfies');
+      if (!sentSelfie) return photoRejected();
+      const today = await checkIn({ selfie_url: sentSelfie });
+      const checklistDone = (today?.checklist_done ?? 0) >= CHECKLIST_ITEMS;
+      const session: WhatsAppSession = {
         phone: senderPhone,
         ...context,
-        step: 'AWAITING_CHECKLIST',
-        morningSelfieUrl: selfieUrl,
+        startedAt: existingSession?.startedAt ?? nowIso,
+        step: checklistDone ? 'AWAITING_RESULTS' : 'AWAITING_CHECKLIST',
+        morningSelfieUrl: today?.selfie_url ?? sentSelfie,
         history: appendHistory(existingSession?.history, '[Morning Selfie Photo]', 'Morning selfie verified; sent checklist.'),
         updatedAt: new Date().toISOString(),
-      });
+      };
+      await saveSession(phoneKey, session);
 
-      await sendWhatsApp(
-        senderPhone,
-        `✅ *Morning Attendance Selfie Verified*\n\n${CHECKLIST_TEXT}`,
-      );
+      if (checklistDone) await sendResultsInstructionsAndTemplate(senderPhone, session);
+      else await sendWhatsApp(senderPhone, `✅ *Morning Attendance Selfie Verified*\n\n${CHECKLIST_TEXT}`);
       return NextResponse.json({ received: true, action: 'morning_selfie_verified' });
     }
 
@@ -525,9 +638,6 @@ export async function POST(req: NextRequest) {
         })
       : null;
 
-    const heading = live
-      ? `📍 *${agent?.name}* — ${context.puName} (${context.puCode}), ${context.lgaName}\n\n`
-      : `🎓 *TRAINING MODE* — practice only, results are not counted.\n\n`;
     const reply =
       heading +
       (ai?.replyText ||
@@ -538,6 +648,7 @@ export async function POST(req: NextRequest) {
     await saveSession(phoneKey, {
       phone: senderPhone,
       ...context,
+      startedAt: existingSession?.startedAt ?? nowIso,
       step: 'AWAITING_MORNING_SELFIE',
       history: appendHistory(existingSession?.history, messageText, reply),
       updatedAt: new Date().toISOString(),
@@ -568,7 +679,7 @@ export async function POST(req: NextRequest) {
         updatedAt: new Date().toISOString(),
       });
 
-      await checkIn({ checklist_done: 6 });
+      await checkIn({ checklist_done: CHECKLIST_ITEMS });
       await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
       return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
     }
@@ -585,6 +696,14 @@ export async function POST(req: NextRequest) {
 
   // ── STEP 4: AWAITING FORM EC8A PHOTO (Skippable if not ready) ────────────────
   if (existingSession.step === 'AWAITING_EC8A') {
+    const mustSendForm = Boolean(existingSession.correctionOf);
+    if (!media && mustSendForm) {
+      await sendWhatsApp(
+        senderPhone,
+        `📸 *New Form EC8A Photo Required*\n\nThe Review Desk needs a *new, clear photo of Form EC8A* for *${existingSession.puName}*. This step cannot be skipped in a correction.`,
+      );
+      return NextResponse.json({ received: true, action: 'correction_needs_ec8a' });
+    }
     if (!media) {
       const quickSkip = /\b(skip|later|no ec8a|not ready|dont have|don't have|without ec8a)\b/i.test(messageText);
       const ai =
@@ -632,7 +751,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ received: true, action: 'awaiting_ec8a_reminder', ai: Boolean(ai) });
     }
 
-    const ec8aUrl = await acceptPhoto('Form EC8A photo', 'oyo_election_monitor', ' Or reply *SKIP* and your Reviewer can add it later.');
+    const ec8aUrl = await acceptPhoto('Form EC8A photo', 'oyo_election_monitor', mustSendForm ? '' : ' Or reply *SKIP* and your Reviewer can add it later.');
     if (!ec8aUrl) return photoRejected();
     await saveSession(phoneKey, {
       ...existingSession,
@@ -693,7 +812,7 @@ export async function POST(req: NextRequest) {
       (!practice || (practice.open && practice.training && practice.electionId === activeElection.electionId));
     if (!stillValid) {
       const reply = `ℹ️ *OYO DECIDES* — This practice session has ended because the election mode changed. It was not submitted.\n\nSend *${triggerCodeword}* to start again.`;
-      await saveSession(phoneKey, { phone: senderPhone, ...context, step: 'AWAITING_MORNING_SELFIE', updatedAt: new Date().toISOString() });
+      await saveSession(phoneKey, { phone: senderPhone, ...context, startedAt: nowIso, step: 'AWAITING_MORNING_SELFIE', updatedAt: nowIso });
       await sendWhatsApp(senderPhone, reply);
       return NextResponse.json({ received: true, action: 'mode_changed' });
     }
@@ -760,7 +879,7 @@ export async function POST(req: NextRequest) {
       polling_unit_id: existingSession.puId || '',
       assignment_id: `whatsapp-assignment-${existingSession.puId}`,
       source: 'WHATSAPP' as ResultSource,
-      agent_phone: senderPhone,
+      agent_phone: agent?.phone ?? senderPhone,
       accredited_voters: bvas,
       total_votes_cast: totalVotesCast,
       valid_votes: validVotes,
@@ -805,7 +924,10 @@ export async function POST(req: NextRequest) {
 
     let outcome;
     try {
-      outcome = await saveResult(resultRecord, { overwrite: existingSession.training });
+      outcome = await saveResult(resultRecord, {
+        overwrite: existingSession.training,
+        correcting: existingSession.correctionOf,
+      });
     } catch (dbErr) {
       console.error('[WhatsApp Webhook] Could not save result:', dbErr);
       await sendWhatsApp(
@@ -823,7 +945,9 @@ export async function POST(req: NextRequest) {
       });
       await sendWhatsApp(
         senderPhone,
-        `🔒 *OYO DECIDES* — A result has already been submitted for *${existingSession.puName}* (${existingSession.puCode}), so this one was not recorded. Please contact your LGA Supervisor if it needs correcting.`,
+        needsCorrection(outcome.conflict)
+          ? `⚠️ *OYO DECIDES* — The Review Desk asked for a correction, so this one was not recorded. Reply *READY* to send it again.`
+          : alreadySubmittedNotice(outcome.conflict, agentId, `*${existingSession.puName}* (${existingSession.puCode})`),
       );
       return NextResponse.json({ received: true, action: 'already_submitted' });
     }
@@ -849,8 +973,8 @@ export async function POST(req: NextRequest) {
       `*Total Votes:* ${totalVotesCast} (BVAS: ${bvas})\n\n` +
       `Your Morning Selfie, Checklist, Results, Form EC8A photo, and Closing Verification Selfie have been received and routed to your LGA Reviewer.\n\n` +
       (existingSession.training
-        ? `Send *${triggerCodeword}* to practise again.`
-        : `🔒 *This communication line is now closed for this election.* You can no longer message this number to change results.`),
+        ? `Send *${practiceWord}* to practise again.`
+        : `🔒 *This communication line is now closed for this election.* You can no longer message this number to change results.\n\nYou can see this result at ${PORTAL_URL}.`),
     );
 
     return NextResponse.json({
@@ -865,7 +989,7 @@ export async function POST(req: NextRequest) {
   // ── STEP 3: AWAITING RESULTS FIRST (Structured OR Conversational AI) ─────────
   const isStructuredSubmission =
     /\bRESULTS?\b/i.test(messageText) &&
-    (live ? /\bBVAS\s*:/i.test(messageText) : /\bPU\s*:/i.test(messageText));
+    (own ? /\bBVAS\s*:/i.test(messageText) : /\bPU\s*:/i.test(messageText));
   let parsed: ParsedSubmission | null = isStructuredSubmission ? parseSubmissionText(messageText) : null;
 
   if (!isStructuredSubmission) {
@@ -874,14 +998,14 @@ export async function POST(req: NextRequest) {
           step: 'AWAITING_RESULTS',
           messageText,
           history: existingSession.history,
-          ...(live ? { puName: context.puName, puCode: context.puCode, lgaName: context.lgaName, puKnown: true } : {}),
+          ...(own ? { puName: context.puName, puCode: context.puCode, lgaName: context.lgaName, puKnown: true } : {}),
         })
       : null;
 
     if (
       ai?.intent === 'SUBMIT_RESULTS' &&
       ai.extractedSubmission &&
-      (live || ai.extractedSubmission.puCode) &&
+      (own || ai.extractedSubmission.puCode) &&
       Array.isArray(ai.extractedSubmission.votes) &&
       ai.extractedSubmission.votes.length > 0
     ) {
@@ -907,15 +1031,15 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  if (parsed && live) {
+  if (parsed && own) {
     // The phone number already identifies the polling unit; a different code is a mistake
-    const typed = parsed.puCode ? findPollingUnitByCode(parsed.puCode) : live.pu;
-    if (typed?.id !== live.pu.id) {
+    const typed = parsed.puCode ? findPollingUnitByCode(parsed.puCode) : own.pu;
+    if (typed?.id !== own.pu.id) {
       const reply = `❌ *OYO DECIDES* — This phone number is assigned to *${context.puName}* (${context.puCode}), so you can only submit for that polling unit.\n\nPlease re-send your results without the PU line.`;
       await sendWhatsApp(senderPhone, reply);
       return NextResponse.json({ received: true, action: 'wrong_pu' });
     }
-    parsed = { ...parsed, puCode: context.puCode ?? live.pu.id };
+    parsed = { ...parsed, puCode: context.puCode ?? own.pu.id };
   }
 
   if (!parsed || !parsed.puCode) {
@@ -940,7 +1064,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'missing_votes' });
   }
 
-  const matchedPu: PollingUnit | undefined = live?.pu ?? findPollingUnitByCode(parsed.puCode);
+  const matchedPu: PollingUnit | undefined = own?.pu ?? findPollingUnitByCode(parsed.puCode);
 
   if (!matchedPu) {
     const reply =
@@ -958,8 +1082,8 @@ export async function POST(req: NextRequest) {
   const matchedLga = OYO_LGAS.find((l) => l.id === matchedPu.lga_id);
 
   // The election follows the polling unit's LGA. Practice stops where a live election is open.
-  const current = live?.status ?? getSubmissionStatus(matchedPu.lga_id, modes, false, now);
-  if (!current.open || (!live && !current.training)) {
+  const current = own?.status ?? getSubmissionStatus(matchedPu.lga_id, modes, false, now);
+  if (!current.open || (!own && !current.training)) {
     await sendWhatsApp(senderPhone, `⛔ *OYO DECIDES* — ${current.message}`);
     return NextResponse.json({ received: true, action: 'practice_not_available', lga: matchedLga?.name });
   }
@@ -1018,7 +1142,7 @@ export async function POST(req: NextRequest) {
     `*Valid Votes:* ${validVotes} | *Rejected:* ${invalidVotes}\n` +
     `*Total Cast:* ${totalVotesCast} / *BVAS:* ${bvas}\n\n` +
     `📸 *Step 4 — Send Form EC8A Photo:*\n` +
-    `Please reply now with a clear *photo of your stamped Form EC8A* sheet (or reply *SKIP* if it is not ready yet).`;
+    `Please reply now with a clear *photo of your stamped Form EC8A* sheet${existingSession.correctionOf ? '. A new photo is required for a correction.' : ' (or reply *SKIP* if it is not ready yet).'}`;
 
   await saveSession(phoneKey, {
     ...existingSession,

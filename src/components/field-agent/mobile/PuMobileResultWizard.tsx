@@ -460,7 +460,7 @@ export function PuMobileResultWizard({
         >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#B91C1C', fontWeight: 800, fontSize: '13.5px' }}>
             <IconAlertOctagon size={18} />
-            <span>CLARIFICATION REQUIRED BY REVIEW DESK</span>
+            <span>THE REVIEW DESK ASKED YOU TO SEND THIS AGAIN</span>
           </div>
           <div style={{ fontSize: '12.5px', color: '#7F1D1D', marginTop: 4 }}>
             <strong>Reason:</strong> {rejectionNotice.reason}
@@ -471,7 +471,7 @@ export function PuMobileResultWizard({
             </div>
           )}
           <div style={{ marginTop: 10, fontSize: '11.5px', color: '#7F1D1D', background: '#FFF1F2', padding: '6px 10px', borderRadius: 6 }}>
-            <strong>Action:</strong> Correct the figures above and resubmit. Your return will be sent back to the Review Desk as a linked revision.
+            <strong>What to do:</strong> Take a new Form EC8A photo and a new closing selfie, enter the figures again, then send. Your first result is kept on record.
           </div>
         </div>
       )}
@@ -843,9 +843,6 @@ export function PuMobileResultWizard({
                 <label style={{ fontSize: '13px', fontWeight: 800, color: 'var(--text-primary)' }}>
                   1. Accredited Voters (BVAS Machine Total)
                 </label>
-                <span className="font-mono" style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
-                  Reg: {activePu.registered_voters || 650}
-                </span>
               </div>
               <input
                 type="tel"

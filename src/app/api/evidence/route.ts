@@ -3,6 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import type { PhotoEvidence } from '@/lib/evidence/types';
 import type { Result } from '@/types';
 import { coversLga, puById } from '@/lib/server/accounts';
+import { streamOf } from '@/lib/server/download';
 import { getElectionModes } from '@/lib/server/election-modes';
 import { actorFrom, logEvidence, photoSubject, readEvidence, type EvidenceRow } from '@/lib/server/evidence';
 import { readOriginal } from '@/lib/server/original-photos';
@@ -88,20 +89,6 @@ export async function GET(req: NextRequest) {
 
 const imageType = (mime: string) =>
   ['image/jpeg', 'image/png', 'image/webp', 'image/heic', 'image/heif'].includes(mime) ? mime : 'application/octet-stream';
-
-/** Streamed because a response sent in one piece has a small size limit on Vercel. */
-function streamOf(chunks: Iterable<Buffer> | AsyncIterable<Buffer>): ReadableStream<Uint8Array> {
-  const source = (async function* () {
-    yield* chunks;
-  })();
-  return new ReadableStream({
-    async pull(controller) {
-      const { value, done } = await source.next();
-      if (done) controller.close();
-      else controller.enqueue(new Uint8Array(value));
-    },
-  });
-}
 
 async function* packFiles(result: Result, history: EvidenceRow[], photos: Awaited<ReturnType<typeof photosOf>>) {
   const sums: string[] = [];

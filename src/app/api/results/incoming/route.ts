@@ -18,7 +18,6 @@ export interface IncomingPUResultPayload {
   ward_name: string;
   lga_code?: string;
   lga_name: string;
-  registered_voters?: number;
   accredited_voters?: number;
   valid_votes?: number;
   invalid_votes?: number;
@@ -75,7 +74,6 @@ export async function POST(req: NextRequest) {
       const invalidVotes = item.invalid_votes !== undefined ? Number(item.invalid_votes) : 0;
       const totalVotesCast = item.total_votes_cast !== undefined ? Number(item.total_votes_cast) : (validVotes + invalidVotes);
       const accreditedVoters = item.accredited_voters !== undefined ? Number(item.accredited_voters) : totalVotesCast;
-      const registeredVoters = item.registered_voters !== undefined ? Number(item.registered_voters) : Math.max(accreditedVoters * 1.5, 750);
 
       // Check for discrepancies
       const mathMismatch = (validVotes + invalidVotes !== totalVotesCast) || (calculatedValid !== validVotes);
@@ -258,7 +256,6 @@ export async function GET() {
       lga_name: 'Ibadan North',
       lga_code: '14',
       election_type: 'GOVERNORSHIP',
-      registered_voters: 750,
       accredited_voters: 486,
       valid_votes: 470,
       invalid_votes: 16,

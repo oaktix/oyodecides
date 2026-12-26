@@ -70,7 +70,6 @@ export function LGADesksView({
         emergencies_count: 0,
         results_received: lgaResults.length,
         verified_results: verifiedCount,
-        turnout_rate: votes.turnoutPercentage > 0 ? `${votes.turnoutPercentage}%` : '0.0%',
         status: deskStatus,
         leading_party: (votes.validVotes > 0 && votes.leadingCandidate ? votes.leadingCandidate.partyAcronym : 'AWAITING') as any,
         leading_candidate: (votes.validVotes > 0 && votes.leadingCandidate) ? votes.leadingCandidate.candidateName : 'Awaiting returns',
@@ -81,7 +80,6 @@ export function LGADesksView({
         lp_votes: getVotesForParty('LP'),
         total_valid_votes: votes.validVotes,
         rejected_votes: votes.invalidVotes,
-        registered_voters: votes.registeredVoters,
         accredited_voters: votes.accreditedVoters,
         collation_status: reportingCount > 0 ? `${reportingCount} Returns Received` : 'AWAITING RETURNS',
       };
@@ -405,7 +403,7 @@ export function LGADesksView({
                 <th style={{ textAlign: 'right' }}>PU Coverage</th>
                 <th style={{ textAlign: 'right' }}>Active Field Agents</th>
                 <th style={{ textAlign: 'right' }}>Verified Results</th>
-                <th style={{ textAlign: 'right' }}>Turnout Est.</th>
+                <th style={{ textAlign: 'right' }}>Accredited (BVAS)</th>
                 <th>Status</th>
                 <th style={{ textAlign: 'right' }}>Action</th>
               </tr>
@@ -440,7 +438,7 @@ export function LGADesksView({
                       <div className="font-mono text-muted" style={{ fontSize: '12px' }}>of {row.results_received} received</div>
                     </td>
                     <td style={{ textAlign: 'right' }} className="font-mono">
-                      {row.turnout_rate}
+                      {row.accredited_voters.toLocaleString()}
                     </td>
                     <td>
                       <span
@@ -557,8 +555,8 @@ export function LGADesksView({
                       <span className="accordion-detail-value font-mono">{row.verified_results} / {row.results_received} Received</span>
                     </div>
                     <div className="accordion-detail-item">
-                      <span className="accordion-detail-label">Est. Turnout</span>
-                      <span className="accordion-detail-value font-mono">{row.turnout_rate}</span>
+                      <span className="accordion-detail-label">Accredited (BVAS)</span>
+                      <span className="accordion-detail-value font-mono">{row.accredited_voters.toLocaleString()}</span>
                     </div>
                   </div>
 
@@ -665,8 +663,8 @@ export function LGADesksView({
                   <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.results_received}</div>
                 </div>
                 <div style={{ padding: '14px 16px', background: '#FAF8F2', border: '1px solid #ECE6DC', borderRadius: '16px' }}>
-                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Estimated Turnout</div>
-                  <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.turnout_rate}</div>
+                  <div style={{ fontSize: '12px', color: 'var(--text-secondary)', textTransform: 'uppercase', fontWeight: 600 }}>Accredited (BVAS)</div>
+                  <div className="font-mono" style={{ fontSize: '20px', fontWeight: 600, marginTop: 4, color: 'var(--text-primary)' }}>{selectedLgaDetail.accredited_voters.toLocaleString()}</div>
                 </div>
               </div>
 

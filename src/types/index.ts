@@ -302,7 +302,6 @@ export interface PollingUnit {
   address: string | null;
   latitude: number | null;
   longitude: number | null;
-  registered_voters: number | null;
   is_active: boolean;
   created_at: string;
   updated_at: string;
@@ -632,6 +631,13 @@ export interface Result {
   entries?: ResultEntry[];
   agent?: Profile;
   polling_unit?: PollingUnit;
+}
+
+/** An agent's attendance for one day (WAT), shared by the portal and WhatsApp */
+export interface AgentCheckIn {
+  date: string;
+  selfie_url?: string;
+  checklist_done?: number;
 }
 
 export interface ResultEntry {

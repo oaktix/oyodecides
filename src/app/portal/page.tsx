@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { UserRole } from '@/types';
+import type { AgentCheckIn, Result, UserRole } from '@/types';
 import { DemoAccount, OYO_LGAS } from '@/data/oyo-data';
 import { getSubmissionStatus, type ElectionModes, type SubmissionStatus } from '@/lib/results/active-election';
 import { isStateSupervisor } from '@/lib/roles';
@@ -18,6 +18,7 @@ import { ReviewerAgentManagementView } from '@/components/reviewer/ReviewerAgent
 import { ReviewerCorrectionsView } from '@/components/reviewer/ReviewerCorrectionsView';
 import { DiscrepancyWorkspaceView } from '@/components/discrepancies/DiscrepancyWorkspaceView';
 import { AdminView } from '@/components/admin/AdminView';
+import { ReportsView } from '@/components/reports/ReportsView';
 import { IncidentsView } from '@/components/incidents/IncidentsView';
 import { FieldAgentApp } from '@/components/field-agent/FieldAgentApp';
 import {
@@ -56,6 +57,9 @@ interface SignedIn {
   submission?: SubmissionStatus;
   supervisor?: { name: string; phone: string } | null;
   modes?: ElectionModes;
+  /** What this agent has already done, on the portal or WhatsApp */
+  checkIn?: AgentCheckIn;
+  result?: Result | null;
   /** Server clock minus phone clock, in milliseconds */
   clockOffset?: number;
 }
@@ -213,6 +217,8 @@ export default function SituationRoomPortal() {
         return 'Evidence Review Queue';
       case 'discrepancies':
         return 'Discrepancy Workspace';
+      case 'reports':
+        return 'Reports & Downloads';
       case 'evidence':
         return 'Certified Returns';
       case 'agent-management':
@@ -339,6 +345,10 @@ export default function SituationRoomPortal() {
 
   // Render view based on role and tab with strict capability boundary checks
   const renderView = () => {
+    const isStatewideStaff =
+      currentRole === 'SUPER_ADMIN' || currentRole === 'OWNER' || isStateSupervisor(currentDemoAccount);
+    if (activeTab === 'reports' && isStatewideStaff) return <ReportsView />;
+
     // 1. Field Agent: Polling Unit Console
     if (currentRole === 'FIELD_AGENT') {
       return (
@@ -348,6 +358,8 @@ export default function SituationRoomPortal() {
           currentAgent={currentDemoAccount!}
           submission={signedIn!.submission!}
           supervisor={signedIn?.supervisor}
+          checkIn={signedIn?.checkIn}
+          serverResult={signedIn?.result}
         />
       );
     }

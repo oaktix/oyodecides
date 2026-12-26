@@ -193,7 +193,6 @@ export interface LGAStatusRow {
   emergencies_count: number;
   results_received: number;
   verified_results: number;
-  turnout_rate: string;
   status: 'OPTIMAL' | 'ATTENTION' | 'CRITICAL';
   leading_party: 'APM' | 'APC' | 'PDP' | 'A';
   leading_candidate: string;
@@ -204,7 +203,6 @@ export interface LGAStatusRow {
   lp_votes: number;
   total_valid_votes: number;
   rejected_votes: number;
-  registered_voters: number;
   accredited_voters: number;
   collation_status: string;
 }
@@ -220,7 +218,6 @@ export const MOCK_LGA_STATUS_ROWS: LGAStatusRow[] = OYO_LGAS.map((lga) => {
     emergencies_count: 0,
     results_received: 0,
     verified_results: 0,
-    turnout_rate: '0.0%',
     status: 'OPTIMAL' as const,
     leading_party: 'AWAITING' as any,
     leading_candidate: 'Awaiting returns',
@@ -231,7 +228,6 @@ export const MOCK_LGA_STATUS_ROWS: LGAStatusRow[] = OYO_LGAS.map((lga) => {
     lp_votes: 0,
     total_valid_votes: 0,
     rejected_votes: 0,
-    registered_voters: 0,
     accredited_voters: 0,
     collation_status: 'AWAITING RETURNS',
   };
@@ -495,7 +491,7 @@ export const VERIFICATION_STAGES: VerificationStage[] = [
     leadIcon: 'IconShield',
     actor: 'Automated Verification Engine',
     description: 'The platform independently computes whether the mathematical formula holds true across every submitted entry.',
-    technicalRule: 'Formula rule: Valid Votes + Rejected Votes = Total Votes Cast <= Accredited Voters <= Registered Voters. Any violation flags an automatic discrepancy.',
+    technicalRule: 'Formula rule: Valid Votes + Rejected Votes = Total Votes Cast <= Accredited Voters (BVAS). Any violation flags an automatic discrepancy.',
     transparencyArtifact: 'Automated arithmetic pass/fail check log attached to record.',
   },
   {

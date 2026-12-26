@@ -10,6 +10,7 @@ import {
   findSettingsByField,
   getSetting,
   insertSetting,
+  listSettings,
   pageSettings,
   setSetting,
 } from './settings-store';
@@ -22,6 +23,14 @@ const PAGE_SIZE = 500;
 const prefixFor = (electionId: string, training: boolean) => `result:${training ? 'T' : 'L'}:${electionId}:`;
 const keyFor = (r: Result) =>
   prefixFor(normalizeElectionId(r.election_id), Boolean(r.is_training)) + r.polling_unit_id;
+
+/** What the keys and evidence subjects of an election's results start with, before the polling unit ID. */
+export const subjectPrefix = prefixFor;
+
+/** Every result whose polling unit ID starts with `unitPrefix`. */
+export async function listResults(electionId: string, training: boolean, unitPrefix: string): Promise<Result[]> {
+  return (await listSettings<Result>(prefixFor(electionId, training) + unitPrefix)).map((row) => row.value);
+}
 
 /** Names a polling unit's result, across all its corrections, in the evidence log. */
 export const resultSubject = keyFor;
@@ -79,12 +88,17 @@ export const needsCorrection = (r: Result) =>
   r.status === 'CLARIFICATION_REQUIRED' || r.status === 'REJECTED';
 
 /**
- * Stores a polling unit's result. A live result can only be sent once unless a reviewer
- * asked for a correction or `overwrite` is set. Resending the same submission is harmless.
+ * Stores a polling unit's result. A live result can only be sent once unless a reviewer asked for
+ * a correction or `overwrite` is set. A correction must name the result it corrects, so one that
+ * waited on a phone since before the request is not taken for it. Resending is harmless.
  */
 export async function saveResult(
   input: Result,
-  { overwrite = false, actor = null }: { overwrite?: boolean; actor?: EvidenceActor | null } = {},
+  { overwrite = false, correcting = null, actor = null }: {
+    overwrite?: boolean;
+    correcting?: string | null;
+    actor?: EvidenceActor | null;
+  } = {},
 ): Promise<{ saved: Result; conflict?: undefined } | { conflict: Result }> {
   const result = slim(input);
   const key = keyFor(result);
@@ -99,7 +113,7 @@ export async function saveResult(
     existing = await getSetting<Result>(key); // someone else got there first
   }
   if (existing?.idempotency_key === result.idempotency_key) return { saved: existing };
-  if (existing && !overwrite && !needsCorrection(existing)) {
+  if (existing && !overwrite && !(needsCorrection(existing) && correcting === existing.id)) {
     await logEvidence('RESULT_REFUSED_DUPLICATE', key, by, { result });
     return { conflict: existing };
   }

@@ -366,7 +366,6 @@ export const SupabaseDataService = {
         address: p.address || p.name,
         latitude: p.latitude || 7.4,
         longitude: p.longitude || 3.9,
-        registered_voters: p.registered_voters || 650,
         is_active: p.is_active ?? true,
         created_at: p.created_at || '2026-01-01',
         updated_at: p.updated_at || '2026-01-01',
@@ -394,14 +393,12 @@ export const SupabaseDataService = {
   // ============================================================
   // CLARIFICATION WORKFLOW
   // ============================================================
-  /** Returns an error message, or null when the request was saved. */
+  /** `error` if the request was not saved; `alertProblem` if it was, but the agent got no WhatsApp alert. */
   async requestClarification(params: {
     resultId: string;
     reason: string;
     notes?: string | null;
-    agentPhone?: string | null;
-    puName?: string | null;
-  }): Promise<string | null> {
+  }): Promise<{ error: string | null; alertProblem: string | null }> {
     const { error } = await updateResultOnServer(params.resultId, {
       status: 'CLARIFICATION_REQUIRED',
       has_mathematical_discrepancy: true,
@@ -409,19 +406,18 @@ export const SupabaseDataService = {
       reviewer_notes: params.notes ?? null,
       clarification_requested_at: new Date().toISOString(),
     });
-    if (error) return error;
+    if (error) return { error, alertProblem: null };
 
-    if (params.agentPhone) {
-      await fetch('/api/whatsapp/notify', {
+    let alertProblem: string | null = null;
+    try {
+      const res = await fetch('/api/whatsapp/notify', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          phone: params.agentPhone,
-          puName: params.puName || 'Polling Unit',
-          reason: params.reason,
-          reviewerNotes: params.notes ?? null,
-        }),
-      }).catch((err) => console.warn('[requestClarification] WhatsApp notify failed:', err));
+        body: JSON.stringify({ resultId: params.resultId }),
+      });
+      if (!res.ok) alertProblem = (await res.json().catch(() => null))?.error || 'The WhatsApp alert was not sent. Please call the agent.';
+    } catch {
+      alertProblem = 'The WhatsApp alert was not sent. Please call the agent.';
     }
 
     // Escalate to the supervisor if the agent has not responded after 10 minutes
@@ -431,6 +427,6 @@ export const SupabaseDataService = {
         clarification_escalated_to: 'supervisor',
       });
     }, 10 * 60 * 1000);
-    return null;
+    return { error: null, alertProblem };
   },
 };

@@ -182,7 +182,6 @@ export function SituationRoomView({
   };
 
   // Aggregated Statewide / District Totals (Level 1 - EC8D)
-  let stateTotalRegistered = 0;
   let stateTotalAccredited = 0;
   let stateTotalVotesCast = 0;
   let stateTotalPUs = 0;
@@ -192,7 +191,6 @@ export function SituationRoomView({
   lgaBreakdowns.forEach((lb) => {
     const lgaVotesCast = lb.validVotes + lb.invalidVotes;
     const lgaReporting = getLgaReportingPUs(lb.lga.id, lb.totalPUs);
-    stateTotalRegistered += lb.registeredVoters;
     stateTotalAccredited += lb.accreditedVoters;
     stateTotalVotesCast += lgaVotesCast;
     stateTotalPUs += lb.totalPUs;
@@ -462,10 +460,7 @@ export function SituationRoomView({
                   {stateTotalVotesCast.toLocaleString()}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
-                  Registered Voters: <strong>{stateTotalRegistered.toLocaleString()}</strong> • Turnout:{' '}
-                  <strong>
-                    {stateTotalRegistered > 0 ? ((stateTotalAccredited / stateTotalRegistered) * 100).toFixed(1) : '0.0'}%
-                  </strong>
+                  Accredited Voters (BVAS): <strong>{stateTotalAccredited.toLocaleString()}</strong>
                 </div>
               </div>
               <div
@@ -877,8 +872,7 @@ export function SituationRoomView({
                   {((activeLgaBreakdown.validVotes + activeLgaBreakdown.invalidVotes) || 0).toLocaleString()}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
-                  Registered Voters: <strong>{activeLgaBreakdown.registeredVoters.toLocaleString()}</strong> • Turnout:{' '}
-                  <strong>{activeLgaBreakdown.turnoutPercentage}%</strong>
+                  Accredited Voters (BVAS): <strong>{activeLgaBreakdown.accreditedVoters.toLocaleString()}</strong>
                 </div>
               </div>
               <div
@@ -1204,8 +1198,7 @@ export function SituationRoomView({
                   {activeWardBreakdown.totalVotesCast.toLocaleString()}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
-                  Registered: <strong>{activeWardBreakdown.registeredVoters.toLocaleString()}</strong> • Turnout:{' '}
-                  <strong>{activeWardBreakdown.turnoutPercentage}%</strong>
+                  Accredited Voters (BVAS): <strong>{activeWardBreakdown.accreditedVoters.toLocaleString()}</strong>
                 </div>
               </div>
               <div
@@ -1497,9 +1490,7 @@ export function SituationRoomView({
                   {activePuBreakdown.totalVotesCast.toLocaleString()}
                 </div>
                 <div style={{ fontSize: 12, color: 'var(--text-secondary)', marginTop: 8 }}>
-                  Accredited (BVAS): <strong>{activePuBreakdown.accreditedVoters}</strong> • Registered:{' '}
-                  <strong>{activePuBreakdown.registeredVoters}</strong> • Turnout:{' '}
-                  <strong>{activePuBreakdown.turnoutPercentage}%</strong>
+                  Accredited Voters (BVAS): <strong>{activePuBreakdown.accreditedVoters.toLocaleString()}</strong>
                 </div>
               </div>
               <div

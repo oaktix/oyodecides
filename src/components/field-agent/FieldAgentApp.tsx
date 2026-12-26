@@ -1,8 +1,9 @@
 'use client';
 
-import React, { useState, useEffect, useSyncExternalStore } from 'react';
+import React, { useCallback, useState, useEffect, useSyncExternalStore } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  AgentCheckIn,
   FieldAlert,
   PollingUnit,
   Result
@@ -10,7 +11,7 @@ import {
 import { DemoAccount, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { enqueueSubmission } from '@/lib/offline/db';
+import { enqueueSubmission, getPendingSubmissions, removeQueueItem, type QueuedItem } from '@/lib/offline/db';
 import { resultBelongsToElection, type SubmissionStatus } from '@/lib/results/active-election';
 import { checkClock, locationState, onLocationChange, takeStamp, watchLocation, type LocationState } from '@/lib/evidence/geo';
 import { sendOriginals } from '@/lib/evidence/photos';
@@ -56,6 +57,7 @@ import {
 
 import { CameraUpload } from '@/components/common/CameraUpload';
 import { PuMobileResultWizard, PuSubmissionReceipt } from './mobile/PuMobileResultWizard';
+import { SubmittedResultCard } from './SubmittedResultCard';
 
 type AgentViewTab = 'workspace' | 'results' | 'history';
 
@@ -66,6 +68,9 @@ interface FieldAgentAppProps {
   /** The election open to this agent now, decided by the server */
   submission: SubmissionStatus;
   supervisor?: { name: string; phone: string } | null;
+  /** What this agent has already done, on the portal or WhatsApp */
+  checkIn?: AgentCheckIn;
+  serverResult?: Result | null;
   externalTab?: AgentViewTab;
 }
 
@@ -87,6 +92,8 @@ function AgentConsole({
   currentAgent,
   submission,
   supervisor,
+  checkIn,
+  serverResult,
   activePu,
 }: FieldAgentAppProps & { activePu: PollingUnit }) {
   const { isOnline, pendingCount, failedItems, syncNow, isSyncing, refreshQueueStats, waitingOriginals } = useConnectivity();
@@ -103,7 +110,16 @@ function AgentConsole({
 
   // This polling unit's own return for the open election, and any correction asked for
   const ownResult = submission.open
-    ? results.find((r) => r.polling_unit_id === activePu.id && resultBelongsToElection(r, submission.electionId))
+    ? [serverResult, ...results]
+        .filter(
+          (r): r is Result =>
+            r?.polling_unit_id === activePu.id &&
+            resultBelongsToElection(r, submission.electionId) &&
+            Boolean(r.is_training) === submission.training &&
+            // Several trainees can share a polling unit
+            (!submission.training || r.agent_id === currentAgent.id),
+        )
+        .reduce<Result | undefined>((newest, r) => (newest && newest.updated_at >= r.updated_at ? newest : r), undefined)
     : undefined;
   const rejectionNotice =
     ownResult?.status === 'CLARIFICATION_REQUIRED' || ownResult?.status === 'REJECTED'
@@ -112,7 +128,27 @@ function AgentConsole({
           notes: ownResult.reviewer_notes ?? undefined,
         }
       : null;
-  const alreadySubmitted = submission.open && !submission.training && Boolean(ownResult) && !rejectionNotice;
+  const correctionOf = (rejectionNotice && ownResult?.id) || null;
+  const [practising, setPractising] = useState(false);
+
+  // A result saved on this phone and not refused is as good as sent: it must not be entered twice
+  const [queue, setQueue] = useState<QueuedItem[]>([]);
+  useEffect(() => {
+    getPendingSubmissions().then(setQueue).catch(() => {});
+  }, [pendingCount, failedItems]);
+  const waitingResult = queue
+    .filter((item) => item.type === 'RESULT' && !item.refused)
+    .map((item) => item.payload as Partial<Result>)
+    .find(
+      (r) =>
+        submission.open &&
+        r.polling_unit_id === activePu.id &&
+        r.election_id === submission.electionId &&
+        Boolean(r.is_training) === submission.training &&
+        // Entered before the Review Desk asked for a correction: the server will refuse it
+        (!correctionOf || r.previous_revision_id === correctionOf),
+    );
+  const lockedResult = practising ? undefined : waitingResult ?? (rejectionNotice ? undefined : ownResult);
 
   // Interactive Station Readiness Checklist state (unchecked by default; persisted per agent)
   const checklistStorageKey = `oyo_readiness_checklist_v3_${currentAgent.id}_${new Date().toISOString().slice(0, 10)}`;
@@ -132,8 +168,10 @@ function AgentConsole({
   });
 
   const isChecklistComplete = readinessChecklist.every((c) => c.ok);
+  const isFormOpen = isChecklistComplete || Boolean(lockedResult) || Boolean(rejectionNotice);
 
   const toggleChecklistItem = (id: string) => {
+    if (isChecklistComplete) return; // recorded for the day, here and on WhatsApp
     setReadinessChecklist((prev) => {
       const updated = prev.map((item) =>
         item.id === id ? { ...item, ok: !item.ok } : item
@@ -173,10 +211,11 @@ function AgentConsole({
   useEffect(() => {
     const handleQueueSynced = () => {
       setLocalSubmissions((prev) => prev.map((s) => ({ ...s, status: 'SYNCED' })));
+      refreshResults(); // shows the sent result as locked
     };
     window.addEventListener('QUEUE_SYNCED', handleQueueSynced);
     return () => window.removeEventListener('QUEUE_SYNCED', handleQueueSynced);
-  }, []);
+  }, [refreshResults]);
 
   const handleManualSync = async () => {
     try {
@@ -229,12 +268,6 @@ function AgentConsole({
     }
   }, [externalTab]);
 
-  // Open the results form when the Review Desk asks for a correction
-  const hasCorrection = Boolean(rejectionNotice);
-  useEffect(() => {
-    if (hasCorrection) setActiveTab('results');
-  }, [hasCorrection]);
-
   // Dual-Selfie State (Task 18) - Clean initial uncaptured state
   const morningStorageKey = `oyo_morning_selfie_${currentAgent.id}_${new Date().toISOString().slice(0, 10)}`;
   const [morningSelfieUrl, setMorningSelfieUrl] = useState<string | null>(null);
@@ -280,6 +313,23 @@ function AgentConsole({
     }
   }, [morningStorageKey]);
 
+  // Take over what was already done today, for example on WhatsApp. The first selfie of the day counts.
+  const applyCheckIn = useCallback((done: AgentCheckIn | undefined) => {
+    if (done?.date !== new Date(Date.now() + 60 * 60 * 1000).toISOString().slice(0, 10)) return;
+    if (done.selfie_url) {
+      setMorningSelfieUrl(done.selfie_url);
+      setMorningSelfieTaken(true);
+      setShowMorningSelfieModal(false);
+      try { localStorage.setItem(morningStorageKey, done.selfie_url); } catch { /* storage full */ }
+    }
+    if ((done.checklist_done ?? 0) >= DEFAULT_READINESS_CHECKLIST.length) {
+      const complete = DEFAULT_READINESS_CHECKLIST.map((item) => ({ ...item, ok: true }));
+      setReadinessChecklist((prev) => (prev.every((item) => item.ok) ? prev : complete));
+      try { localStorage.setItem(checklistStorageKey, JSON.stringify(complete)); } catch { /* storage full */ }
+    }
+  }, [morningStorageKey, checklistStorageKey]);
+  useEffect(() => applyCheckIn(checkIn), [applyCheckIn, checkIn]);
+
   // Tell staff about the selfie, checklist and battery: on every change, when back online,
   // and every 5 minutes so the roster shows who is still connected
   const checklistDone = readinessChecklist.filter((c) => c.ok).length;
@@ -298,11 +348,12 @@ function AgentConsole({
           localStorage.setItem(morningStorageKey, selfie);
           setMorningSelfieUrl(selfie);
         }
-        await fetch('/api/checkin', {
+        const res = await fetch('/api/checkin', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ selfie_url: selfie, checklist_done: checklistDone, battery: batteryRef.current }),
         });
+        if (res.ok) applyCheckIn((await res.json()).checkIn);
       } catch {
         // Sent again at the next interval
       }
@@ -316,7 +367,7 @@ function AgentConsole({
       clearTimeout(first);
       clearInterval(timer);
     };
-  }, [isOnline, morningSelfieUrl, morningStorageKey, checklistDone]);
+  }, [isOnline, morningSelfieUrl, morningStorageKey, checklistDone, applyCheckIn]);
 
   // Live submission selfie for Form EC8A
   const [submissionSelfieUrl, setSubmissionSelfieUrl] = useState<string | null>(null);
@@ -431,6 +482,31 @@ function AgentConsole({
   // Kept across retries so the server can recognise a resend of the same return
   const submissionId = React.useRef<string | null>(null);
 
+  // A blank Form EC8A: new photo, new closing selfie, new figures
+  const [formNumber, setFormNumber] = useState(0);
+  const startBlankForm = useCallback(() => {
+    setAccreditedVoters(0);
+    setInvalidVotes(0);
+    setPartyVotes({});
+    setEc8aPhotoUploaded(false);
+    setEc8aPhotoUrl(null);
+    setSubmissionSelfieUrl(null);
+    setSubmissionSelfieTaken(false);
+    setSubmittedReceipt(null);
+    setSubmitError(null);
+    delete photoWork.current.EC8A;
+    delete photoWork.current.CLOSING_SELFIE;
+    submissionId.current = null;
+    setFormNumber((n) => n + 1);
+  }, []);
+
+  // Reopen the form each time the Review Desk asks for a result to be sent again
+  useEffect(() => {
+    if (!correctionOf) return;
+    startBlankForm();
+    setActiveTab('results');
+  }, [correctionOf, startBlankForm]);
+
   const handleResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!submission.open) return;
@@ -451,6 +527,7 @@ function AgentConsole({
       result_sheet_url: ec8aPhotoUrl,
       selfie_url: submissionSelfieUrl,
       morning_selfie_url: morningSelfieUrl,
+      previous_revision_id: correctionOf,
       device_timestamp: stamp.device_at,
       evidence: { submission: stamp, upload: null, photos },
       entries: Object.entries(partyVotes).map(([party, votes]) => ({
@@ -513,8 +590,13 @@ function AgentConsole({
       queued: Boolean(error),
     });
     submissionId.current = null;
+    setPractising(false);
     setIsSubmitting(false);
     if (!error) {
+      // Earlier entries the server refused have now been replaced
+      const refused = queue.filter((item) => item.type === 'RESULT' && item.refused && item.payload.polling_unit_id === activePu.id);
+      await Promise.all(refused.map((item) => removeQueueItem(item.idempotency_key))).catch(() => {});
+      refreshQueueStats();
       refreshResults();
       syncNow(); // the original photos follow in the background
     }
@@ -564,7 +646,7 @@ function AgentConsole({
                 {displayName} <span style={{ color: 'var(--color-muted-mustard)', fontWeight: 400 }}>•</span> {activePu.name}
               </h1>
               <div style={{ fontSize: '12.5px', color: '#B8AFA6', marginTop: 4, wordBreak: 'break-word' }}>
-                {activeWard?.name} • {activeLga?.name} LGA • Code: <strong style={{ color: '#FAF8F2' }}>{activePu.code}</strong> • Registered Voters: <strong style={{ color: '#FAF8F2' }}>{activePu.registered_voters?.toLocaleString() ?? '-'}</strong>
+                {activeWard?.name} • {activeLga?.name} LGA • Code: <strong style={{ color: '#FAF8F2' }}>{activePu.code}</strong>
               </div>
             </div>
 
@@ -715,9 +797,9 @@ function AgentConsole({
 
               <div style={{ margin: '14px 0', padding: '12px', background: 'var(--bg-canvas)', borderRadius: 'var(--radius-sm)', border: '1px solid var(--border-subtle)', display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, fontSize: '12px' }}>
                 <div>
-                  <span style={{ color: 'var(--text-muted)' }}>Registered Voters:</span>
+                  <span style={{ color: 'var(--text-muted)' }}>Accredited (BVAS):</span>
                   <div style={{ fontWeight: 800, color: 'var(--text-primary)', fontSize: '14px' }}>
-                    {activePu.registered_voters?.toLocaleString() || '650'}
+                    {(waitingResult ?? ownResult)?.accredited_voters?.toLocaleString() ?? 'Not entered yet'}
                   </div>
                 </div>
                 <div>
@@ -846,13 +928,14 @@ function AgentConsole({
                         onClick={() => toggleChecklistItem(chk.id)}
                         role="checkbox"
                         aria-checked={chk.ok}
+                        aria-disabled={isChecklistComplete}
                         style={{
                           textAlign: 'left',
                           padding: '14px',
                           background: chk.ok ? 'var(--color-status-verified-bg, #F0FDF4)' : 'var(--bg-canvas, #FAF8F2)',
                           border: `1.5px solid ${chk.ok ? 'var(--color-status-verified, #16A34A)' : 'var(--border-subtle, #ECE6DC)'}`,
                           borderRadius: 'var(--radius-sm, 10px)',
-                          cursor: 'pointer',
+                          cursor: isChecklistComplete ? 'default' : 'pointer',
                           transition: 'all 0.15s ease',
                           display: 'flex',
                           flexDirection: 'column',
@@ -906,7 +989,7 @@ function AgentConsole({
                 {/* Form EC8A, unlocked by the checklist */}
                 <button
                   type="button"
-                  disabled={!isChecklistComplete}
+                  disabled={!isFormOpen}
                   onClick={() => setActiveTab('results')}
                   className="card"
                   style={{
@@ -915,9 +998,9 @@ function AgentConsole({
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'space-between',
-                    cursor: isChecklistComplete ? 'pointer' : 'not-allowed',
+                    cursor: isFormOpen ? 'pointer' : 'not-allowed',
                     background: 'var(--bg-surface)',
-                    border: isChecklistComplete ? '1.5px solid var(--color-mustard)' : '1px solid var(--border-default)',
+                    border: isFormOpen ? '1.5px solid var(--color-mustard)' : '1px solid var(--border-default)',
                     borderRadius: 'var(--radius-md)',
                   }}
                 >
@@ -930,11 +1013,17 @@ function AgentConsole({
                         STEP 2: Form EC8A Results
                       </div>
                       <div style={{ fontSize: '12px', color: 'var(--text-secondary)', marginTop: 2 }}>
-                        {isChecklistComplete ? 'Ready. Tap to submit your result.' : 'Complete the checklist above first.'}
+                        {rejectionNotice && !lockedResult
+                          ? 'Correction requested. Tap to send your result again.'
+                          : lockedResult
+                            ? 'Submitted. Tap to see what was sent.'
+                            : isChecklistComplete
+                              ? 'Ready. Tap to submit your result.'
+                              : 'Complete the checklist above first.'}
                       </div>
                     </div>
                   </div>
-                  {isChecklistComplete ? <IconChevronRight size={16} /> : <IconLock size={16} />}
+                  {isFormOpen ? <IconChevronRight size={16} /> : <IconLock size={16} />}
                 </button>
 
                 {/* Structured Action Triggers */}
@@ -1047,16 +1136,23 @@ function AgentConsole({
             {/* VIEW 2: GUIDED MOBILE RESULT WIZARD (FORM EC8A) */}
             {activeTab === 'results' && (
               <div className="animate-fade-in" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-                {!submission.open || (alreadySubmitted && !submittedReceipt) ? (
-                  <EmptyState
-                    title={submission.open ? 'Result already submitted' : 'Submissions are not open'}
-                    description={
-                      submission.open
-                        ? 'The result for your polling unit has been received. Contact your LGA Supervisor if it needs correcting.'
-                        : submission.message
+                {!submission.open ? (
+                  <EmptyState title="Submissions are not open" description={submission.message} />
+                ) : lockedResult && !submittedReceipt ? (
+                  <SubmittedResultCard
+                    result={lockedResult}
+                    agentId={currentAgent.id}
+                    waiting={lockedResult === waitingResult}
+                    onPractiseAgain={
+                      submission.training && lockedResult !== waitingResult
+                        ? () => {
+                            startBlankForm();
+                            setPractising(true);
+                          }
+                        : undefined
                     }
                   />
-                ) : !isChecklistComplete ? (
+                ) : !isFormOpen ? (
                   <div className="card" style={{ padding: '24px 20px', textAlign: 'center', background: '#FFFBEB', border: '1.5px solid #FDE68A' }}>
                     <IconLock size={28} style={{ color: '#B45309', margin: '0 auto 10px' }} />
                     <h3 style={{ margin: '0 0 6px', fontSize: '16px', fontWeight: 800, color: '#92400E' }}>
@@ -1076,6 +1172,7 @@ function AgentConsole({
                   </div>
                 ) : (
                 <PuMobileResultWizard
+                  key={formNumber}
                   activePu={activePu}
                   activeWard={activeWard}
                   activeLga={activeLga}

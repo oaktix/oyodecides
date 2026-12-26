@@ -317,12 +317,10 @@ export function ReviewDeskView({
     const resultId = rejectionModalResult.id;
     const finalReason = rejectionReason.trim() || 'Arithmetic discrepancy or unclear Form EC8A photograph';
 
-    const error = await SupabaseDataService.requestClarification({
+    const { error, alertProblem } = await SupabaseDataService.requestClarification({
       resultId,
       reason: finalReason,
       notes: rejectionNotes.trim() || null,
-      agentPhone: rejectionModalResult.agent_phone ?? undefined,
-      puName: rejectionModalResult.polling_unit?.name || 'Polling Unit',
     });
     if (error) {
       showToast(`Not sent: ${error}`);
@@ -330,7 +328,8 @@ export function ReviewDeskView({
     }
     refreshResults();
 
-    showToast(`⚠ Clarification requested: Field agent notified. Status: Clarification Required.`);
+    showToast(alertProblem ? 'Correction requested, but the agent was not alerted.' : '✓ Correction requested. The agent was alerted on WhatsApp.');
+    if (alertProblem) window.alert(`The correction request is saved and Form EC8A is open again for the agent.\n\n${alertProblem}`);
 
     if (inspectedResult?.id === resultId) {
       setInspectedResult((prev) =>

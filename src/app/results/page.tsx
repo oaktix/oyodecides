@@ -11,6 +11,7 @@ import { PollingUnitInspectionModal } from '@/components/public/PollingUnitInspe
 import { CandidateStandingsTable } from '@/components/public/CandidateStandingsTable';
 import { PublicDeclarationBanner } from '@/components/public/PublicDeclarationBanner';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
+import { DownloadResults } from '@/components/public/DownloadResults';
 import { CountdownTimer } from '@/components/common/CountdownTimer';
 import {
   PUBLIC_ELECTIONS,
@@ -251,7 +252,6 @@ function ResultsExplorerContent() {
         emergencies_count: 0,
         results_received: reportingPUsCount,
         verified_results: verifiedCount,
-        turnout_rate: lgaVotes.turnoutPercentage > 0 ? `${lgaVotes.turnoutPercentage}%` : '0.0%',
         status: incidentsCount > 0 ? ('ATTENTION' as const) : ('OPTIMAL' as const),
         lgaVotes,
       };
@@ -512,6 +512,10 @@ function ResultsExplorerContent() {
               />
             </div>
           )}
+
+          <div style={{ marginBottom: 24 }}>
+            <DownloadResults electionId={GOVERNORSHIP_ELECTION_ID} />
+          </div>
 
           {/* B. RESULTS SUMMARY METRICS TILES */}
           <div
@@ -914,7 +918,7 @@ function ResultsExplorerContent() {
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>LGA Name &amp; Code</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Senatorial District</th>
                       <th style={{ padding: '12px 16px', textAlign: 'right' }}>Eligible PUs</th>
-                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Turnout</th>
+                      <th style={{ padding: '12px 16px', textAlign: 'right' }}>Accredited (BVAS)</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Leading Candidate ({currentElection.scope})</th>
                       <th style={{ padding: '12px 16px', textAlign: 'right' }}>Verified Returns</th>
                       <th style={{ padding: '12px 16px', textAlign: 'center' }}>Discrepancies</th>
@@ -955,7 +959,7 @@ function ResultsExplorerContent() {
                           </td>
 
                           <td style={{ padding: '14px 16px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 650, color: 'var(--color-mustard, #C99A27)' }}>
-                            {row.turnout_rate}
+                            {row.lgaVotes.accreditedVoters.toLocaleString()}
                           </td>
 
                           <td style={{ padding: '14px 16px' }}>
@@ -1058,7 +1062,7 @@ function ResultsExplorerContent() {
                     >
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>Ward Name &amp; Code</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>Polling Units</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Registered / Turnout</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Accredited (BVAS)</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>Valid Votes</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Leading Candidate ({currentElection.scope})</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Party Standings</th>
@@ -1113,10 +1117,7 @@ function ResultsExplorerContent() {
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', color: 'var(--text-primary, #24211F)' }}>
-                              <div>{wardVotes.registeredVoters.toLocaleString()} reg</div>
-                              <div style={{ fontSize: '11px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
-                                {wardVotes.turnoutPercentage}% turnout
-                              </div>
+                              {wardVotes.accreditedVoters.toLocaleString()}
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--text-primary, #24211F)' }}>
@@ -1241,8 +1242,7 @@ function ResultsExplorerContent() {
                       }}
                     >
                       <th style={{ padding: '12px 20px', textAlign: 'left' }}>Polling Unit Code &amp; Location</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Registered</th>
-                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Accredited / Turnout</th>
+                      <th style={{ padding: '12px 14px', textAlign: 'right' }}>Accredited (BVAS)</th>
                       <th style={{ padding: '12px 14px', textAlign: 'right' }}>Valid Votes</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Winner ({currentElection.scope})</th>
                       <th style={{ padding: '12px 16px', textAlign: 'left' }}>Votes Recorded (By Party)</th>
@@ -1253,7 +1253,7 @@ function ResultsExplorerContent() {
                   <tbody>
                     {availablePUs.length === 0 ? (
                       <tr>
-                        <td colSpan={8} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
+                        <td colSpan={7} style={{ padding: '32px', textAlign: 'center', color: 'var(--text-secondary, #5A534D)' }}>
                           No polling units found matching your search.
                         </td>
                       </tr>
@@ -1294,15 +1294,8 @@ function ResultsExplorerContent() {
                               </div>
                             </td>
 
-                            <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)' }}>
-                              {puVotes.registeredVoters.toLocaleString()}
-                            </td>
-
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 600 }}>
-                              <div>{puVotes.accreditedVoters.toLocaleString()}</div>
-                              <div style={{ fontSize: '10.5px', color: 'var(--color-mustard, #C99A27)', fontWeight: 700 }}>
-                                {puVotes.turnoutPercentage}%
-                              </div>
+                              {puVotes.accreditedVoters.toLocaleString()}
                             </td>
 
                             <td style={{ padding: '14px 14px', textAlign: 'right', fontFamily: 'var(--font-mono, monospace)', fontWeight: 700, color: 'var(--color-status-verified, #1F6B38)' }}>

@@ -896,7 +896,7 @@ export function OyoStateMap({
               </div>
             )}
 
-            {/* Turnout & Verification Card */}
+            {/* Accreditation & Verification Card */}
             <div
               style={{
                 backgroundColor: '#FFFFFF',
@@ -906,10 +906,10 @@ export function OyoStateMap({
               }}
             >
               <div style={{ fontSize: '11px', fontWeight: 700, color: 'var(--text-secondary)', marginBottom: 4 }}>
-                Audited Turnout &amp; Returns
+                Accredited Voters (BVAS) &amp; Returns
               </div>
               <div style={{ fontSize: '1.25rem', fontWeight: 800, color: selectedLgaVote.validVotes > 0 ? 'var(--color-status-verified)' : '#7C828A' }}>
-                {selectedLgaVote.turnoutPercentage > 0 ? `${selectedLgaVote.turnoutPercentage}%` : '0.0%'}
+                {selectedLgaVote.accreditedVoters.toLocaleString()}
               </div>
               <div style={{ fontSize: '11.5px', color: 'var(--text-secondary)', marginTop: 2 }}>
                 {selectedLgaVote.verifiedReturns} of {selectedLgaVote.totalPUs} PUs Certified ({selectedLgaVote.reportingPUs} reporting)

@@ -109,16 +109,15 @@ export function DiscrepancyWorkspaceView() {
 
   const handleRequestClarification = async (discId: string) => {
     if (!selectedDisc) return;
-    const error = await SupabaseDataService.requestClarification({
+    const { error, alertProblem } = await SupabaseDataService.requestClarification({
       resultId: discId,
       reason: selectedDisc.differenceDetected,
-      agentPhone: results.find((r) => r.id === discId)?.agent_phone,
-      puName: selectedDisc.puName,
     });
     if (error) {
       window.alert(`Not sent: ${error}`);
       return;
     }
+    if (alertProblem) window.alert(`The correction request is saved.\n\n${alertProblem}`);
     setClarificationSent(`Correction requested for ${selectedDisc.puCode}`);
     setTimeout(() => setClarificationSent(null), 4000);
     refreshResults();

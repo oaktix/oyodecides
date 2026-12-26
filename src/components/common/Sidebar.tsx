@@ -136,6 +136,7 @@ export function Sidebar({
                 { id: 'supervisor', label: 'All Field Agents', icon: IconUsers },
                 { id: 'lga-desks', label: 'LGA Desks', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
                 { id: 'situation-room', label: 'Election Results', icon: IconBarChart2 },
+                { id: 'reports', label: 'Reports & Downloads', icon: IconFileText },
               ],
             },
           ];
@@ -176,6 +177,7 @@ export function Sidebar({
               { id: 'lga-desks', label: 'Local Governments', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
               { id: 'incidents', label: 'Incidents Stream', icon: IconAlertTriangle },
               { id: 'situation-room', label: 'Statewide Matrix', icon: IconBarChart2 },
+              { id: 'reports', label: 'Reports & Downloads', icon: IconFileText },
             ],
           },
         ];
@@ -188,6 +190,7 @@ export function Sidebar({
             items: [
               { id: 'situation-room', label: 'Election Results', icon: IconBarChart2 },
               { id: 'lga-desks', label: 'Local Government Desks', icon: IconMapPin },
+              { id: 'reports', label: 'Reports & Downloads', icon: IconFileText },
               { id: 'incidents', label: 'SOS & Incidents', icon: IconAlertTriangle },
             ],
           },

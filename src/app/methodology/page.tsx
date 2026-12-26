@@ -245,7 +245,7 @@ export default function MethodologyPage() {
                 Valid Votes + Rejected Votes == Total Votes Cast
               </div>
               <div style={{ color: 'var(--color-muted-mustard, #E2C675)', marginTop: 4 }}>
-                Total Votes Cast &le; Accredited Voters (BVAS count) &le; Registered Voters
+                Total Votes Cast &le; Accredited Voters (BVAS count)
               </div>
             </div>
 

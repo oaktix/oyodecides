@@ -886,7 +886,7 @@ export default function OyoElectionMonitorLandingPage() {
                   33 LGAs across 5 Geopolitical Zones.
                 </h2>
                 <p style={{ fontSize: '15px', color: '#5B616E', margin: 0, maxWidth: 600 }}>
-                  Click any Local Government Area on the territorial map to inspect candidate votes and turnout.
+                  Click any Local Government Area on the territorial map to inspect candidate votes and accredited voters.
                   To drill down into wards and polling-unit Form EC8A uploads, jump to the Election Details Page.
                 </p>
               </div>
@@ -2059,7 +2059,7 @@ export default function OyoElectionMonitorLandingPage() {
                   Inspect evidence.
                 </h3>
                 <p style={{ fontSize: '14px', lineHeight: 1.6, color: '#5B616E', margin: '0 0 20px 0' }}>
-                  Analyze historical collation trails, voter turnout spreads, and verified vote discrepancies with permanent timestamped records.
+                  Analyze historical collation trails, BVAS accreditation figures, and verified vote discrepancies with permanent timestamped records.
                 </p>
                 <Link href="/about" style={{ fontSize: '13px', fontWeight: 600, color: '#2A1C16', textDecoration: 'none' }}>
                   Explore transparency ↗
