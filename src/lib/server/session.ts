@@ -5,9 +5,9 @@ import type { UserRole } from '@/types';
 import { agentAccount, findAccountByPhone, isSuspended, puById } from './accounts';
 import {
   SESSION_COOKIE,
-  SESSION_MAX_AGE_SECONDS,
   createSessionToken,
   readSessionToken,
+  sessionMaxAge,
   type SessionToken,
 } from './session-token';
 
@@ -28,7 +28,9 @@ export async function getSession(req: NextRequest, modes: ElectionModes): Promis
 
   const found = await findAccountByPhone(token.phone);
   if (found) {
-    if (found.id !== token.uid || isSuspended(found)) return null;
+    // Someone who practised before being registered proved this phone is theirs, so they stay signed in
+    const nowRegistered = Boolean(token.traineePuId) && found.role === 'FIELD_AGENT';
+    if ((found.id !== token.uid && !nowRegistered) || isSuspended(found)) return null;
     return { account: found, registered: true };
   }
 
@@ -51,7 +53,7 @@ export function startSession(res: NextResponse, token: Omit<SessionToken, 'exp'>
     sameSite: 'lax',
     secure: process.env.NODE_ENV === 'production',
     path: '/',
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    maxAge: sessionMaxAge(token.role),
   });
   return res;
 }

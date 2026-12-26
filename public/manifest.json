@@ -40,7 +40,7 @@
       "name": "PU Field Agent Desk",
       "short_name": "Agent",
       "description": "Offline-resilient Form EC8A reporting terminal",
-      "url": "/field-agent",
+      "url": "/portal",
       "icons": [{ "src": "/favicon.ico", "sizes": "64x64" }]
     }
   ]

@@ -65,35 +65,58 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  event.respondWith(
-    fetch(event.request)
-      .then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200) {
-          const clone = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, clone);
-          });
-        }
-        return networkResponse;
-      })
-      .catch(() => {
-        if (event.request.mode === 'navigate' && url.pathname === '/portal') {
-          return caches
-            .match('/portal', { cacheName: PORTAL_CACHE, ignoreVary: true })
-            .then((page) => page || caches.match(event.request, { ignoreVary: true }))
-            .then((page) => page || Response.error());
-        }
-        return caches.match(event.request, { ignoreVary: true }).then((cachedResponse) => {
-          if (cachedResponse) return cachedResponse;
-          // Fallback to cached home page if HTML navigation
-          if (event.request.mode === 'navigate') {
-            return caches.match('/', { ignoreVary: true }).then((page) => page || Response.error());
-          }
-          return Response.error();
-        });
-      })
-  );
+  event.respondWith(respond(event.request, url));
 });
+
+// On a weak signal a request can hang for minutes. After this long a saved copy is used instead.
+const PAGE_WAIT_MS = 4000;
+const FONT_WAIT_MS = 2500;
+
+const after = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+async function fetchAndSave(request) {
+  const response = await fetch(request);
+  if (response.status === 200) {
+    const copy = response.clone();
+    caches.open(CACHE_NAME).then((cache) => cache.put(request, copy)).catch(() => {});
+  }
+  return response;
+}
+
+async function savedPage(request, url) {
+  if (url.pathname === '/portal') {
+    const portal = await caches.match('/portal', { cacheName: PORTAL_CACHE, ignoreVary: true });
+    if (portal) return portal;
+  }
+  // Old shortcut to the agent desk; the server would redirect it
+  if (url.pathname === '/field-agent') return Response.redirect('/portal', 302);
+  return caches.match(request, { ignoreVary: true });
+}
+
+async function respond(request, url) {
+  // Build files never change under the same name, so a saved one is always right
+  if (url.origin === self.location.origin && url.pathname.startsWith('/_next/static/')) {
+    return (await caches.match(request, { ignoreVary: true })) || fetchAndSave(request);
+  }
+
+  const network = fetchAndSave(request);
+  network.catch(() => {}); // may fail after a saved copy was already used
+
+  // The page waits for this stylesheet, so give up on it and use the phone's own font
+  if (url.hostname === 'fonts.googleapis.com') {
+    return Promise.race([network, after(FONT_WAIT_MS).then(() => Response.error())]).catch(() => Response.error());
+  }
+
+  if (request.mode !== 'navigate') {
+    return network.catch(async () => (await caches.match(request, { ignoreVary: true })) || Response.error());
+  }
+
+  const first = await Promise.race([network.catch(() => null), after(PAGE_WAIT_MS)]);
+  if (first && first.status < 500) return first;
+  const saved = await savedPage(request, url);
+  if (saved) return saved;
+  return network.catch(async () => (await caches.match('/', { ignoreVary: true })) || Response.error());
+}
 
 // PUSH NOTIFICATION DISPATCH HANDLER (Task 15)
 self.addEventListener('push', (event) => {

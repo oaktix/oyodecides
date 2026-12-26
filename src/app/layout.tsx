@@ -25,6 +25,16 @@ export const viewport: Viewport = {
   userScalable: false,
 };
 
+// The home-screen icon opens "/". Someone already signed in goes straight to the portal, once per
+// launch. Inline and first in <head>, so it runs offline and is not held up by the fonts.
+const OPEN_PORTAL_ON_LAUNCH = `try {
+  var installed = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
+  if (installed && !sessionStorage.getItem('oyo_launched')) {
+    sessionStorage.setItem('oyo_launched', '1');
+    if (location.pathname === '/' && localStorage.getItem('oyo_signed_in')) location.replace('/portal');
+  }
+} catch (e) {}`;
+
 export default function RootLayout({
   children,
 }: {
@@ -33,6 +43,7 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
+        <script dangerouslySetInnerHTML={{ __html: OPEN_PORTAL_ON_LAUNCH }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />

@@ -2,7 +2,9 @@ import crypto from 'crypto';
 import type { UserRole } from '@/types';
 
 export const SESSION_COOKIE = 'oyo_session';
-export const SESSION_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+const DAY_SECONDS = 24 * 60 * 60;
+/** Agents sign in where there is coverage, sometimes long before they need it, so theirs lasts longer. */
+export const sessionMaxAge = (role: UserRole) => (role === 'FIELD_AGENT' ? 30 : 7) * DAY_SECONDS;
 
 export interface SessionToken {
   uid: string;
@@ -22,7 +24,7 @@ function secret(): string {
 const sign = (body: string) => crypto.createHmac('sha256', secret()).update(body).digest('base64url');
 
 export function createSessionToken(token: Omit<SessionToken, 'exp'>): string {
-  const exp = Date.now() + SESSION_MAX_AGE_SECONDS * 1000;
+  const exp = Date.now() + sessionMaxAge(token.role) * 1000;
   const body = Buffer.from(JSON.stringify({ ...token, exp })).toString('base64url');
   return `${body}.${sign(body)}`;
 }

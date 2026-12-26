@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { UserRole } from '@/types';
 import { DemoAccount, OYO_LGAS } from '@/data/oyo-data';
-import type { SubmissionStatus } from '@/lib/results/active-election';
+import { getSubmissionStatus, type ElectionModes, type SubmissionStatus } from '@/lib/results/active-election';
 import { isStateSupervisor } from '@/lib/roles';
 import { Header } from '@/components/common/Header';
 import { Sidebar, MainTab } from '@/components/common/Sidebar';
@@ -55,9 +55,52 @@ interface SignedIn {
   user: DemoAccount;
   submission?: SubmissionStatus;
   supervisor?: { name: string; phone: string } | null;
+  modes?: ElectionModes;
+  /** Server clock minus phone clock, in milliseconds */
+  clockOffset?: number;
 }
 
 const SIGNED_IN_CACHE = 'oyo_signed_in';
+const CHECK_TIMEOUT_MS = 15000;
+
+/** Asks the server who is signed in and remembers the answer for when there is no internet. */
+async function fetchSignedIn(): Promise<SignedIn | null> {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), CHECK_TIMEOUT_MS);
+  try {
+    const res = await fetch('/api/auth/me', { cache: 'no-store', signal: controller.signal });
+    if (!res.ok) throw new Error('unavailable');
+    const json = await res.json();
+    if (!json.user) {
+      localStorage.removeItem(SIGNED_IN_CACHE);
+      localStorage.removeItem('oyo_session_role');
+      return null;
+    }
+    const serverTime = Date.parse(res.headers.get('date') ?? '');
+    const next: SignedIn = { ...json, clockOffset: serverTime ? serverTime - Date.now() : 0 };
+    localStorage.setItem(SIGNED_IN_CACHE, JSON.stringify(next));
+    localStorage.setItem('oyo_session_role', next.user.role);
+    return next;
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * The last known sign-in. The open election is worked out again for the current time, because
+ * an agent may sign in at home the day before and open the app offline on election day.
+ */
+function readSignedIn(): SignedIn | null {
+  try {
+    const cached = JSON.parse(localStorage.getItem(SIGNED_IN_CACHE) || 'null') as SignedIn | null;
+    if (!cached?.modes || cached.user.role !== 'FIELD_AGENT') return cached;
+    const registered = !cached.user.id.startsWith('trainee-');
+    const now = new Date(Date.now() + (cached.clockOffset ?? 0));
+    return { ...cached, submission: getSubmissionStatus(cached.user.assigned_lga_id, cached.modes, registered, now) };
+  } catch {
+    return null;
+  }
+}
 
 export default function SituationRoomPortal() {
   const [mounted, setMounted] = useState<boolean>(false);
@@ -81,30 +124,22 @@ export default function SituationRoomPortal() {
     };
     const check = async () => {
       try {
-        const res = await fetch('/api/auth/me', { cache: 'no-store' });
-        if (!res.ok) throw new Error('unavailable');
-        const json = await res.json();
-        const next: SignedIn | null = json.user ? json : null;
-        if (next) {
-          localStorage.setItem(SIGNED_IN_CACHE, JSON.stringify(next));
-          localStorage.setItem('oyo_session_role', next.user.role);
-        } else {
-          localStorage.removeItem(SIGNED_IN_CACHE);
-          localStorage.removeItem('oyo_session_role');
-        }
-        apply(next);
+        apply(await fetchSignedIn());
       } catch {
         // Offline: agents can keep working from the last known sign-in; results are queued
-        if (current) return;
-        const cached = localStorage.getItem(SIGNED_IN_CACHE);
-        apply(cached ? (JSON.parse(cached) as SignedIn) : null);
+        apply(readSignedIn());
       }
     };
     const onVisible = () => {
       if (document.visibilityState === 'visible') check();
     };
     localStorage.removeItem('oyo_auth_user');
+    // Open straight away from the last sign-in; a weak signal must not hold up the app
+    const remembered = readSignedIn();
+    if (remembered) apply(remembered);
     check();
+    // Ask the phone not to clear the saved sign-in and queued results when space runs low
+    navigator.storage?.persist?.().catch(() => {});
     const timer = setInterval(check, 60000);
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -291,6 +326,8 @@ export default function SituationRoomPortal() {
         return;
       }
 
+      // Remember the sign-in now, in case the app is closed before the page has reloaded
+      await fetchSignedIn().catch(() => {});
       // Reload so every list is fetched again with this person's access
       window.location.reload();
     } catch {

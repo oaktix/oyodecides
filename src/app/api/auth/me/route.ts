@@ -4,7 +4,7 @@ import { isUsablePhone } from '@/lib/phone';
 import { isStateSupervisor } from '@/lib/roles';
 import { coversLga, isSuspended, listStaff } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
-import { NO_STORE, endSession, getSession } from '@/lib/server/session';
+import { NO_STORE, endSession, getSession, startSession } from '@/lib/server/session';
 import { markSeen } from '@/lib/server/staff-activity';
 
 export const dynamic = 'force-dynamic';
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
     );
     // The agent's own LGA supervisor if there is one, otherwise the State Field Supervisor
     const supervisor = supervisors.find((a) => !isStateSupervisor(a)) ?? supervisors[0];
-    return NextResponse.json(
+    const res = NextResponse.json(
       {
         user: account,
         modes,
@@ -36,6 +36,13 @@ export async function GET(request: NextRequest) {
       },
       { headers: NO_STORE },
     );
+    // Every check while online starts the agent's 30 days again
+    return startSession(res, {
+      uid: account.id,
+      phone: account.phone,
+      role: account.role,
+      traineePuId: registered ? undefined : account.assigned_polling_unit_id ?? undefined,
+    });
   } catch (err) {
     console.error('[api/auth/me] error:', err);
     return NextResponse.json({ error: 'Could not check your sign-in.' }, { status: 503, headers: NO_STORE });
