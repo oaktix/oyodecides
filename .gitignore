@@ -45,6 +45,18 @@ skills/
 /skills/
 
 
-# PDF documents
+# Documents and one-off scripts: kept on this computer, not on GitHub
+/docs/
+/scripts/
+/*.md
+!/AGENTS.md
+!/README.md
+/*.html
+/*.py
+/build_dossier.js
+*.doc
+*.docx
 *.pdf
 *.PDF
+# Served to visitors by the website
+!/public/manuals/*.pdf
