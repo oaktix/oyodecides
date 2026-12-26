@@ -1,12 +1,12 @@
 import { createClient } from '@supabase/supabase-js';
 
-// Private key/value rows in `system_settings`, readable only with the service role key.
+// Private key/value rows in `system_settings`, readable only with the Supabase secret key.
 // Anything many people write at once (results, WhatsApp sessions, OTPs, agents) gets its
 // own row, so simultaneous writes cannot overwrite each other.
 
 export const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
-  process.env.SUPABASE_SERVICE_ROLE_KEY!,
+  process.env.SUPABASE_SECRET_KEY!,
 );
 
 const TABLE = 'system_settings';

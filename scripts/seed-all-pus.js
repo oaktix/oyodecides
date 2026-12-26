@@ -1,8 +1,8 @@
 const { createClient } = require('@supabase/supabase-js');
 
 const supabase = createClient(
-  'https://vmroprtdsyfodzbwgaka.supabase.co',
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InZtcm9wcnRkc3lmb2R6YndnYWthIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc5MjE2MzgxNiwiZXhwIjoyMTA3NzM5ODE2fQ.-s9pGjRHqO3YUXvOr1bJn76cQWr9UR09qdkjjxFA3r0'
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SECRET_KEY
 );
 
 // 33 LGAs of Oyo State with their official ward counts and polling unit distributions

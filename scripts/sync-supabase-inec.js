@@ -16,7 +16,7 @@ for (const line of envContent.split('\n')) {
   }
 }
 
-const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+const supabase = createClient(env.NEXT_PUBLIC_SUPABASE_URL, env.SUPABASE_SECRET_KEY);
 const hierarchy = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'src', 'data', 'oyo-inec-2023-hierarchy.json'), 'utf8'));
 
 // Supabase LGA mapping. `code` is the INEC code (30/LGA); `lgaIndex` is only used inside row IDs

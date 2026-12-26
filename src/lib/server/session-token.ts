@@ -14,8 +14,8 @@ export interface SessionToken {
 }
 
 function secret(): string {
-  const base = process.env.SESSION_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!base) throw new Error('SESSION_SECRET or SUPABASE_SERVICE_ROLE_KEY must be set');
+  const base = process.env.SESSION_SECRET || process.env.SUPABASE_SECRET_KEY;
+  if (!base) throw new Error('SESSION_SECRET or SUPABASE_SECRET_KEY must be set');
   return crypto.createHash('sha256').update(`oyo-session-v1:${base}`).digest('hex');
 }
 
