@@ -58,7 +58,7 @@ export function ReviewerAgentManagementView({
   assignedLgaName,
 }: ReviewerAgentManagementViewProps = {}) {
   const [searchTerm, setSearchTerm] = useState('');
-  const { users, refreshUsers } = useElectionData();
+  const { users, refreshUsers, results } = useElectionData();
   useEffect(() => {
     const timer = setInterval(refreshUsers, 60000);
     return () => clearInterval(timer);
@@ -87,6 +87,15 @@ export function ReviewerAgentManagementView({
       return name.includes(q) || phone.includes(q) || puName.includes(q) || puCode.includes(q) || (a.jurisdiction || '').toLowerCase().includes(q);
     });
   }, [agents, searchTerm]);
+
+  // Polling units whose live result has been approved by the Review Desk
+  const approvedPuIds = useMemo(() => {
+    return new Set(
+      results
+        .filter((r) => !r.is_training && (r.status === 'PUBLISHED' || r.verification_level === 'PUBLISHED'))
+        .map((r) => r.polling_unit_id),
+    );
+  }, [results]);
 
   const totalAgents = agents.length;
   const onlineCount = agents.filter((a) => a.is_online).length;
@@ -347,6 +356,9 @@ export function ReviewerAgentManagementView({
               <th style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 700, color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Status
               </th>
+              <th style={{ padding: '10px 14px', textAlign: 'center', fontWeight: 700, color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                Result
+              </th>
               <th style={{ padding: '10px 14px', textAlign: 'right', fontWeight: 700, color: 'var(--text-muted)', fontSize: '11px', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
                 Actions
               </th>
@@ -543,6 +555,32 @@ export function ReviewerAgentManagementView({
                       <span style={{ width: 6, height: 6, borderRadius: '50%', background: isOnline ? '#16A34A' : '#94A3B8' }} />
                       {isOnline ? 'Online' : 'Offline'}
                     </span>
+                  </td>
+
+                  {/* Result approved by the Review Desk */}
+                  <td style={{ padding: '12px 14px', verticalAlign: 'middle', textAlign: 'center' }}>
+                    {agent.assigned_polling_unit_id && approvedPuIds.has(agent.assigned_polling_unit_id) ? (
+                      <span
+                        title="Result submitted and approved"
+                        style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: 4,
+                          padding: '3px 10px',
+                          borderRadius: 9999,
+                          background: '#F0FDF4',
+                          border: '1px solid #BBF7D0',
+                          color: '#166534',
+                          fontSize: '11px',
+                          fontWeight: 700,
+                        }}
+                      >
+                        <IconCheckCircle size={11} />
+                        Approved
+                      </span>
+                    ) : (
+                      <span style={{ fontSize: '11px', color: 'var(--text-muted)' }}>&mdash;</span>
+                    )}
                   </td>
 
                   {/* Actions */}

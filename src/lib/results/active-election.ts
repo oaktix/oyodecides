@@ -110,7 +110,7 @@ export function isElectionDay(lgaId: string | null | undefined, now: Date = new 
 
 export type SubmissionStatus =
   | (ElectionConfig & { open: true; training: boolean; message: string })
-  | { open: false; reason: 'NOT_REGISTERED' | 'NOT_OPEN_YET' | 'CLOSED'; message: string };
+  | { open: false; reason: 'NOT_REGISTERED' | 'NOT_OPEN_YET' | 'CLOSED' | 'LIVE_ELSEWHERE'; message: string };
 
 /**
  * The one election a polling unit can submit for right now. A live election on its election
@@ -146,6 +146,16 @@ export function getSubmissionStatus(
       open: false,
       reason: 'NOT_REGISTERED',
       message: `The ${title(today.scope)} is live and this phone number is not registered to a polling unit. Please contact your LGA Supervisor.`,
+    };
+  }
+
+  // While any election is switched to live, practice for the other election is closed everywhere
+  const liveScope = (['lga', 'governorship'] as const).find((scope) => modes[scope] === 'live');
+  if (liveScope) {
+    return {
+      open: false,
+      reason: 'LIVE_ELSEWHERE',
+      message: `The ${title(liveScope)} is live. Training for other elections is closed while it is live.`,
     };
   }
 
