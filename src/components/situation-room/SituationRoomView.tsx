@@ -441,7 +441,7 @@ export function SituationRoomView({
             }}
           >
             {/* Stat 1: Total Votes Cast */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Total Votes Cast
@@ -449,7 +449,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -468,8 +468,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(201, 154, 39, 0.15)',
                   color: 'var(--color-mustard, #C99A27)',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -478,7 +478,7 @@ export function SituationRoomView({
             </div>
 
             {/* Stat 2: Polling Units Returned */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Polling Units Returned
@@ -486,7 +486,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -529,8 +529,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(21, 128, 61, 0.12)',
                   color: '#15803D',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -616,12 +616,11 @@ export function SituationRoomView({
           )}
 
           {/* Leading Parties Proportional Graph Chart */}
-          <div style={{ marginBottom: 28 }}>
+          <div style={{ marginBottom: 14 }}>
             <CandidateBarGraph
               title={`Leading Parties in ${electionName}`}
               candidates={stateCandidateStandings}
               totalVotes={stateTotalVotesCast}
-              maxVisible={6}
             />
           </div>
 
@@ -778,69 +777,46 @@ export function SituationRoomView({
          ------------------------------------------------------------ */}
       {activeLevel === 'EC8C' && (
         <div className="animate-fade-in">
-          {/* Breadcrumb Header + Back Button */}
+          {/* Slim navigation row (EC8C card removed to save space) */}
           <div
             style={{
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'space-between',
-              marginBottom: 16,
-              padding: '12px 18px',
-              borderRadius: 14,
-              backgroundColor: '#FFFFFF',
-              border: '1px solid #ECE6DC',
-              boxShadow: 'var(--shadow-purity-card)',
+              marginBottom: 10,
               flexWrap: 'wrap',
-              gap: 10,
+              gap: 8,
             }}
           >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {!isLgaRace && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveLevel('EC8D');
-                    scrollToTop();
-                  }}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: 6,
-                    padding: '6px 14px',
-                    borderRadius: 9999,
-                    backgroundColor: 'var(--color-primary, #2A1C16)',
-                    color: '#FAF8F2',
-                    border: 'none',
-                    fontSize: 12,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                  }}
-                >
-                  ← Back to Statewide EC8D
-                </button>
-              )}
-
-              <span
+            {!isLgaRace ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveLevel('EC8D');
+                  scrollToTop();
+                }}
                 style={{
-                  padding: '3px 8px',
-                  borderRadius: 6,
-                  backgroundColor: 'var(--color-mustard, #C99A27)',
-                  color: '#2A1C16',
-                  fontSize: 11,
-                  fontWeight: 800,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  padding: '6px 14px',
+                  borderRadius: 9999,
+                  backgroundColor: 'var(--color-primary, #2A1C16)',
+                  color: '#FAF8F2',
+                  border: 'none',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
                 }}
               >
-                FORM EC8C
-              </span>
-
-              <span style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-primary)' }}>
-                {electionName} ➔ <strong>{selectedLga.name} Local Government Area</strong>
-              </span>
-            </div>
-
-            <div style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
-              Contains <strong>{activeLgaWards.length} Wards</strong> • {activeLgaBreakdown.totalPUs} Polling Units
-            </div>
+                ← Back to Statewide EC8D
+              </button>
+            ) : (
+              <span />
+            )}
+            <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
+              {selectedLga.name} LGA • {activeLgaWards.length} Wards • {activeLgaBreakdown.totalPUs} Polling Units
+            </span>
           </div>
 
           {/* At-a-Glance 2-Stat Metric Strip (Lookalike!) */}
@@ -848,12 +824,12 @@ export function SituationRoomView({
             style={{
               display: 'grid',
               gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
-              gap: 16,
-              marginBottom: 20,
+              gap: 12,
+              marginBottom: 12,
             }}
           >
             {/* Stat 1: Votes Cast in LGA */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Total Votes Cast in {selectedLga.name}
@@ -861,7 +837,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -880,8 +856,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(201, 154, 39, 0.15)',
                   color: 'var(--color-mustard, #C99A27)',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -890,7 +866,7 @@ export function SituationRoomView({
             </div>
 
             {/* Stat 2: LGA PUs Returned */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   LGA Polling Units Returned
@@ -898,7 +874,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -936,8 +912,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(21, 128, 61, 0.12)',
                   color: '#15803D',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -947,12 +923,11 @@ export function SituationRoomView({
           </div>
 
           {/* Leading Parties Graph Chart in LGA (Lookalike!) */}
-          <div style={{ marginBottom: 28 }}>
+          <div style={{ marginBottom: 14 }}>
             <CandidateBarGraph
               title={`Leading Parties in ${selectedLga.name} LGA`}
               candidates={activeLgaBreakdown.candidateTotals || activeLgaBreakdown.topParties}
               totalVotes={activeLgaBreakdown.validVotes + activeLgaBreakdown.invalidVotes}
-              maxVisible={6}
             />
           </div>
 
@@ -1179,7 +1154,7 @@ export function SituationRoomView({
             }}
           >
             {/* Stat 1: Votes Cast in Ward */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Total Votes Cast in {selectedWard.name}
@@ -1187,7 +1162,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -1206,8 +1181,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(201, 154, 39, 0.15)',
                   color: 'var(--color-mustard, #C99A27)',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -1216,7 +1191,7 @@ export function SituationRoomView({
             </div>
 
             {/* Stat 2: Ward PUs Returned */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Ward Polling Units Returned
@@ -1224,7 +1199,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -1262,8 +1237,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(21, 128, 61, 0.12)',
                   color: '#15803D',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -1273,12 +1248,11 @@ export function SituationRoomView({
           </div>
 
           {/* Leading Parties Graph Chart in Ward (Lookalike!) */}
-          <div style={{ marginBottom: 28 }}>
+          <div style={{ marginBottom: 14 }}>
             <CandidateBarGraph
               title={`Leading Parties in ${selectedWard.name} (${selectedLga.name})`}
               candidates={activeWardBreakdown.candidateTotals || activeWardBreakdown.topParties}
               totalVotes={activeWardBreakdown.totalVotesCast}
-              maxVisible={6}
             />
           </div>
 
@@ -1471,7 +1445,7 @@ export function SituationRoomView({
             }}
           >
             {/* Stat 1: Total Votes Cast in PU */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Total Votes Cast in this PU
@@ -1479,7 +1453,7 @@ export function SituationRoomView({
                 <div
                   className="font-mono"
                   style={{
-                    fontSize: isTvWallMode ? '38px' : '32px',
+                    fontSize: isTvWallMode ? '34px' : '22px',
                     fontWeight: 800,
                     color: 'var(--color-primary, #2A1C16)',
                     marginTop: 6,
@@ -1498,8 +1472,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(201, 154, 39, 0.15)',
                   color: 'var(--color-mustard, #C99A27)',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -1508,7 +1482,7 @@ export function SituationRoomView({
             </div>
 
             {/* Stat 2: Official Statutory Status */}
-            <div className="purity-stat-card" style={{ padding: '20px 24px' }}>
+            <div className="purity-stat-card" style={{ padding: '12px 16px' }}>
               <div>
                 <div style={{ fontSize: 11, fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--text-muted)' }}>
                   Statutory Collation Status
@@ -1534,8 +1508,8 @@ export function SituationRoomView({
                 style={{
                   backgroundColor: 'rgba(21, 128, 61, 0.12)',
                   color: '#15803D',
-                  width: 48,
-                  height: 48,
+                  width: 36,
+                  height: 36,
                   borderRadius: 14,
                 }}
               >
@@ -1545,12 +1519,11 @@ export function SituationRoomView({
           </div>
 
           {/* Leading Parties Graph Chart in PU (Lookalike!) */}
-          <div style={{ marginBottom: 28 }}>
+          <div style={{ marginBottom: 14 }}>
             <CandidateBarGraph
               title={`Party Results in ${selectedPu.name}`}
               candidates={activePuBreakdown.candidateVotes}
               totalVotes={activePuBreakdown.totalVotesCast}
-              maxVisible={8}
             />
           </div>
 
