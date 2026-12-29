@@ -18,8 +18,11 @@ import {
   PuVoteBreakdown,
   CandidateVoteShare,
 } from '@/lib/results/pu-vote-calculator';
-import { CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
+import { AUTHORITATIVE_PARTIES, CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+
+// Every party's acronym once, in the order used across the app (for the override form)
+const OVERRIDE_PARTIES = Array.from(new Set(AUTHORITATIVE_PARTIES.map((p) => p.abbreviation)));
 import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
 import { TrainingBanner } from '@/components/common/TrainingBanner';
 import { GOVERNORSHIP_ELECTION_ID, getLgaIdForElection, resultBelongsToElection } from '@/lib/results/active-election';
@@ -43,8 +46,18 @@ interface SituationRoomViewProps {
 export function SituationRoomView({
   initialLevel = 'EC8D',
 }: SituationRoomViewProps) {
-  const { results: allResults, elections, candidatesMap } = useElectionData();
+  const { results: allResults, elections, candidatesMap, overrideResult, deleteResult } = useElectionData();
   const containerRef = useRef<HTMLDivElement>(null);
+
+  // Master admin controls on the polling unit ledger. The server checks the role again on every save.
+  const [isMasterAdmin, setIsMasterAdmin] = useState(false);
+  useEffect(() => {
+    setIsMasterAdmin(localStorage.getItem('oyo_session_role') === 'SUPER_ADMIN');
+  }, []);
+  const [overrideOpen, setOverrideOpen] = useState(false);
+  const [overrideDraft, setOverrideDraft] = useState<Record<string, string>>({});
+  const [overrideReason, setOverrideReason] = useState('');
+  const [overrideSaving, setOverrideSaving] = useState(false);
 
   // 1. Live Lagos WAT Clock
   const [liveWatTime, setLiveWatTime] = useState<string>('');
@@ -226,6 +239,53 @@ export function SituationRoomView({
     stateLeader && stateTotalVotesCast > 0
       ? Number(((stateLeadMargin / stateTotalVotesCast) * 100).toFixed(1))
       : 0;
+
+  // The stored Form EC8A result for the polling unit on screen (newest revision first)
+  const puResult = results
+    .filter((r) => r.polling_unit_id === selectedPu.id)
+    .sort((a, b) => (b.updated_at ?? '').localeCompare(a.updated_at ?? ''))[0];
+
+  const openOverride = () => {
+    if (!puResult) return;
+    const draft: Record<string, string> = {
+      accredited_voters: String(puResult.accredited_voters),
+      invalid_votes: String(puResult.invalid_votes),
+    };
+    OVERRIDE_PARTIES.forEach((party) => {
+      draft[party] = String(activePuBreakdown.candidateVotes.find((c) => c.partyAcronym === party)?.votes ?? 0);
+    });
+    setOverrideDraft(draft);
+    setOverrideReason('');
+    setOverrideOpen(true);
+  };
+
+  const saveOverride = async () => {
+    if (!puResult) return;
+    const whole = (value: string | undefined) => Math.max(0, Math.floor(Number(value) || 0));
+    setOverrideSaving(true);
+    const error = await overrideResult(
+      puResult.id,
+      {
+        accredited_voters: whole(overrideDraft.accredited_voters),
+        invalid_votes: whole(overrideDraft.invalid_votes),
+        party_votes: Object.fromEntries(OVERRIDE_PARTIES.map((party) => [party, whole(overrideDraft[party])])),
+      },
+      overrideReason,
+    );
+    setOverrideSaving(false);
+    if (!error) setOverrideOpen(false);
+  };
+
+  const confirmDeleteResult = async () => {
+    if (!puResult) return;
+    const ok = window.confirm(
+      `Delete the Form EC8A result for ${selectedPu.name}?\n\n` +
+        'The agent must enter the result again. Their morning selfie and checklist are kept. This cannot be undone.',
+    );
+    if (!ok) return;
+    const error = await deleteResult(puResult.id);
+    if (!error) setOverrideOpen(false);
+  };
 
   // Drill Navigation Handlers
   const handleDrillDownToLga = (lga: LGA) => {
@@ -1526,6 +1586,122 @@ export function SituationRoomView({
               totalVotes={activePuBreakdown.totalVotesCast}
             />
           </div>
+
+          {/* Master admin: override the figures or delete the result (SUPER_ADMIN only) */}
+          {isMasterAdmin && puResult && (
+            <div
+              style={{
+                marginBottom: 14,
+                padding: '12px 16px',
+                borderRadius: 14,
+                backgroundColor: '#FFFBEB',
+                border: '1px solid #FDE68A',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#92400E', textTransform: 'uppercase', letterSpacing: '0.06em' }}>
+                  Master Admin Controls
+                </span>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    type="button"
+                    onClick={() => (overrideOpen ? setOverrideOpen(false) : openOverride())}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: 'var(--color-primary, #2A1C16)',
+                      color: '#FAF8F2',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    {overrideOpen ? 'Close override' : 'Override figures'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmDeleteResult}
+                    style={{
+                      padding: '6px 14px',
+                      borderRadius: 9999,
+                      border: 'none',
+                      backgroundColor: '#B91C1C',
+                      color: '#FFFFFF',
+                      fontSize: 12,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Delete result
+                  </button>
+                </div>
+              </div>
+
+              {overrideOpen && (
+                <div style={{ marginTop: 12 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(110px, 1fr))', gap: 8 }}>
+                    {[
+                      { key: 'accredited_voters', label: 'Accredited (BVAS)' },
+                      { key: 'invalid_votes', label: 'Rejected votes' },
+                      ...OVERRIDE_PARTIES.map((party) => ({ key: party, label: party })),
+                    ].map((field) => (
+                      <label
+                        key={field.key}
+                        style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)' }}
+                      >
+                        {field.label}
+                        <input
+                          type="number"
+                          min={0}
+                          value={overrideDraft[field.key] ?? ''}
+                          onChange={(e) => setOverrideDraft((prev) => ({ ...prev, [field.key]: e.target.value }))}
+                          style={{
+                            height: 32,
+                            padding: '0 8px',
+                            borderRadius: 8,
+                            border: '1px solid #ECE6DC',
+                            fontFamily: 'var(--font-mono, monospace)',
+                            fontSize: 13,
+                          }}
+                        />
+                      </label>
+                    ))}
+                  </div>
+                  <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11, fontWeight: 700, color: 'var(--text-secondary)', marginTop: 10 }}>
+                    Reason for override (required, kept on the record)
+                    <input
+                      type="text"
+                      value={overrideReason}
+                      onChange={(e) => setOverrideReason(e.target.value)}
+                      placeholder="e.g. Figures checked against the signed Form EC8A"
+                      style={{ height: 34, padding: '0 10px', borderRadius: 8, border: '1px solid #ECE6DC', fontSize: 13 }}
+                    />
+                  </label>
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 10 }}>
+                    <button
+                      type="button"
+                      onClick={saveOverride}
+                      disabled={overrideSaving || overrideReason.trim().length < 5}
+                      style={{
+                        padding: '6px 16px',
+                        borderRadius: 9999,
+                        border: 'none',
+                        backgroundColor: '#15803D',
+                        color: '#FFFFFF',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: overrideSaving || overrideReason.trim().length < 5 ? 'not-allowed' : 'pointer',
+                        opacity: overrideSaving || overrideReason.trim().length < 5 ? 0.5 : 1,
+                      }}
+                    >
+                      {overrideSaving ? 'Saving...' : 'Save override'}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Pure Results Table: Candidate Breakdown (NO EC8A images as requested) */}
           <div

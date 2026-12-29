@@ -3,6 +3,7 @@
 import React, { useState, useMemo } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES } from '@/data/oyo-data';
+import { AUTHORITATIVE_PARTIES } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import { CameraUpload } from '@/components/common/CameraUpload';
@@ -16,6 +17,17 @@ import {
   IconClock,
   IconX,
 } from '@/components/common/Icons';
+
+// One entry per party acronym, so a party is never added twice under different IDs
+const PARTY_CHOICES = AUTHORITATIVE_PARTIES.filter(
+  (p, i, all) => all.findIndex((q) => q.abbreviation === p.abbreviation) === i,
+);
+
+/** Acronym for a party ID as stored on a result (e.g. "party-apm" -> "APM") */
+function acronymForPartyId(partyId: string): string {
+  const known = PARTY_CHOICES.find((p) => p.id === partyId) ?? MOCK_PARTIES.find((p) => p.id === partyId);
+  return known?.abbreviation ?? partyId.replace(/^party-/i, '').toUpperCase();
+}
 
 function lgaNameForId(lgaId?: string | null): string {
   if (!lgaId || lgaId === 'all') return 'All LGAs';
@@ -39,7 +51,8 @@ function hasMathMismatch(r: Result): boolean {
   const totalCast = r.total_votes_cast || 0;
   const valid = r.valid_votes || 0;
   const invalid = r.invalid_votes || 0;
-  return accredited <= 0 || totalCast !== accredited || valid + invalid !== totalCast;
+  // Fewer votes than accredited is normal (voters can leave without voting); more is not
+  return accredited <= 0 || totalCast > accredited || valid + invalid !== totalCast;
 }
 
 interface ReviewerCorrectionsViewProps {
@@ -67,6 +80,7 @@ export function ReviewerCorrectionsView({
     ec8aUrl: string | null;
   } | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+  const [addPartyId, setAddPartyId] = useState('');
 
   const resolvedLgaName = assignedLgaName || lgaNameForId(assignedLgaId);
 
@@ -689,6 +703,7 @@ export function ReviewerCorrectionsView({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
                 {Object.entries(formValues.party_votes).map(([partyId, votes]) => {
                   const party = MOCK_PARTIES.find((p) => p.id === partyId || p.abbreviation.toLowerCase() === partyId.toLowerCase());
+                  const acronym = acronymForPartyId(partyId);
                   return (
                     <div key={partyId} style={{ display: 'flex', alignItems: 'center', gap: 10, background: '#FAF8F2', padding: '10px 12px', borderRadius: 10, border: '1px solid #ECE6DC' }}>
                       <span
@@ -701,10 +716,11 @@ export function ReviewerCorrectionsView({
                           fontWeight: 700,
                         }}
                       >
-                        {party?.abbreviation || partyId}
+                        {party?.abbreviation || acronym}
                       </span>
                       <input
                         type="number"
+                        min={0}
                         value={votes}
                         onChange={(e) =>
                           setFormValues({
@@ -726,6 +742,55 @@ export function ReviewerCorrectionsView({
                   );
                 })}
               </div>
+
+              {/* Add a party whose count was never submitted */}
+              {(() => {
+                const present = new Set(Object.keys(formValues.party_votes).map(acronymForPartyId));
+                const missing = PARTY_CHOICES.filter((p) => !present.has(p.abbreviation));
+                if (missing.length === 0) return null;
+                return (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>
+                    <select
+                      value={addPartyId}
+                      onChange={(e) => setAddPartyId(e.target.value)}
+                      style={{ height: 36, padding: '0 10px', borderRadius: 8, border: '1px solid #ECE6DC', fontSize: 13, background: '#FFFFFF' }}
+                    >
+                      <option value="">Add a missing party...</option>
+                      {missing.map((p) => (
+                        <option key={p.id} value={p.id}>
+                          {p.abbreviation} - {p.name}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={!addPartyId}
+                      onClick={() => {
+                        if (!addPartyId) return;
+                        setFormValues({
+                          ...formValues,
+                          party_votes: { ...formValues.party_votes, [addPartyId]: 0 },
+                        });
+                        setAddPartyId('');
+                      }}
+                      style={{
+                        height: 36,
+                        padding: '0 14px',
+                        borderRadius: 9999,
+                        border: 'none',
+                        backgroundColor: 'var(--color-primary, #2A1C16)',
+                        color: '#FAF8F2',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: addPartyId ? 'pointer' : 'not-allowed',
+                        opacity: addPartyId ? 1 : 0.5,
+                      }}
+                    >
+                      Add party
+                    </button>
+                  </div>
+                );
+              })()}
             </div>
 
             {/* EC8A Upload */}

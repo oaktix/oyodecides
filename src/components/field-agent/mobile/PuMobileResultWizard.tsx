@@ -111,7 +111,8 @@ export function PuMobileResultWizard({
   }, [partyVotes]);
 
   const totalVotesCast = totalValidVotes + (Number(invalidVotes) || 0);
-  const isBalanced = accreditedVoters > 0 && totalVotesCast === accreditedVoters;
+  // Fewer votes than accredited is normal (voters can leave without voting); only more is an error
+  const isBalanced = accreditedVoters > 0 && totalVotesCast <= accreditedVoters;
   const isOverAccredited = totalVotesCast > accreditedVoters && accreditedVoters > 0;
   const discrepancy = Math.abs(totalVotesCast - accreditedVoters);
 
@@ -1192,7 +1193,7 @@ export function PuMobileResultWizard({
                     }}
                   >
                     {isBalanced
-                      ? '✓ PERFECT BALANCE: All Numbers Reconcile!'
+                      ? (totalVotesCast === accreditedVoters ? '✓ PERFECT BALANCE: All Numbers Reconcile!' : `OK: ${discrepancy} accredited voter${discrepancy === 1 ? '' : 's'} did not vote`)
                       : isOverAccredited
                         ? `⚠️ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
                         : accreditedVoters <= 0

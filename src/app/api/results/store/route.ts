@@ -1,7 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Result } from '@/types';
 import { AUTHORITATIVE_PARTIES, normalizePartyAcronym } from '@/data/authoritative-candidates';
-import { addIncomingResults } from '@/lib/results/server-store';
 import {
   GOVERNORSHIP_ELECTION_ID,
   LGA_ELECTION_IDS,
@@ -16,6 +15,7 @@ import { coversLga, puById } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { actorFrom, cleanEvidence, type EvidenceActor } from '@/lib/server/evidence';
 import {
+  deleteStoredResult,
   findResultById,
   needsCorrection,
   readResultsPage,
@@ -23,6 +23,7 @@ import {
   saveResult,
   updateStoredResult,
 } from '@/lib/server/results-repo';
+import { addIncomingResults, removeIncomingResult } from '@/lib/results/server-store';
 import { NO_STORE, denied, getSession, hasRole, type Session } from '@/lib/server/session';
 import { logActivity } from '@/lib/server/staff-activity';
 
@@ -70,6 +71,10 @@ export async function POST(request: NextRequest) {
 
     if (body?.action === 'submit' && body?.result) return await submit(session, modes, body.result, actorFrom(session.account, request));
     if (body?.action === 'update' && body?.id) return await update(session, String(body.id), body.updates ?? {}, actorFrom(session.account, request));
+    if (body?.action === 'delete' && body?.id) return await remove(session, String(body.id), actorFrom(session.account, request));
+    if (body?.action === 'override' && body?.id) {
+      return await override(session, String(body.id), body.figures ?? {}, String(body.reason ?? ''), actorFrom(session.account, request));
+    }
     return fail('Invalid action', 400);
   } catch (err) {
     console.error('[api/results/store] POST error:', err);
@@ -140,8 +145,8 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
   const problem =
     accredited <= 0
       ? 'BVAS accredited voters count is 0 or missing.'
-      : total !== accredited
-        ? `Total votes cast (${total}) does not equal BVAS accredited voters (${accredited}).`
+      : total > accredited
+        ? `Total votes cast (${total}) is more than BVAS accredited voters (${accredited}).`
         : null;
 
   // Only the agent's own phone can say where the agent was
@@ -215,6 +220,87 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
   addIncomingResults([outcome.saved]);
   if (!isAgent) await logActivity(account, 'Entered or corrected a result', { lgaId: pu.lga_id, subject: pu.name, training });
   return NextResponse.json({ result: outcome.saved }, { headers: NO_STORE });
+}
+
+/** Master admin only: removes a result so the agent starts Form EC8A again. */
+async function remove(session: Session, id: string, actor: EvidenceActor) {
+  if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+  const current = await findResultById(id);
+  if (!current) return fail('This result no longer exists. Please refresh.', 404);
+  await deleteStoredResult(current, actor);
+  removeIncomingResult(current.id);
+  const pu = puById.get(current.polling_unit_id);
+  await logActivity(session.account, 'Deleted a result so the agent can resubmit', {
+    lgaId: pu?.lga_id,
+    subject: pu?.name,
+    training: current.is_training,
+  });
+  return NextResponse.json({ result: current }, { headers: NO_STORE });
+}
+
+/** Master admin only: replaces the figures on a result. The reason is kept on the record. */
+async function override(
+  session: Session,
+  id: string,
+  figures: { accredited_voters?: unknown; invalid_votes?: unknown; party_votes?: Record<string, unknown> },
+  reason: string,
+  actor: EvidenceActor,
+) {
+  if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+  const note = reason.trim();
+  if (note.length < 5) return fail('Give a reason for the override (at least 5 characters).', 422);
+
+  const current = await findResultById(id);
+  if (!current) return fail('This result no longer exists. Please refresh.', 404);
+
+  const accredited = count(figures.accredited_voters);
+  const invalid = count(figures.invalid_votes);
+  if (Number.isNaN(accredited) || Number.isNaN(invalid)) return fail('Enter whole numbers for accredited and rejected votes.', 422);
+
+  const votes = new Map<string, number>();
+  for (const [party, raw] of Object.entries(figures.party_votes ?? {})) {
+    const acronym = normalizePartyAcronym(party);
+    if (!AUTHORITATIVE_PARTIES.some((p) => p.abbreviation === acronym)) return fail(`Unknown party: ${party}`, 422);
+    const n = count(raw);
+    if (Number.isNaN(n)) return fail(`Invalid vote count for ${acronym}.`, 422);
+    votes.set(acronym, n);
+  }
+
+  const valid = [...votes.values()].reduce((sum, v) => sum + v, 0);
+  const total = valid + invalid;
+  const balanced = accredited > 0 && total <= accredited;
+  const now = new Date().toISOString();
+  const { name } = session.account;
+
+  const updated = await updateStoredResult(
+    current,
+    {
+      accredited_voters: accredited,
+      valid_votes: valid,
+      invalid_votes: invalid,
+      total_votes_cast: total,
+      entries: [...votes].map(([acronym, v], i) => ({
+        id: `${current.id}-o${i}`,
+        result_id: current.id,
+        candidate_id: `cand-${acronym.toLowerCase()}`,
+        party_id: AUTHORITATIVE_PARTIES.find((p) => p.abbreviation === acronym)!.id,
+        votes: v,
+        created_at: now,
+      })),
+      has_mathematical_discrepancy: !balanced,
+      discrepancy_explanation: balanced
+        ? null
+        : `Overridden figures: total votes cast (${total}) is more than accredited voters (${accredited}).`,
+      reviewer_notes: `Overridden by ${name}: ${note}`,
+      reviewed_by: name,
+      reviewed_at: now,
+    },
+    actor,
+  );
+  addIncomingResults([updated]);
+  const pu = puById.get(updated.polling_unit_id);
+  await logActivity(session.account, 'Overrode a result', { lgaId: pu?.lga_id, subject: pu?.name, training: updated.is_training });
+  return NextResponse.json({ result: updated }, { headers: NO_STORE });
 }
 
 const REVIEW_FIELDS = [

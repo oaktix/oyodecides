@@ -99,6 +99,28 @@ export async function updateResultOnServer(id: string, updates: Partial<Result>)
   }
 }
 
+/** Master admin: removes a result. The agent can then send Form EC8A again. */
+export async function deleteResultOnServer(id: string): Promise<SaveOutcome> {
+  try {
+    return await post({ action: 'delete', id });
+  } catch {
+    return OFFLINE;
+  }
+}
+
+/** Master admin: replaces the figures on a result, with a reason kept on the record. */
+export async function overrideResultOnServer(
+  id: string,
+  figures: { accredited_voters: number; invalid_votes: number; party_votes: Record<string, number> },
+  reason: string,
+): Promise<SaveOutcome> {
+  try {
+    return await post({ action: 'override', id, figures, reason });
+  } catch {
+    return OFFLINE;
+  }
+}
+
 /** Every result that counts right now, or null if the server could not be reached. */
 export async function fetchAllResults(): Promise<{ results: Result[]; modes: ElectionModes } | null> {
   try {

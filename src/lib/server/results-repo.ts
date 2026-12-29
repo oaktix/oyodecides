@@ -7,6 +7,7 @@ import {
 import type { Result } from '@/types';
 import { logEvidence, type EvidenceActor } from './evidence';
 import {
+  deleteSettings,
   findSettingsByField,
   getSetting,
   insertSetting,
@@ -150,6 +151,16 @@ export async function updateStoredResult(
   await setSetting(keyFor(updated), updated);
   await logEvidence('RESULT_REVIEWED', keyFor(updated), actor, { changes: updates, result: updated });
   return updated;
+}
+
+/**
+ * Removes a polling unit's result entirely. The agent can then send the Form EC8A again.
+ * The evidence log keeps a copy of what was deleted.
+ */
+export async function deleteStoredResult(current: Result, actor: EvidenceActor): Promise<void> {
+  const key = keyFor(current);
+  await logEvidence('RESULT_DELETED', key, actor, { result: current });
+  await deleteSettings([key]);
 }
 
 /** Removes personal details before a result is shown to anyone but responsible staff. */

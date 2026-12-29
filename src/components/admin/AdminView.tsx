@@ -2012,7 +2012,11 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     <td style={{ textAlign: 'right' }}>
                       <button
                         type="button"
-                        onClick={() => deleteResult(r.id)}
+                        onClick={() => {
+                          if (window.confirm('Delete this result? The agent must enter Form EC8A again. Their morning selfie and checklist are kept.')) {
+                            deleteResult(r.id);
+                          }
+                        }}
                         className="btn btn-ghost btn-sm text-critical"
                         style={{ padding: '4px 8px', fontSize: '12px' }}
                       >

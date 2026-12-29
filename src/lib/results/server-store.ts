@@ -49,6 +49,11 @@ export function addIncomingResults(newResults: Result[]): void {
   broadcastServerEvent('RESULTS_UPDATED', newResults.map(redactResult), true);
 }
 
+/** Tells every open screen to drop a deleted result. */
+export function removeIncomingResult(id: string): void {
+  broadcastServerEvent('RESULT_DELETED', { id });
+}
+
 export function registerSseClient(controller: ReadableStreamDefaultController): () => void {
   store.sseControllers.add(controller);
 

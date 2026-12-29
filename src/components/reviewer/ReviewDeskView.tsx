@@ -55,7 +55,8 @@ function hasMathMismatch(r: Result): boolean {
   const totalCast = r.total_votes_cast || 0;
   const valid = r.valid_votes || 0;
   const invalid = r.invalid_votes || 0;
-  return accredited <= 0 || totalCast !== accredited || valid + invalid !== totalCast;
+  // Fewer votes than accredited is normal (voters can leave without voting); more is not
+  return accredited <= 0 || totalCast > accredited || valid + invalid !== totalCast;
 }
 
 export function ReviewDeskView({
@@ -158,7 +159,7 @@ export function ReviewDeskView({
     const invalidVotes = parseInt(manualRejected, 10) || 0;
     const totalVotesCast = validVotes + invalidVotes;
     const accreditedVoters = parseInt(manualBvas, 10) || 0;
-    const hasMismatch = accreditedVoters <= 0 || totalVotesCast !== accreditedVoters;
+    const hasMismatch = accreditedVoters <= 0 || totalVotesCast > accreditedVoters;
     const id = `manual-rev-${Date.now()}-${pu.id}`;
     const now = new Date().toISOString();
 

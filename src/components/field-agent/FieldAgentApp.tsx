@@ -97,7 +97,7 @@ function AgentConsole({
   activePu,
 }: FieldAgentAppProps & { activePu: PollingUnit }) {
   const { isOnline, pendingCount, failedItems, syncNow, isSyncing, refreshQueueStats, waitingOriginals } = useConnectivity();
-  const { results, elections, refreshResults } = useElectionData();
+  const { results, elections, refreshResults, removedResultIds } = useElectionData();
   const [mounted, setMounted] = useState(false);
   const [activeTab, setActiveTab] = useState<AgentViewTab>(externalTab || 'workspace');
 
@@ -110,7 +110,7 @@ function AgentConsole({
 
   // This polling unit's own return for the open election, and any correction asked for
   const ownResult = submission.open
-    ? [serverResult, ...results]
+    ? [serverResult && !removedResultIds.includes(serverResult.id) ? serverResult : undefined, ...results]
         .filter(
           (r): r is Result =>
             r?.polling_unit_id === activePu.id &&
@@ -506,6 +506,23 @@ function AgentConsole({
     startBlankForm();
     setActiveTab('results');
   }, [correctionOf, startBlankForm]);
+
+  // The master admin deleted this polling unit's result: open a blank Form EC8A on the results
+  // tab. The morning selfie and the readiness checklist stay as they are.
+  const seenOwnResultId = React.useRef<string | null>(null);
+  const ownResultId = ownResult?.id ?? null;
+  useEffect(() => {
+    if (ownResultId) {
+      seenOwnResultId.current = ownResultId;
+      return;
+    }
+    if (seenOwnResultId.current && submission.open && !waitingResult) {
+      seenOwnResultId.current = null;
+      startBlankForm();
+      setSubmittedReceipt(null);
+      setActiveTab('results');
+    }
+  }, [ownResultId, waitingResult, submission.open, startBlankForm]);
 
   const handleResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

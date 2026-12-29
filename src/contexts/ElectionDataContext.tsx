@@ -29,7 +29,14 @@ import {
   isLgaElection,
   type ElectionModes,
 } from '@/lib/results/active-election';
-import { fetchAllResults, mergeResults, submitResult, updateResultOnServer } from '@/lib/results/results-api';
+import {
+  deleteResultOnServer,
+  fetchAllResults,
+  mergeResults,
+  overrideResultOnServer,
+  submitResult,
+  updateResultOnServer,
+} from '@/lib/results/results-api';
 
 type RealtimeChannel = {
   on: (event: string, filter: Record<string, unknown>, callback: (payload: unknown) => void) => RealtimeChannel;
@@ -110,7 +117,16 @@ interface ElectionDataContextType {
   modes: ElectionModes | null;
   setModes: (modes: ElectionModes) => void;
   updateResult: (id: string, updates: Partial<Result>) => void;
-  deleteResult: (id: string) => void;
+  /** Master admin: replaces a result's figures. Returns an error message, or null when saved. */
+  overrideResult: (
+    id: string,
+    figures: { accredited_voters: number; invalid_votes: number; party_votes: Record<string, number> },
+    reason: string,
+  ) => Promise<string | null>;
+  /** Master admin: removes a result on the server. Returns an error message, or null when deleted. */
+  deleteResult: (id: string) => Promise<string | null>;
+  /** Results deleted during this session, so a stale copy is never shown as still submitted */
+  removedResultIds: string[];
   resetResults: () => void;
 
   // Site Content CMS
@@ -180,6 +196,7 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   const [parties, setParties] = useState<Party[]>(MOCK_PARTIES);
   const [lgaStatuses, setLgaStatuses] = useState<LGAStatusRow[]>(MOCK_LGA_STATUS_ROWS);
   const [results, setResults] = useState<Result[]>([]);
+  const [removedResultIds, setRemovedResultIds] = useState<string[]>([]);
   const [modes, setModes] = useState<ElectionModes | null>(null);
   const modesRef = useRef<ElectionModes | null>(null);
   useEffect(() => {
@@ -497,6 +514,10 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
             } else if (data.type === 'RESULTS_UPDATED') {
               applyDeltaResults(data.payload);
               reloadForStaff();
+            } else if (data.type === 'RESULT_DELETED' && data.payload?.id) {
+              const removedId: string = data.payload.id;
+              setResults((prev) => prev.filter((r) => r.id !== removedId));
+              setRemovedResultIds((prev) => (prev.includes(removedId) ? prev : [...prev, removedId]));
             }
           } catch {
             // Ignore heartbeat / malformed
@@ -758,14 +779,47 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
     }
   }, [refreshResults]);
 
-  const deleteResult = useCallback((id: string) => {
-    setResults((prev) => {
-      const next = prev.filter((r) => r.id !== id);
-      saveToStorage(STORAGE_KEYS.RESULTS, next);
-      broadcastLiveEvent('RESULTS_UPDATED', next);
-      return next;
-    });
-  }, []);
+  const overrideResult = useCallback(
+    async (
+      id: string,
+      figures: { accredited_voters: number; invalid_votes: number; party_votes: Record<string, number> },
+      reason: string,
+    ): Promise<string | null> => {
+      const { result: saved, error } = await overrideResultOnServer(id, figures, reason);
+      if (!saved) {
+        window.alert(`This override was not saved: ${error}`);
+        refreshResults();
+        return error ?? 'Not saved.';
+      }
+      setResults((prev) => {
+        const next = mergeResults(prev.filter((r) => r.id !== id), [saved], modesRef.current);
+        saveToStorage(STORAGE_KEYS.RESULTS, next);
+        return next;
+      });
+      broadcastLiveEvent('RESULTS_UPDATED', [saved]);
+      return null;
+    },
+    [refreshResults],
+  );
+
+  const deleteResult = useCallback(
+    async (id: string): Promise<string | null> => {
+      const { error } = await deleteResultOnServer(id);
+      if (error) {
+        window.alert(`This result was not deleted: ${error}`);
+        refreshResults();
+        return error;
+      }
+      setResults((prev) => {
+        const next = prev.filter((r) => r.id !== id);
+        saveToStorage(STORAGE_KEYS.RESULTS, next);
+        return next;
+      });
+      setRemovedResultIds((prev) => (prev.includes(id) ? prev : [...prev, id]));
+      return null;
+    },
+    [refreshResults],
+  );
 
   const resetResults = useCallback(() => {
     setResults([]);
@@ -958,7 +1012,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
         modes,
         setModes,
         updateResult,
+        overrideResult,
         deleteResult,
+        removedResultIds,
         resetResults,
 
         siteContent,
