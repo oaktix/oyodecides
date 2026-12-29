@@ -9,6 +9,7 @@ import {
   splitBy,
   stateOf,
   tally,
+  type Channel,
   votesOf,
   wardById,
   when,
@@ -62,6 +63,27 @@ export async function resultsPdf(
     { size: 9 },
   );
 
+  const { byState, byChannel } = breakdownOf(results);
+  pdf.heading('Review status and channel');
+  pdf.table(
+    [{ title: 'Review status', width: 260 }, { title: 'Polling units', width: 80, right: true }],
+    [
+      ['Approved', byState.approved],
+      ['Waiting for review', byState.review],
+      ['Correction requested', byState.correction],
+    ],
+    { size: 9 },
+  );
+  pdf.table(
+    [{ title: 'Sent through', width: 260 }, { title: 'Polling units', width: 80, right: true }],
+    [
+      [CHANNEL_NAMES.web, byChannel.web],
+      [CHANNEL_NAMES.whatsapp, byChannel.whatsapp],
+      [CHANNEL_NAMES.staff, byChannel.staff],
+    ],
+    { size: 9 },
+  );
+
   if (level) {
     const areas = splitBy(level, scope, results)
       .map((area) => ({ ...area, total: tally(area.results) }))
@@ -91,6 +113,22 @@ export async function resultsPdf(
 }
 
 type Row = Record<string, string | number | null>;
+
+/**
+ * How many polling units in these results are approved, waiting for review or awaiting a
+ * correction, and how many came through each channel. Rejected results are left out, as in totals.
+ */
+export function breakdownOf(results: Result[]) {
+  const counted = results.filter((r) => stateOf(r) !== 'rejected');
+  const byState = { approved: 0, review: 0, correction: 0 };
+  const byChannel: Record<Channel, number> = { web: 0, whatsapp: 0, staff: 0 };
+  for (const r of counted) {
+    const state = stateOf(r);
+    if (state !== 'rejected') byState[state] += 1;
+    byChannel[channelOf(r)] += 1;
+  }
+  return { byState, byChannel };
+}
 
 export function toWorkbook(sheets: Record<string, Row[]>): Buffer {
   const book = XLSX.utils.book_new();
@@ -126,6 +164,7 @@ export async function resultsWorkbook(scope: ReportScope, results: Result[], fil
   const areaSheet = (level: Level): Row[] =>
     splitBy(level, scope, results).map((area) => {
       const t = tally(area.results);
+      const b = breakdownOf(area.results);
       return {
         Code: area.code,
         [LEVEL_NAMES[level]]: area.name,
@@ -136,8 +175,15 @@ export async function resultsWorkbook(scope: ReportScope, results: Result[], fil
         'Rejected votes': t.rejected,
         'Total cast': t.valid + t.rejected,
         'BVAS accredited': t.accredited,
+        'Approved PUs': b.byState.approved,
+        'Waiting for review PUs': b.byState.review,
+        'Correction requested PUs': b.byState.correction,
+        'Via web': b.byChannel.web,
+        'Via WhatsApp': b.byChannel.whatsapp,
+        'Via staff feed': b.byChannel.staff,
       };
     });
+  const overall = breakdownOf(results);
 
   return toWorkbook({
     Totals: [
@@ -149,6 +195,12 @@ export async function resultsWorkbook(scope: ReportScope, results: Result[], fil
       { Candidate: '', Party: 'BVAS accredited voters', Code: '', Votes: total.accredited },
       { Candidate: '', Party: 'Polling units counted', Code: '', Votes: total.counted },
       { Candidate: '', Party: 'Polling units in area', Code: '', Votes: scope.units.length },
+      { Candidate: '', Party: 'Approved polling units', Code: '', Votes: overall.byState.approved },
+      { Candidate: '', Party: 'Waiting for review polling units', Code: '', Votes: overall.byState.review },
+      { Candidate: '', Party: 'Correction requested polling units', Code: '', Votes: overall.byState.correction },
+      { Candidate: '', Party: 'Sent via web', Code: '', Votes: overall.byChannel.web },
+      { Candidate: '', Party: 'Sent via WhatsApp', Code: '', Votes: overall.byChannel.whatsapp },
+      { Candidate: '', Party: 'Sent via reviewer or partner feed', Code: '', Votes: overall.byChannel.staff },
     ],
     'By LGA': areaSheet('lga'),
     'By ward': areaSheet('ward'),
