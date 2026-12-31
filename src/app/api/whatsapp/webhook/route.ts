@@ -27,8 +27,10 @@ import {
   type WhatsAppAiStep,
 } from '@/lib/ai/openrouter';
 import { OYO_LGAS, MOCK_PARTIES } from '@/data/oyo-data';
-import { getCandidatesForElectionType } from '@/data/authoritative-candidates';
-import { getSubmissionStatus, type ElectionConfig } from '@/lib/results/active-election';
+import { AUTHORITATIVE_PARTIES, contestingParties, getCandidatesForElectionType } from '@/data/authoritative-candidates';
+import { GOVERNORSHIP_ELECTION_ID, getSubmissionStatus, type ElectionConfig } from '@/lib/results/active-election';
+import { isPartnerResult } from '@/lib/results/status';
+import { cleanVotes, compareParties, parseSubmissionText, readCount, type ParsedSubmission } from '@/lib/results/whatsapp-results';
 import { phoneKey as toPhoneKey } from '@/lib/phone';
 import { findAccountByPhone, findPollingUnitByCode, puById } from '@/lib/server/accounts';
 import { CHECKLIST_ITEMS, getCheckIn, recordCheckIn } from '@/lib/server/check-ins';
@@ -78,6 +80,8 @@ interface WhatsAppSession {
   invalidVotes?: number;
   totalVotesCast?: number;
   votes?: Array<{ party: string; votes: number }>;
+  /** Figures waiting for the agent to confirm that the parties left out got no votes */
+  unconfirmed?: ParsedSubmission | null;
   ec8aUrl?: string;
   selfieUrl?: string;
   resultId?: string;
@@ -169,63 +173,6 @@ async function saveSession(phone: string, session: WhatsAppSession): Promise<voi
   await setSetting(sessionKey(phone), session);
 }
 
-// ─── Message Text Parser ───────────────────────────────────────────────────────
-
-interface ParsedSubmission {
-  puCode: string | null;
-  bvas: number;
-  declaredValid: number | null;
-  declaredTotal: number | null;
-  votes: Array<{ party: string; votes: number }>;
-  rejectedVotes: number;
-}
-
-function parseSubmissionText(text: string): ParsedSubmission {
-  const lines = text
-    .split('\n')
-    .map((l) => l.trim())
-    .filter(Boolean);
-
-  let puCode: string | null = null;
-  let bvas = 0;
-  let rejectedVotes = 0;
-  let declaredValid: number | null = null;
-  let declaredTotal: number | null = null;
-  const votes: Array<{ party: string; votes: number }> = [];
-
-  const RESERVED = new Set(['RESULTS', 'PU', 'BVAS', 'REJECTED', 'INVALID', 'TOTAL', 'VALID']);
-
-  for (const line of lines) {
-    const colonIdx = line.indexOf(':');
-    if (colonIdx === -1) continue;
-
-    const key = line.slice(0, colonIdx).trim().toUpperCase();
-    const val = line.slice(colonIdx + 1).trim();
-
-    if (key === 'PU') {
-      puCode = val;
-    } else if (key === 'BVAS') {
-      bvas = parseInt(val, 10) || 0;
-    } else if (key === 'REJECTED' || key === 'INVALID') {
-      rejectedVotes = parseInt(val, 10) || 0;
-    } else if (key === 'VALID') {
-      const n = parseInt(val, 10);
-      if (!isNaN(n)) declaredValid = n;
-    } else if (key === 'TOTAL') {
-      const n = parseInt(val, 10);
-      if (!isNaN(n)) declaredTotal = n;
-    } else if (!RESERVED.has(key) && key.length >= 1 && key.length <= 10) {
-      const v = parseInt(val, 10);
-      if (!isNaN(v) && v >= 0) {
-        votes.push({ party: key, votes: v });
-      }
-    }
-  }
-
-  return { puCode, bvas, declaredValid, declaredTotal, votes, rejectedVotes };
-}
-
-// ─── Ordinary Message Filter ─────────────────────────────────────────────────────
 // Returns true only if the message is election-relevant (media or election keywords).
 // Ordinary personal chat is silently ignored — no election reply is sent.
 function isElectionMessage(messageText: string, hasMedia: boolean, triggerCodeword: string): boolean {
@@ -243,18 +190,24 @@ function isElectionMessage(messageText: string, hasMedia: boolean, triggerCodewo
   if (/\bSELFIE\b/i.test(upper)) return true;
   if (/\b(BVAS|REJECTED|INVALID|VALID|TOTAL)\b/i.test(upper)) return true;
 
-  const partyCodes = ['APM', 'APC', 'PDP', 'LP', 'A', 'NNPP', 'SDP', 'ADC', 'ZLP', 'NRM'];
-  for (const code of partyCodes) {
+  for (const { abbreviation: code } of AUTHORITATIVE_PARTIES) {
     if (new RegExp(`\\b${code}\\s*:`, 'i').test(upper)) return true;
   }
 
   return false;
 }
 
-const resultsTemplate = (puKnown?: boolean) =>
-  `RESULTS\n${puKnown ? '' : 'PU: 30-01-01-001\n'}BVAS: 0\nAPM: 0\nAPC: 0\nPDP: 0\nA: 0\nLP: 0\nREJECTED: 0`;
+/** Lists every party in the election, so votes for smaller parties are not left out. */
+const resultsTemplate = (electionId: string, puKnown?: boolean) =>
+  [
+    'RESULTS',
+    ...(puKnown ? [] : ['PU: 30-01-01-001']),
+    'BVAS: 0',
+    ...contestingParties(electionId).map((party) => `${party}: 0`),
+    'REJECTED: 0',
+  ].join('\n');
 
-async function sendResultsInstructionsAndTemplate(senderPhone: string, session: WhatsAppSession) {
+async function sendResultsInstructionsAndTemplate(senderPhone: string, session: WhatsAppSession, electionId: string) {
   const known = session.puKnown;
   await sendWhatsApp(
     senderPhone,
@@ -265,11 +218,17 @@ async function sendResultsInstructionsAndTemplate(senderPhone: string, session: 
     `*Step 4:* Once math is verified, we will ask for your *Form EC8A photo*.\n` +
     `*Step 5:* Finally, send your *closing verification selfie* to lock and submit.`,
   );
-  await sendWhatsApp(senderPhone, resultsTemplate(known));
+  await sendWhatsApp(senderPhone, resultsTemplate(electionId, known));
 }
 
 /** What to tell an agent whose polling unit already has a result, however it was sent. */
 function alreadySubmittedNotice(result: Result, agentId: string, puLabel: string): string {
+  if (isPartnerResult(result)) {
+    return (
+      `🔒 *OYO DECIDES — Result Already Submitted*\n\n` +
+      `Results have already been submitted for ${puLabel}${result.is_training ? ' (training)' : ''}. You do not need to send anything.`
+    );
+  }
   const channel =
     result.agent_id !== agentId ? 'your LGA Reviewer' : result.source === 'WHATSAPP' ? 'WhatsApp' : 'the web portal';
   const time = new Date(result.server_received_at).toLocaleString('en-GB', {
@@ -416,10 +375,10 @@ export async function POST(req: NextRequest) {
   const now = electionNow();
   const agentPu = agent ? puById.get(agent.assigned_polling_unit_id ?? '') : undefined;
   const status = agentPu
-    ? getSubmissionStatus(agentPu.lga_id, modes, true, now)
+    ? getSubmissionStatus(modes, true, now)
     : hasTraining(modes)
       ? null
-      : getSubmissionStatus(null, modes, false, now);
+      : getSubmissionStatus(modes, false, now);
 
   if (status && !status.open) {
     if (hasTriggerCodeword) {
@@ -449,14 +408,18 @@ export async function POST(req: NextRequest) {
         lgaName: OYO_LGAS.find((l) => l.id === own.pu.lga_id)?.name ?? 'Oyo State',
       }
     : { training: true };
+  // The election the template is for. A trainee without a polling unit practises the open one.
+  const practiceStatus = own ? own.status : getSubmissionStatus(modes, false, now);
+  const templateElection = practiceStatus.open ? practiceStatus.electionId : GOVERNORSHIP_ELECTION_ID;
   const nowIso = new Date().toISOString();
   const practiceWord = own ? 'PRACTISE' : triggerCodeword;
 
   // What this polling unit has already sent, on WhatsApp or the web portal
   const inStore = own ? await getStoredResult(own.status.electionId, own.pu.id, own.status.training) : null;
-  const stored = inStore && (official || inStore.agent_id === own?.agent.id) ? inStore : null;
-  const correction = stored && needsCorrection(stored) ? stored : null;
-  const wantsPractice = !official && !correction && /^\W*practi[sc]e\b/i.test(messageText);
+  const fromPartner = Boolean(inStore && isPartnerResult(inStore));
+  const stored = inStore && (official || fromPartner || inStore.agent_id === own?.agent.id) ? inStore : null;
+  const correction = stored && !fromPartner && needsCorrection(stored) ? stored : null;
+  const wantsPractice = !official && !correction && !fromPartner && /^\W*practi[sc]e\b/i.test(messageText);
   const canStart = hasTriggerCodeword || Boolean(correction) || Boolean(own && wantsPractice);
   if (!existingSession && !canStart) return notStarted();
 
@@ -478,6 +441,7 @@ export async function POST(req: NextRequest) {
   if (own && stored && !correction) {
     const practising =
       !official &&
+      !fromPartner &&
       (wantsPractice ||
         (existingSession !== null &&
           existingSession.step !== 'LOCKED' &&
@@ -518,7 +482,7 @@ export async function POST(req: NextRequest) {
           `\n*1.* Copy the template below and send the correct figures.\n` +
           `*2.* Send a *new photo of Form EC8A*.\n*3.* Send a closing selfie.`,
       );
-      await sendWhatsApp(senderPhone, resultsTemplate(true));
+      await sendWhatsApp(senderPhone, resultsTemplate(own.status.electionId, true));
       return NextResponse.json({ received: true, action: 'correction_started' });
     }
   }
@@ -599,7 +563,7 @@ export async function POST(req: NextRequest) {
       await saveSession(phoneKey, session);
       if (checklistDone) {
         await sendWhatsApp(senderPhone, `${heading}✅ Your *morning selfie* and *station checklist* are already recorded for today.`);
-        await sendResultsInstructionsAndTemplate(senderPhone, session);
+        await sendResultsInstructionsAndTemplate(senderPhone, session, templateElection);
       } else {
         await sendWhatsApp(senderPhone, `${heading}✅ Your *morning selfie* is already recorded for today.\n\n${CHECKLIST_TEXT}`);
       }
@@ -625,7 +589,7 @@ export async function POST(req: NextRequest) {
       };
       await saveSession(phoneKey, session);
 
-      if (checklistDone) await sendResultsInstructionsAndTemplate(senderPhone, session);
+      if (checklistDone) await sendResultsInstructionsAndTemplate(senderPhone, session, templateElection);
       else await sendWhatsApp(senderPhone, `✅ *Morning Attendance Selfie Verified*\n\n${CHECKLIST_TEXT}`);
       return NextResponse.json({ received: true, action: 'morning_selfie_verified' });
     }
@@ -680,7 +644,7 @@ export async function POST(req: NextRequest) {
       });
 
       await checkIn({ checklist_done: CHECKLIST_ITEMS });
-      await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
+      await sendResultsInstructionsAndTemplate(senderPhone, existingSession, templateElection);
       return NextResponse.json({ received: true, action: 'checklist_confirmed_template_sent' });
     }
 
@@ -805,7 +769,7 @@ export async function POST(req: NextRequest) {
 
     // A practice session can outlast its election (for example when it is switched to live)
     const practice = existingSession.training
-      ? getSubmissionStatus(matchedPu?.lga_id, modes, false, now)
+      ? getSubmissionStatus(modes, false, now)
       : null;
     const stillValid =
       matchedPu && activeElection &&
@@ -926,6 +890,7 @@ export async function POST(req: NextRequest) {
     try {
       outcome = await saveResult(resultRecord, {
         overwrite: existingSession.training,
+        fromAgent: true,
         correcting: existingSession.correctionOf,
       });
     } catch (dbErr) {
@@ -945,7 +910,7 @@ export async function POST(req: NextRequest) {
       });
       await sendWhatsApp(
         senderPhone,
-        needsCorrection(outcome.conflict)
+        needsCorrection(outcome.conflict) && !isPartnerResult(outcome.conflict)
           ? `⚠️ *OYO DECIDES* — The Review Desk asked for a correction, so this one was not recorded. Reply *READY* to send it again.`
           : alreadySubmittedNotice(outcome.conflict, agentId, `*${existingSession.puName}* (${existingSession.puCode})`),
       );
@@ -990,9 +955,15 @@ export async function POST(req: NextRequest) {
   const isStructuredSubmission =
     /\bRESULTS?\b/i.test(messageText) &&
     (own ? /\bBVAS\s*:/i.test(messageText) : /\bPU\s*:/i.test(messageText));
-  let parsed: ParsedSubmission | null = isStructuredSubmission ? parseSubmissionText(messageText) : null;
+  // YES to "the parties you left out got no votes"
+  const confirmsZeros = Boolean(existingSession.unconfirmed) && /^\W*(yes|confirm|confirmed)\W*$/i.test(messageText);
+  let parsed: ParsedSubmission | null = confirmsZeros
+    ? existingSession.unconfirmed!
+    : isStructuredSubmission
+      ? parseSubmissionText(messageText)
+      : null;
 
-  if (!isStructuredSubmission) {
+  if (!parsed) {
     const ai = messageText
       ? await runWhatsAppAssistant({
           step: 'AWAITING_RESULTS',
@@ -1009,13 +980,16 @@ export async function POST(req: NextRequest) {
       Array.isArray(ai.extractedSubmission.votes) &&
       ai.extractedSubmission.votes.length > 0
     ) {
+      const rejected = readCount(ai.extractedSubmission.rejectedVotes);
+      const { votes, problems } = cleanVotes(ai.extractedSubmission.votes);
       parsed = {
         puCode: ai.extractedSubmission.puCode,
-        bvas: Number(ai.extractedSubmission.bvas) || 0,
+        bvas: readCount(ai.extractedSubmission.bvas) ?? 0,
         declaredValid: null,
         declaredTotal: null,
-        votes: ai.extractedSubmission.votes,
-        rejectedVotes: Number(ai.extractedSubmission.rejectedVotes) || 0,
+        votes,
+        rejectedVotes: rejected ?? 0,
+        problems: rejected === null ? [...problems, 'The number of rejected votes is missing.'] : problems,
       };
     } else if (ai?.replyText) {
       await saveSession(phoneKey, {
@@ -1026,7 +1000,7 @@ export async function POST(req: NextRequest) {
       await sendWhatsApp(senderPhone, ai.replyText);
       return NextResponse.json({ received: true, action: 'ai_replied_awaiting_results' });
     } else {
-      await sendResultsInstructionsAndTemplate(senderPhone, existingSession);
+      await sendResultsInstructionsAndTemplate(senderPhone, existingSession, templateElection);
       return NextResponse.json({ received: true, action: 'template_sent' });
     }
   }
@@ -1053,7 +1027,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ received: true, action: 'missing_pu_code' });
   }
 
-  if (parsed.votes.length === 0) {
+  if (parsed.votes.length === 0 && parsed.problems.length === 0) {
     const reply = `❌ *OYO DECIDES* — No party vote tallies found.\n\nPlease include lines like \`APM: 120\`, \`APC: 95\`, \`PDP: 60\` and re-send.`;
     await saveSession(phoneKey, {
       ...existingSession,
@@ -1081,13 +1055,27 @@ export async function POST(req: NextRequest) {
 
   const matchedLga = OYO_LGAS.find((l) => l.id === matchedPu.lga_id);
 
-  // The election follows the polling unit's LGA. Practice stops where a live election is open.
-  const current = own?.status ?? getSubmissionStatus(matchedPu.lga_id, modes, false, now);
+  // Practice stops while any election is live.
+  const current = own?.status ?? getSubmissionStatus(modes, false, now);
   if (!current.open || (!own && !current.training)) {
     await sendWhatsApp(senderPhone, `⛔ *OYO DECIDES* — ${current.message}`);
     return NextResponse.json({ received: true, action: 'practice_not_available', lga: matchedLga?.name });
   }
   const election: ElectionConfig = { electionId: current.electionId, electionType: current.electionType };
+
+  const parties = compareParties(parsed.votes, contestingParties(election.electionId));
+  const problems = [
+    ...parsed.problems,
+    ...parties.unknown.map((party) => `${party} is not a party in this election.`),
+  ];
+  if (problems.length > 0) {
+    await saveSession(phoneKey, { ...existingSession, unconfirmed: null, updatedAt: nowIso });
+    await sendWhatsApp(
+      senderPhone,
+      `❌ *OYO DECIDES* — Some lines could not be read:\n\n${problems.map((p) => `• ${p}`).join('\n')}\n\nPlease correct them and send all your results again.`,
+    );
+    return NextResponse.json({ received: true, action: 'unreadable_results' });
+  }
 
   // Deterministic math accuracy validation (AI cannot bypass)
   const validVotes = parsed.votes.reduce((s, v) => s + v.votes, 0);
@@ -1127,11 +1115,26 @@ export async function POST(req: NextRequest) {
 
     await saveSession(phoneKey, {
       ...existingSession,
+      unconfirmed: null,
       history: appendHistory(existingSession.history, messageText, reply),
       updatedAt: new Date().toISOString(),
     });
     await sendWhatsApp(senderPhone, reply);
     return NextResponse.json({ received: true, action: 'math_check_failed', errors: mathErrors });
+  }
+
+  // Parties left out are never assumed to have no votes
+  if (parties.missing.length > 0) {
+    if (!confirmsZeros) {
+      await saveSession(phoneKey, { ...existingSession, unconfirmed: parsed, updatedAt: nowIso });
+      await sendWhatsApp(
+        senderPhone,
+        `⚠️ *OYO DECIDES* — You did not list: *${parties.missing.join(', ')}*.\n\n` +
+          `If they all got *0 votes* on Form EC8A, reply *YES*. If not, send all your results again with them included.`,
+      );
+      return NextResponse.json({ received: true, action: 'missing_parties', parties: parties.missing });
+    }
+    parsed = { ...parsed, votes: [...parsed.votes, ...parties.missing.map((party) => ({ party, votes: 0 }))] };
   }
 
   // Math passed! Save Step 3 results and request Form EC8A photo
@@ -1147,6 +1150,7 @@ export async function POST(req: NextRequest) {
   await saveSession(phoneKey, {
     ...existingSession,
     step: 'AWAITING_EC8A',
+    unconfirmed: null,
     puId: matchedPu.id,
     puName: matchedPu.name,
     puCode: matchedPu.delimitation_code || matchedPu.code || matchedPu.id,

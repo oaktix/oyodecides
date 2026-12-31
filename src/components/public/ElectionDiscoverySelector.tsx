@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { ElectionType } from '@/types';
 import { PUBLIC_ELECTIONS, PublicElectionEvent } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
+import { isApprovedResult } from '@/lib/results/status';
 import { getElectionResultsHref, resultBelongsToElection } from '@/lib/results/active-election';
 import { VerificationBadge } from './VerificationBadge';
 import {
@@ -21,7 +22,7 @@ interface ElectionDiscoverySelectorProps {
 
 export function ElectionDiscoverySelector({
   onSelectElection,
-  defaultType = 'GOVERNORSHIP',
+  defaultType = 'PRESIDENTIAL',
   showExploreButton = true,
 }: ElectionDiscoverySelectorProps) {
   const { elections, results } = useElectionData();
@@ -37,17 +38,17 @@ export function ElectionDiscoverySelector({
     hasActive: boolean;
   }> = [
     {
+      type: 'PRESIDENTIAL',
+      label: 'Presidential',
+      sublabel: 'Oyo State votes only',
+      count: elections.filter(e => e.type === 'PRESIDENTIAL').length || 1,
+      hasActive: true,
+    },
+    {
       type: 'GOVERNORSHIP',
       label: 'Governorship',
       sublabel: 'Statewide Executive Office',
       count: elections.filter(e => e.type === 'GOVERNORSHIP').length || 1,
-      hasActive: true,
-    },
-    {
-      type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
-      label: 'LG Chairmanship',
-      sublabel: 'Ibadan North & Saki East',
-      count: elections.filter(e => e.type === 'LOCAL_GOVERNMENT_CHAIRMANSHIP').length || 2,
       hasActive: true,
     },
   ];
@@ -70,7 +71,7 @@ export function ElectionDiscoverySelector({
   const getElectionLiveMetrics = (election: PublicElectionEvent) => {
     const totalEligible = election.totalEligiblePUs || 6390;
     const electionResults = results.filter(
-      (r) => resultBelongsToElection(r, election.id) && r.status !== 'REJECTED'
+      (r) => resultBelongsToElection(r, election.id) && isApprovedResult(r)
     );
 
     const pusReporting = new Set(electionResults.map((r) => r.polling_unit_id)).size;

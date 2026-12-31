@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { formatPhone, phoneKey } from '@/lib/phone';
-import { LGA_ELECTION_IDS, getSubmissionWindow, type ElectionModes } from '@/lib/results/active-election';
 import { agentAccount, findAccountByPhone, isSuspended } from '@/lib/server/accounts';
-import { electionNow, getElectionModes } from '@/lib/server/election-modes';
+import { getElectionModes } from '@/lib/server/election-modes';
 import { NO_STORE, hasTraining, startSession } from '@/lib/server/session';
 import { deleteSettings, getSetting, setSetting } from '@/lib/server/settings-store';
 import { logActivity } from '@/lib/server/staff-activity';
@@ -18,13 +17,11 @@ interface OtpRecord {
 
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
 
-/** While the LGA elections are being practised, trainees get a unit in one of those LGAs. */
-function randomPollingUnit(modes: ElectionModes) {
-  const lgaPractice = modes.lga === 'training' && electionNow() < getSubmissionWindow('lga').closesAt;
-  const pool = lgaPractice ? OYO_POLLING_UNITS.filter((p) => LGA_ELECTION_IDS[p.lga_id]) : OYO_POLLING_UNITS;
-  const lgaIds = [...new Set(pool.map((p) => p.lga_id))];
+/** Trainees practise in a random unit, with every LGA equally likely. */
+function randomPollingUnit() {
+  const lgaIds = [...new Set(OYO_POLLING_UNITS.map((p) => p.lga_id))];
   const lgaId = lgaIds[Math.floor(Math.random() * lgaIds.length)];
-  const units = pool.filter((p) => p.lga_id === lgaId);
+  const units = OYO_POLLING_UNITS.filter((p) => p.lga_id === lgaId);
   return units[Math.floor(Math.random() * units.length)];
 }
 
@@ -62,7 +59,7 @@ export async function POST(request: NextRequest) {
       return fail('This phone number is not registered. Please contact your LGA Supervisor.', 403);
     }
 
-    const pu = randomPollingUnit(modes);
+    const pu = randomPollingUnit();
     const account = agentAccount(`trainee-${key}`, 'Training Agent', phone, pu);
     return startSession(NextResponse.json({ user: account }, { headers: NO_STORE }), {
       uid: account.id,

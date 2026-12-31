@@ -13,6 +13,7 @@ import { useConnectivity } from '@/contexts/ConnectivityContext';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { enqueueSubmission, getPendingSubmissions, removeQueueItem, type QueuedItem } from '@/lib/offline/db';
 import { resultBelongsToElection, type SubmissionStatus } from '@/lib/results/active-election';
+import { isPartnerResult } from '@/lib/results/status';
 import { checkClock, locationState, onLocationChange, takeStamp, watchLocation, type LocationState } from '@/lib/evidence/geo';
 import { sendOriginals } from '@/lib/evidence/photos';
 import type { PhotoEvidence, PhotoKind } from '@/lib/evidence/types';
@@ -117,12 +118,12 @@ function AgentConsole({
             resultBelongsToElection(r, submission.electionId) &&
             Boolean(r.is_training) === submission.training &&
             // Several trainees can share a polling unit
-            (!submission.training || r.agent_id === currentAgent.id),
+            (!submission.training || r.agent_id === currentAgent.id || isPartnerResult(r)),
         )
         .reduce<Result | undefined>((newest, r) => (newest && newest.updated_at >= r.updated_at ? newest : r), undefined)
     : undefined;
   const rejectionNotice =
-    ownResult?.status === 'CLARIFICATION_REQUIRED' || ownResult?.status === 'REJECTED'
+    ownResult && !isPartnerResult(ownResult) && (ownResult.status === 'CLARIFICATION_REQUIRED' || ownResult.status === 'REJECTED')
       ? {
           reason: ownResult.discrepancy_explanation || 'The Review Desk asked for a correction',
           notes: ownResult.reviewer_notes ?? undefined,
@@ -527,6 +528,13 @@ function AgentConsole({
   const handleResultSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!submission.open) return;
+    // Checked here too, so an offline agent finds out now and not when the result is finally sent
+    if (totalVotesCast > accreditedVoters) {
+      setSubmitError(
+        `Total votes cast (${totalVotesCast}) is more than BVAS accredited voters (${accreditedVoters}). Check the figures against Form EC8A.`,
+      );
+      return;
+    }
     setIsSubmitting(true);
     setSubmitError(null);
     const id = (submissionId.current ??= `agent-res-${Date.now()}-${activePu.id}`);
@@ -1190,6 +1198,7 @@ function AgentConsole({
                 ) : (
                 <PuMobileResultWizard
                   key={formNumber}
+                  electionId={submission.electionId}
                   activePu={activePu}
                   activeWard={activeWard}
                   activeLga={activeLga}

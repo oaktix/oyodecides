@@ -162,7 +162,7 @@ export async function sendSubmissionAck(
     `Reference: \`${resultId.slice(0, 8).toUpperCase()}\`\n\n` +
     `${statusLine}\n\n` +
     `Thank you. Your submission is now in the Reviewer's queue.\n` +
-    `_Oyo State Governorship Election_`;
+    `_Oyo State Election Monitoring_`;
 
   await sendWhatsApp(to, text, { reference: `ack-${resultId}` });
 }

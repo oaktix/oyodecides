@@ -5,20 +5,9 @@ const nextConfig: NextConfig = {
   compress: true,
   poweredByHeader: false,
 
-  // Old LGA links (?electionId= or ?election=) go to the dedicated LGA results pages
+  // The December 2026 LGA elections are over and no longer shown
   async redirects() {
-    return ['electionId', 'election'].map((key) => ({
-      source: '/results',
-      has: [
-        {
-          type: 'query' as const,
-          key,
-          value: '(?<lgaElection>elec-oyo-lg-(?:ibadan-north|saki-east)-2027)',
-        },
-      ],
-      destination: '/results/lga/:lgaElection',
-      permanent: false,
-    }));
+    return [{ source: '/results/lga/:path*', destination: '/results', permanent: false }];
   },
 
   async headers() {

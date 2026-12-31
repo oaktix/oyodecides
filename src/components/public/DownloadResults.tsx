@@ -14,7 +14,7 @@ export function DownloadResults({ electionId }: { electionId: string }) {
   const [by, setBy] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const isLive = modes ? getElectionMode(electionId, modes) === 'live' : false;
+  const isLive = modes ? getElectionMode(electionId, modes) !== 'training' : false;
 
   const download = async () => {
     setBusy(true);
@@ -47,14 +47,13 @@ export function DownloadResults({ electionId }: { electionId: string }) {
       {open && isLive && (
         <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12, alignItems: 'end' }}>
           <AreaPicker
-            electionId={electionId}
             area={area}
             onChange={(next) => {
               setArea(next);
-              setBy(validBreakdown(electionId, next, by));
+              setBy(validBreakdown(next, by));
             }}
           />
-          <BreakdownChoice electionId={electionId} area={area} value={by} onChange={setBy} />
+          <BreakdownChoice area={area} value={by} onChange={setBy} />
           <button type="button" className="btn btn-primary" style={{ height: 42, justifyContent: 'center' }} disabled={busy} onClick={download}>
             {busy ? 'Preparing...' : 'Get PDF'}
           </button>

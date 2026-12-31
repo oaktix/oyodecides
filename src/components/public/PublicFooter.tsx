@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { GOVERNORSHIP_ELECTION_ID, PRESIDENTIAL_ELECTION_ID, getElectionResultsHref } from '@/lib/results/active-election';
 import { IconLock } from '@/components/common/Icons';
 
 export function PublicFooter() {
@@ -99,18 +100,13 @@ export function PublicFooter() {
             </div>
             <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'flex', flexDirection: 'column', gap: 10 }}>
               <li>
-                <Link href="/results" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
+                <Link href={getElectionResultsHref(PRESIDENTIAL_ELECTION_ID)} style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
+                  Presidential Results (Oyo State)
+                </Link>
+              </li>
+              <li>
+                <Link href={getElectionResultsHref(GOVERNORSHIP_ELECTION_ID)} style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
                   Governorship Results
-                </Link>
-              </li>
-              <li>
-                <Link href="/results/lga/elec-oyo-lg-ibadan-north-2027" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
-                  Ibadan North LGA Results
-                </Link>
-              </li>
-              <li>
-                <Link href="/results/lga/elec-oyo-lg-saki-east-2027" style={{ color: '#FAF8F2', textDecoration: 'none', opacity: 0.85 }}>
-                  Saki East LGA Results
                 </Link>
               </li>
               <li>

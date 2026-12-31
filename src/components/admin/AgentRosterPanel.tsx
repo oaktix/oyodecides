@@ -6,7 +6,10 @@ import { OYO_LGAS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { isUsablePhone } from '@/lib/phone';
 import { readSpreadsheet } from '@/lib/spreadsheet';
 import {
-  LGA_ELECTION_IDS,
+  ELECTION_MODES,
+  ELECTION_SCOPES,
+  getElectionTitle,
+  getLiveScope,
   getSubmissionWindow,
   type ElectionMode,
   type ElectionScope,
@@ -56,10 +59,8 @@ const PHOTO_OUTCOMES: Record<PhotoLogEntry['outcome'], string> = {
   SAVE_FAILED: 'The photo opened but Cloudinary did not save it.',
 };
 
-const SCOPES: Array<{ scope: ElectionScope; title: string; lgaIds: string[] }> = [
-  { scope: 'lga', title: 'LGA elections (Ibadan North, Saki East)', lgaIds: Object.keys(LGA_ELECTION_IDS) },
-  { scope: 'governorship', title: 'Governorship election', lgaIds: OYO_LGAS.map((l) => l.id) },
-];
+const MODE_NAMES: Record<ElectionMode, string> = { training: 'Training', live: 'Live', closed: 'Closed' };
+const ALL_LGA_IDS = OYO_LGAS.map((l) => l.id);
 const PUS_BY_LGA = new Map(
   OYO_LGAS.map((l) => [l.id, OYO_POLLING_UNITS.filter((p) => p.lga_id === l.id).length]),
 );
@@ -67,7 +68,7 @@ const CARD: React.CSSProperties = { padding: 20 };
 const HEADING: React.CSSProperties = { fontSize: '1.05rem', fontWeight: 800, margin: 0 };
 const NOTE: React.CSSProperties = { fontSize: '13px', color: 'var(--text-secondary)', margin: '4px 0 0' };
 
-/** Training/Live switches and the list of agents attached to polling units. */
+/** Election mode switches and the list of agents attached to polling units. */
 export function AgentRosterPanel() {
   const { users, modes, setModes, refreshUsers, refreshResults } = useElectionData();
   const [busy, setBusy] = useState(false);
@@ -120,21 +121,26 @@ export function AgentRosterPanel() {
     return null;
   };
 
-  const switchMode = async (scope: ElectionScope, title: string, lgaIds: string[], mode: ElectionMode) => {
-    const { assigned, total } = coverage(lgaIds);
+  const liveScope = modes && getLiveScope(modes);
+  const switchMode = async (scope: ElectionScope, mode: ElectionMode) => {
+    const title = getElectionTitle(scope);
+    const { assigned, total } = coverage(ALL_LGA_IDS);
     const question =
       mode === 'live'
         ? `Switch ${title} to LIVE?\n\n` +
           `• ${assigned.toLocaleString()} of ${total.toLocaleString()} polling units have an agent. The rest can only be entered by a reviewer.\n` +
           (staffWithoutPhone.length > 0 ? `• ${staffWithoutPhone.length} staff account(s) have no valid phone number and cannot sign in.\n` : '') +
           `• Submissions open on ${getSubmissionWindow(scope).label}, for registered phone numbers only.\n` +
-          `• Training results will be hidden and never counted.`
-        : `Switch ${title} back to TRAINING?\n\nLive results are kept but hidden from every page until you switch to Live again. Agents will only be able to practise.`;
+          `• Training results will be hidden and never counted.\n` +
+          `• Tests for every other election stop until you close this one.`
+        : mode === 'closed'
+          ? `Close the ${title}?\n\nOfficial results stay visible. Agents can no longer send results or corrections, and you can practise for the next election.`
+          : `Switch ${title} back to TRAINING?\n\nLive results are kept but hidden from every page until you switch to Live again. Agents will only be able to practise.`;
     if (!window.confirm(question)) return;
     const json = await post('/api/election-mode', { scope, mode });
     if (!json) return;
     setModes(json.modes);
-    setMessage({ text: `${title} is now in ${mode === 'live' ? 'Live' : 'Training'} mode.`, isError: false });
+    setMessage({ text: `${title} is now in ${MODE_NAMES[mode]} mode.${json.warning ? ` ${json.warning}` : ''}`, isError: Boolean(json.warning) });
     refreshResults();
   };
 
@@ -193,18 +199,18 @@ export function AgentRosterPanel() {
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
-        {SCOPES.map(({ scope, title, lgaIds }) => {
-          const { assigned, total } = coverage(lgaIds);
+        {ELECTION_SCOPES.map((scope) => {
+          const { assigned, total } = coverage(ALL_LGA_IDS);
           const { opensAt, closesAt, label } = getSubmissionWindow(scope);
           const isLive = modes?.[scope] === 'live';
           const now = new Date();
-          const missedSwitch = modes && !isLive && now >= opensAt && now < closesAt;
+          const missedSwitch = modes?.[scope] === 'training' && now >= opensAt && now < closesAt;
           return (
             <div key={scope} className="card" style={CARD}>
               <div className="flex items-center justify-between gap-3">
-                <h3 style={HEADING}>{title}</h3>
+                <h3 style={HEADING}>{getElectionTitle(scope)}</h3>
                 <span className={`badge ${isLive ? 'badge-verified' : 'badge-mustard'}`}>
-                  {modes ? (isLive ? 'LIVE' : 'TRAINING') : '...'}
+                  {modes ? MODE_NAMES[modes[scope]].toUpperCase() : '...'}
                 </span>
               </div>
               <p style={NOTE}>Election day: {label}</p>
@@ -219,15 +225,23 @@ export function AgentRosterPanel() {
               <div style={{ height: 8, borderRadius: 4, backgroundColor: 'var(--border-subtle, #ECE6DC)', overflow: 'hidden' }}>
                 <div style={{ width: `${(assigned / total) * 100}%`, height: '100%', backgroundColor: 'var(--color-mustard, #C99A27)' }} />
               </div>
-              <button
-                type="button"
-                disabled={busy || !modes}
-                onClick={() => switchMode(scope, title, lgaIds, isLive ? 'training' : 'live')}
-                className={`btn ${isLive ? 'btn-secondary' : 'btn-primary'}`}
-                style={{ marginTop: 16, width: '100%', justifyContent: 'center' }}
-              >
-                {isLive ? 'Switch to Training' : 'Switch to Live'}
-              </button>
+              <div className="flex gap-2 flex-wrap" style={{ marginTop: 16 }}>
+                {ELECTION_MODES.filter((mode) => mode !== modes?.[scope]).map((mode) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    disabled={busy || !modes || (mode === 'live' && Boolean(liveScope))}
+                    onClick={() => switchMode(scope, mode)}
+                    className={`btn ${mode === 'live' ? 'btn-primary' : 'btn-secondary'}`}
+                    style={{ flex: 1, justifyContent: 'center' }}
+                  >
+                    {mode === 'closed' ? 'Close election' : `Switch to ${MODE_NAMES[mode]}`}
+                  </button>
+                ))}
+              </div>
+              {liveScope && liveScope !== scope && (
+                <p style={NOTE}>Tests are off while the {getElectionTitle(liveScope)} is live.</p>
+              )}
             </div>
           );
         })}

@@ -30,6 +30,8 @@ export function SubmittedResultCard({
   const rejected = Number(result.invalid_votes) || 0;
   const channel = waiting
     ? 'This phone'
+    : result.source === 'PARTNER'
+      ? 'Partner platform'
     : result.agent_id !== agentId
       ? 'LGA Reviewer'
       : result.source === 'WHATSAPP'

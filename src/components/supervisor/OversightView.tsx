@@ -7,9 +7,10 @@ import { useElectionData } from '@/contexts/ElectionDataContext';
 import { OYO_LGAS, OYO_POLLING_UNITS, type DemoAccount } from '@/data/oyo-data';
 import { isUsablePhone, whatsAppLink } from '@/lib/phone';
 import {
-  GOVERNORSHIP_ELECTION_ID,
-  LGA_ELECTION_IDS,
-  isLgaElectionWindow,
+  ELECTION_SCOPES,
+  getCurrentScope,
+  getElectionId,
+  getElectionTitle,
   resultBelongsToElection,
   type ElectionScope,
 } from '@/lib/results/active-election';
@@ -70,9 +71,10 @@ interface LgaRow {
 
 /** The State Field Supervisor's view of every LGA, its reviewers and anything going wrong. */
 export function OversightView({ onOpenIncidents }: { onOpenIncidents: () => void }) {
-  const { results, users, refreshUsers } = useElectionData();
+  const { results, users, modes, refreshUsers } = useElectionData();
   const [now, setNow] = useState(() => Date.now());
-  const [scope, setScope] = useState<ElectionScope>(() => (isLgaElectionWindow() ? 'lga' : 'governorship'));
+  const [chosenScope, setScope] = useState<ElectionScope | null>(null);
+  const scope = chosenScope ?? getCurrentScope(modes);
   const [lgaId, setLgaId] = useState<string | null>(null);
   const [activity, setActivity] = useState<StaffActivity[]>([]);
   const [seen, setSeen] = useState<Record<string, string>>({});
@@ -106,13 +108,12 @@ export function OversightView({ onOpenIncidents }: { onOpenIncidents: () => void
   }, [refreshUsers]);
 
   const rows = useMemo<LgaRow[]>(() => {
-    const lgas = scope === 'lga' ? OYO_LGAS.filter((l) => LGA_ELECTION_IDS[l.id]) : OYO_LGAS;
+    const lgas = OYO_LGAS;
+    const electionId = getElectionId(scope);
     const byLga = new Map<string, Result[]>(lgas.map((l) => [l.id, []]));
     results.forEach((r) => {
       const id = PU_LGA.get(r.polling_unit_id);
-      if (!id) return;
-      const electionId = scope === 'lga' ? LGA_ELECTION_IDS[id] : GOVERNORSHIP_ELECTION_ID;
-      if (electionId && resultBelongsToElection(r, electionId)) byLga.get(id)?.push(r);
+      if (id && resultBelongsToElection(r, electionId)) byLga.get(id)?.push(r);
     });
     const agents = new Map<string, DemoAccount[]>();
     users.filter((u) => u.role === 'FIELD_AGENT' && u.assigned_lga_id).forEach((u) => {
@@ -185,7 +186,7 @@ export function OversightView({ onOpenIncidents }: { onOpenIncidents: () => void
 
   return (
     <div style={{ maxWidth: 1440, margin: '0 auto', width: '100%', paddingBottom: 'var(--space-12)', display: 'flex', flexDirection: 'column', gap: 16 }}>
-      <TrainingBanner electionId={scope === 'lga' ? Object.values(LGA_ELECTION_IDS)[0] : GOVERNORSHIP_ELECTION_ID} />
+      <TrainingBanner electionId={getElectionId(scope)} />
       <div className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h1 style={{ fontSize: 'clamp(1.4rem, 2.4vw, 2rem)', fontWeight: 700, margin: 0 }}>
@@ -196,8 +197,7 @@ export function OversightView({ onOpenIncidents }: { onOpenIncidents: () => void
         <div className="flex items-center gap-2 flex-wrap">
           {selected && <button type="button" className="btn btn-secondary" onClick={() => setLgaId(null)}>All LGAs</button>}
           <select aria-label="Election" value={scope} onChange={(e) => { setScope(e.target.value as ElectionScope); setLgaId(null); }} style={SELECT}>
-            <option value="lga">LGA elections</option>
-            <option value="governorship">Governorship election</option>
+            {ELECTION_SCOPES.map((s) => <option key={s} value={s}>{getElectionTitle(s)}</option>)}
           </select>
         </div>
       </div>

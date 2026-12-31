@@ -11,15 +11,18 @@ import {
 } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
-import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
+import { isApprovedResult } from '@/lib/results/status';
+import { getCurrentScope, getElectionId, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconSearch,
   IconArrowRight,
 } from '@/components/common/Icons';
 
 export default function CoveragePage() {
-  const { results, pollingUnits, candidatesMap } = useElectionData();
-  const candidates = candidatesMap[GOVERNORSHIP_ELECTION_ID];
+  const { results: allResults, pollingUnits, candidatesMap, modes } = useElectionData();
+  const results = useMemo(() => allResults.filter(isApprovedResult), [allResults]);
+  const electionId = getElectionId(getCurrentScope(modes));
+  const candidates = candidatesMap[electionId];
   const [districtFilter, setDistrictFilter] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [selectedMapLgaId, setSelectedMapLgaId] = useState<string | null>(null);
@@ -33,8 +36,7 @@ export default function CoveragePage() {
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
-               resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID) &&
-               (r.status !== 'REJECTED')
+               resultBelongsToElection(r, electionId)
       );
 
       const reportingCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
@@ -45,7 +47,7 @@ export default function CoveragePage() {
                r.status === 'SYSTEM_VERIFIED'
       ).length;
 
-      const votes = calculateLgaVotes(lga, GOVERNORSHIP_ELECTION_ID, lgaPUs, candidates, results);
+      const votes = calculateLgaVotes(lga, electionId, lgaPUs, candidates, results);
 
       return {
         lga,
@@ -55,7 +57,7 @@ export default function CoveragePage() {
         coverage_pct: lgaPUs.length > 0 ? Number(((reportingCount / lgaPUs.length) * 100).toFixed(1)) : 0,
       };
     });
-  }, [pollingUnits, results, candidates]);
+  }, [pollingUnits, results, candidates, electionId]);
 
   const filteredRows = useMemo(() => {
     return liveLgaRows.filter((row) => {
@@ -224,6 +226,7 @@ export default function CoveragePage() {
           {/* Interactive Geographic Map */}
           <div style={{ marginBottom: 36 }}>
             <OyoStateMap
+              electionId={electionId}
               selectedLgaId={selectedMapLgaId}
               onSelectLga={(id) => setSelectedMapLgaId(id)}
             />

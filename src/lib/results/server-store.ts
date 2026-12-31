@@ -1,4 +1,5 @@
 import { Result } from '@/types';
+import { isApprovedResult } from '@/lib/results/status';
 import { redactResult } from '@/lib/server/results-repo';
 
 interface ServerStoreState {
@@ -45,8 +46,17 @@ export function broadcastServerEvent(eventType: string, payload: unknown, isDelt
   deadControllers.forEach((c) => store.sseControllers.delete(c));
 }
 
+/**
+ * Anyone can listen, so only approved results are sent in full. For the others only the polling
+ * unit goes out: public pages drop its old result and staff screens fetch the change themselves.
+ */
 export function addIncomingResults(newResults: Result[]): void {
-  broadcastServerEvent('RESULTS_UPDATED', newResults.map(redactResult), true);
+  const approved = newResults.filter(isApprovedResult);
+  const pending = newResults.filter((r) => !isApprovedResult(r));
+  if (approved.length > 0) broadcastServerEvent('RESULTS_UPDATED', approved.map(redactResult), true);
+  if (pending.length > 0) {
+    broadcastServerEvent('RESULTS_PENDING', pending.map(({ election_id, polling_unit_id }) => ({ election_id, polling_unit_id })), true);
+  }
 }
 
 /** Tells every open screen to drop a deleted result. */

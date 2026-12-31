@@ -7,17 +7,11 @@ import { PublicFooter } from '@/components/public/PublicFooter';
 import { OyoStateMap } from '@/components/public/OyoStateMap';
 import { SpotlightCard, ShimmerBadge, GradientText, RollingNumber } from '@/components/common/ReactBits';
 import { HeroLiveCollationSimulation } from '@/components/public/HeroLiveCollationSimulation';
-import { LGA_ELECTION_IDS, getElectionResultsHref } from '@/lib/results/active-election';
-import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
+import { getElectionResultsHref } from '@/lib/results/active-election';
+import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, PUBLIC_ELECTIONS } from '@/data/oyo-data';
 
 const formatCount = (n: number) => n.toLocaleString('en-US');
 const TOTAL_PUS = OYO_POLLING_UNITS.length;
-const scopeOf = (lgaId: string) => ({
-  wards: OYO_WARDS.filter((w) => w.lga_id === lgaId).length,
-  pus: OYO_POLLING_UNITS.filter((p) => p.lga_id === lgaId).length,
-});
-const IBADAN_NORTH = scopeOf('lga-ibadan-north');
-const SAKI_EAST = scopeOf('lga-saki-east');
 
 export default function OyoElectionMonitorLandingPage() {
   const [activeFaq, setActiveFaq] = useState<number | null>(0);
@@ -336,7 +330,7 @@ export default function OyoElectionMonitorLandingPage() {
 
         {/* ============================================================
             4. SECTION 2: ELECTIONS CATALOG (COINBASE 24PX CARDS)
-            Oyo Governorship plus the Ibadan North and Saki East LGA elections.
+            Presidential (Oyo State votes) and Governorship.
             Clean overview cards linking to individual election details pages.
            ============================================================ */}
         <section
@@ -409,9 +403,10 @@ export default function OyoElectionMonitorLandingPage() {
                 gap: 24,
               }}
             >
-              {/* Card 1: 2027 Oyo State Governorship Election (Featured) */}
+              {PUBLIC_ELECTIONS.map((election) => (
               <Link
-                href="/results"
+                key={election.id}
+                href={getElectionResultsHref(election.id)}
                 style={{
                   textDecoration: 'none',
                   color: 'inherit',
@@ -447,7 +442,7 @@ export default function OyoElectionMonitorLandingPage() {
                         color: '#FAF8F2',
                       }}
                     >
-                      Statewide · Chief Executive
+                      {election.type === 'PRESIDENTIAL' ? 'Oyo State votes only' : 'Statewide'}
                     </span>
                     <span
                       style={{
@@ -467,7 +462,7 @@ export default function OyoElectionMonitorLandingPage() {
                           backgroundColor: '#05B169',
                         }}
                       />
-                      Live Collation
+                      {election.date}
                     </span>
                   </div>
 
@@ -493,7 +488,7 @@ export default function OyoElectionMonitorLandingPage() {
                       letterSpacing: '-0.015em',
                     }}
                   >
-                    Governorship Election
+                    {election.type === 'PRESIDENTIAL' ? 'Presidential Election' : 'Governorship Election'}
                   </h3>
 
                   <p
@@ -504,7 +499,7 @@ export default function OyoElectionMonitorLandingPage() {
                       margin: '0 0 24px 0',
                     }}
                   >
-                    Executive office of the Governor of Oyo State across all 33 Local Government Areas and 351 Wards.
+                    {election.description}
                   </p>
                 </div>
 
@@ -556,281 +551,12 @@ export default function OyoElectionMonitorLandingPage() {
                       color: '#2A1C16',
                     }}
                   >
-                    <span>Inspect Governorship results</span>
+                    <span>Inspect {election.type === 'PRESIDENTIAL' ? 'presidential' : 'governorship'} results</span>
                     <span>↗</span>
                   </div>
                 </div>
               </Link>
-
-              {/* Card 2: Ibadan North Local Government Election */}
-              <Link
-                href={getElectionResultsHref(LGA_ELECTION_IDS['lga-ibadan-north'])}
-                style={{
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #DED8CE',
-                  borderRadius: '24px',
-                  padding: '32px 28px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  transition: 'transform 150ms ease, box-shadow 150ms ease',
-                  boxShadow: '0 2px 8px rgba(42, 28, 22, 0.04)',
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        letterSpacing: '0.04em',
-                        padding: '4px 12px',
-                        borderRadius: '9999px',
-                        backgroundColor: '#F4F0E8',
-                        color: '#2A1C16',
-                      }}
-                    >
-                      Local Government · Ibadan North
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: '#15803D',
-                      }}
-                    >
-                      Active Monitoring
-                    </span>
-                  </div>
-
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontWeight: 600,
-                      color: '#7C828A',
-                      display: 'block',
-                      marginBottom: 4,
-                    }}
-                  >
-                    LGA ELECTION
-                  </span>
-
-                  <h3
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: 500,
-                      color: '#0A0B0D',
-                      margin: '0 0 10px 0',
-                      letterSpacing: '-0.015em',
-                    }}
-                  >
-                    Ibadan North LGA Election
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: '14px',
-                      lineHeight: 1.55,
-                      color: '#5B616E',
-                      margin: '0 0 24px 0',
-                    }}
-                  >
-                    Live polling-unit monitoring, Form EC8A uploads, and ward collation
-                    for Ibadan North Local Government Area.
-                  </p>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '12px 14px',
-                      backgroundColor: '#FAF8F2',
-                      borderRadius: '14px',
-                      border: '1px solid #ECE6DC',
-                      fontSize: '12px',
-                      color: '#5B616E',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        {IBADAN_NORTH.wards}
-                      </strong>{' '}
-                      Wards
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        {formatCount(IBADAN_NORTH.pus)}
-                      </strong>{' '}
-                      PUs
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      color: '#2A1C16',
-                    }}
-                  >
-                    <span>Inspect Ibadan North results</span>
-                    <span>↗</span>
-                  </div>
-                </div>
-              </Link>
-
-              {/* Card 3: Saki East Local Government Election */}
-              <Link
-                href={getElectionResultsHref(LGA_ELECTION_IDS['lga-saki-east'])}
-                style={{
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  backgroundColor: '#FFFFFF',
-                  border: '1px solid #DED8CE',
-                  borderRadius: '24px',
-                  padding: '32px 28px',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  justifyContent: 'space-between',
-                  transition: 'transform 150ms ease, box-shadow 150ms ease',
-                  boxShadow: '0 2px 8px rgba(42, 28, 22, 0.04)',
-                }}
-              >
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 700,
-                        letterSpacing: '0.04em',
-                        padding: '4px 12px',
-                        borderRadius: '9999px',
-                        backgroundColor: '#F4F0E8',
-                        color: '#2A1C16',
-                      }}
-                    >
-                      Local Government · Saki East
-                    </span>
-                    <span
-                      style={{
-                        fontSize: '11px',
-                        fontWeight: 600,
-                        color: '#15803D',
-                      }}
-                    >
-                      Active Monitoring
-                    </span>
-                  </div>
-
-                  <span
-                    style={{
-                      fontSize: '12px',
-                      fontFamily: "'JetBrains Mono', monospace",
-                      fontWeight: 600,
-                      color: '#7C828A',
-                      display: 'block',
-                      marginBottom: 4,
-                    }}
-                  >
-                    LGA ELECTION
-                  </span>
-
-                  <h3
-                    style={{
-                      fontSize: '22px',
-                      fontWeight: 500,
-                      color: '#0A0B0D',
-                      margin: '0 0 10px 0',
-                      letterSpacing: '-0.015em',
-                    }}
-                  >
-                    Saki East LGA Election
-                  </h3>
-
-                  <p
-                    style={{
-                      fontSize: '14px',
-                      lineHeight: 1.55,
-                      color: '#5B616E',
-                      margin: '0 0 24px 0',
-                    }}
-                  >
-                    Live polling-unit monitoring, Form EC8A uploads, and ward collation
-                    for Saki East Local Government Area.
-                  </p>
-                </div>
-
-                <div>
-                  <div
-                    style={{
-                      display: 'flex',
-                      flexWrap: 'wrap',
-                      alignItems: 'center',
-                      gap: 12,
-                      padding: '12px 14px',
-                      backgroundColor: '#FAF8F2',
-                      borderRadius: '14px',
-                      border: '1px solid #ECE6DC',
-                      fontSize: '12px',
-                      color: '#5B616E',
-                      marginBottom: 20,
-                    }}
-                  >
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        {SAKI_EAST.wards}
-                      </strong>{' '}
-                      Wards
-                    </span>
-                    <span>•</span>
-                    <span>
-                      <strong style={{ fontFamily: "'JetBrains Mono', monospace", color: '#0A0B0D' }}>
-                        {formatCount(SAKI_EAST.pus)}
-                      </strong>{' '}
-                      PUs
-                    </span>
-                  </div>
-
-                  <div
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 6,
-                      fontSize: '14px',
-                      fontWeight: 600,
-                      color: '#2A1C16',
-                    }}
-                  >
-                    <span>Inspect Saki East results</span>
-                    <span>↗</span>
-                  </div>
-                </div>
-              </Link>
+              ))}
             </div>
           </div>
         </section>

@@ -100,7 +100,7 @@ function readSignedIn(): SignedIn | null {
     if (!cached?.modes || cached.user.role !== 'FIELD_AGENT') return cached;
     const registered = !cached.user.id.startsWith('trainee-');
     const now = new Date(Date.now() + (cached.clockOffset ?? 0));
-    return { ...cached, submission: getSubmissionStatus(cached.user.assigned_lga_id, cached.modes, registered, now) };
+    return { ...cached, submission: getSubmissionStatus(cached.modes, registered, now) };
   } catch {
     return null;
   }

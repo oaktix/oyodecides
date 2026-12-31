@@ -1,14 +1,13 @@
-import { DEFAULT_ELECTION_MODES, type ElectionModes } from '@/lib/results/active-election';
+import { DEFAULT_ELECTION_MODES, ELECTION_MODES, type ElectionMode, type ElectionModes, type ElectionScope } from '@/lib/results/active-election';
 import { getSetting, setSetting } from './settings-store';
 
 const MODES_KEY = 'election_modes';
 
 export async function getElectionModes(): Promise<ElectionModes> {
   const stored = await getSetting<Partial<ElectionModes>>(MODES_KEY);
-  return {
-    lga: stored?.lga === 'live' ? 'live' : DEFAULT_ELECTION_MODES.lga,
-    governorship: stored?.governorship === 'live' ? 'live' : DEFAULT_ELECTION_MODES.governorship,
-  };
+  const read = (scope: ElectionScope): ElectionMode =>
+    ELECTION_MODES.find((mode) => mode === stored?.[scope]) ?? DEFAULT_ELECTION_MODES[scope];
+  return { president: read('president'), governorship: read('governorship') };
 }
 
 export async function saveElectionModes(modes: ElectionModes, changedBy: string): Promise<void> {

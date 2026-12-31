@@ -6,7 +6,7 @@ import { useElectionData } from '@/contexts/ElectionDataContext';
 import { calculateLgaVotes } from '@/lib/results/pu-vote-calculator';
 import { IconMapPin, IconSearch, IconX, IconCheck, IconEye, IconShield, IconLock, IconChevronDown, IconChevronUp } from '@/components/common/Icons';
 import { UserRole } from '@/types';
-import { GOVERNORSHIP_ELECTION_ID, getElectionForLga, resultBelongsToElection } from '@/lib/results/active-election';
+import { getCurrentScope, getElectionId, resultBelongsToElection } from '@/lib/results/active-election';
 
 interface LGADesksViewProps {
   currentRole?: UserRole;
@@ -17,7 +17,7 @@ export function LGADesksView({
   currentRole = 'OWNER',
   assignedLgaId = 'lga-ibadan-north',
 }: LGADesksViewProps) {
-  const { results, pollingUnits, candidatesMap } = useElectionData();
+  const { results, pollingUnits, candidatesMap, modes } = useElectionData();
   const isAllLgas = assignedLgaId === 'all' || assignedLgaId === 'STATEWIDE' || !assignedLgaId;
   const isScopedRole = (currentRole === 'SUPERVISOR' || currentRole === 'REVIEWER') && !isAllLgas;
   const assignedLga = OYO_LGAS.find((l) => l.id === assignedLgaId) || DEFAULT_LGA;
@@ -31,7 +31,7 @@ export function LGADesksView({
   const liveLgaRows = useMemo<LGAStatusRow[]>(() => {
     return OYO_LGAS.map((lga) => {
       // Each desk follows the election its LGA is currently voting in
-      const electionId = getElectionForLga(lga.id)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
+      const electionId = getElectionId(getCurrentScope(modes));
       const lgaPUs = pollingUnits.filter((p) => p.lga_id === lga.id);
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(

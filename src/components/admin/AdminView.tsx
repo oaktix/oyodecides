@@ -42,7 +42,8 @@ import {
   IconChevronRight,
 } from '@/components/common/Icons';
 import { AgentRosterPanel } from '@/components/admin/AgentRosterPanel';
-import { normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { PartnerDeliveriesPanel } from '@/components/admin/PartnerDeliveriesPanel';
+import { contestingParties, normalizePartyAcronym } from '@/data/authoritative-candidates';
 import { isUsablePhone } from '@/lib/phone';
 
 export type AdminTab =
@@ -373,19 +374,13 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
   const [isResultModalOpen, setIsResultModalOpen] = useState(false);
   const [resultForm, setResultForm] = useState({
     puCode: '',
-    apmVotes: 0,
-    apcVotes: 0,
-    pdpVotes: 0,
-    accordVotes: 0,
+    votes: {} as Record<string, string>,
     invalidVotes: 0,
     accreditedVoters: 0,
   });
 
-  const totalCalculatedValid =
-    Number(resultForm.apmVotes) +
-    Number(resultForm.apcVotes) +
-    Number(resultForm.pdpVotes) +
-    Number(resultForm.accordVotes);
+  const resultParties = contestingParties(selectedElectionId);
+  const totalCalculatedValid = resultParties.reduce((sum, party) => sum + (Number(resultForm.votes[party]) || 0), 0);
   const totalCalculatedCast = totalCalculatedValid + Number(resultForm.invalidVotes);
   const isMathBalanced = totalCalculatedCast <= Number(resultForm.accreditedVoters);
 
@@ -397,9 +392,8 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       showToast(`Polling unit code "${resultForm.puCode}" was not found`);
       return;
     }
-    const id = `res-admin-${Date.now()}`;
+    const id = `res-admin-${crypto.randomUUID()}`;
     const now = new Date().toISOString();
-    const votes = { APM: resultForm.apmVotes, APC: resultForm.apcVotes, PDP: resultForm.pdpVotes, A: resultForm.accordVotes };
     const newRes = {
       id,
       idempotency_key: `idem-${id}`,
@@ -409,12 +403,12 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       invalid_votes: Number(resultForm.invalidVotes),
       created_at: now,
       updated_at: now,
-      entries: Object.entries(votes).map(([party, count]) => ({
+      entries: resultParties.map((party) => ({
         id: `${id}-${party}`,
         result_id: id,
         candidate_id: '',
         party_id: `party-${normalizePartyAcronym(party).toLowerCase()}`,
-        votes: Number(count),
+        votes: Number(resultForm.votes[party]) || 0,
         created_at: now,
       })),
     } as Result;
@@ -425,6 +419,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
       return;
     }
     showToast(`Saved Form EC8A for PU: ${resultForm.puCode}`);
+    setResultForm({ puCode: '', votes: {}, invalidVotes: 0, accreditedVoters: 0 });
     setIsResultModalOpen(false);
   };
 
@@ -2367,6 +2362,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
             <span>Back to Dashboard Home</span>
           </button>
           <AgentRosterPanel />
+          <PartnerDeliveriesPanel />
         </div>
       )}
 
@@ -2636,7 +2632,7 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                     onChange={(e) => setElectionForm({ ...electionForm, type: e.target.value as ElectionType })}
                   >
                     <option value="GOVERNORSHIP">Governorship</option>
-                    <option value="LOCAL_GOVERNMENT_CHAIRMANSHIP">Local Government</option>
+                    <option value="PRESIDENTIAL">Presidential</option>
                   </select>
                 </div>
               </div>
@@ -2820,42 +2816,20 @@ export function AdminView({ initialTab, onTabChange }: AdminViewProps = {}) {
                   Party Vote Inputs
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700 }}>APM Votes</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={resultForm.apmVotes}
-                      onChange={(e) => setResultForm({ ...resultForm, apmVotes: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700 }}>APC Votes</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={resultForm.apcVotes}
-                      onChange={(e) => setResultForm({ ...resultForm, apcVotes: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700 }}>PDP Votes</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={resultForm.pdpVotes}
-                      onChange={(e) => setResultForm({ ...resultForm, pdpVotes: Number(e.target.value) })}
-                    />
-                  </div>
-                  <div>
-                    <label style={{ fontSize: '12px', fontWeight: 700 }}>Accord Votes</label>
-                    <input
-                      type="number"
-                      className="form-input"
-                      value={resultForm.accordVotes}
-                      onChange={(e) => setResultForm({ ...resultForm, accordVotes: Number(e.target.value) })}
-                    />
-                  </div>
+                  {resultParties.map((party) => (
+                    <div key={party}>
+                      <label htmlFor={`votes-${party}`} style={{ fontSize: '12px', fontWeight: 700 }}>{party} votes</label>
+                      <input
+                        id={`votes-${party}`}
+                        type="number"
+                        min={0}
+                        className="form-input"
+                        placeholder="0"
+                        value={resultForm.votes[party] ?? ''}
+                        onChange={(e) => setResultForm({ ...resultForm, votes: { ...resultForm.votes, [party]: e.target.value } })}
+                      />
+                    </div>
+                  ))}
                   <div>
                     <label style={{ fontSize: '12px', fontWeight: 700 }}>Rejected Ballots</label>
                     <input

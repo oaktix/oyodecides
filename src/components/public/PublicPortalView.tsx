@@ -3,8 +3,9 @@
 import React, { useState, useMemo } from 'react';
 import { Result } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { GUBERNATORIAL_CANDIDATES, normalizePartyAcronym } from '@/data/authoritative-candidates';
-import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
+import { ELECTION_CANDIDATES_MAP, normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { isApprovedResult } from '@/lib/results/status';
+import { getCurrentScope, getElectionId, getElectionTitle, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconShield,
   IconSearch,
@@ -13,15 +14,15 @@ import {
 import { InspectionDrawer, InspectionObject } from '@/components/common/InspectionDrawer';
 
 export function PublicPortalView() {
-  const { results, candidatesMap } = useElectionData();
-  const governorshipCandidates = candidatesMap[GOVERNORSHIP_ELECTION_ID] ?? GUBERNATORIAL_CANDIDATES;
+  const { results, candidatesMap, modes } = useElectionData();
+  const scope = getCurrentScope(modes);
+  const electionId = getElectionId(scope);
+  const candidates = candidatesMap[electionId] ?? ELECTION_CANDIDATES_MAP[electionId];
   const [searchTerm, setSearchTerm] = useState('');
   const [inspectedResult, setInspectedResult] = useState<InspectionObject | null>(null);
 
   const publishedResults = useMemo(() => {
-    return results.filter(
-      (r) => r.verification_level === 'PUBLISHED' || r.verification_level === 'ORGANISATION_REVIEWED' || r.status === 'APPROVED' || r.status === 'SYSTEM_VERIFIED'
-    );
+    return results.filter(isApprovedResult);
   }, [results]);
 
   const filtered = useMemo(() => {
@@ -58,17 +59,14 @@ export function PublicPortalView() {
   };
 
   // Pure live candidate summary aggregated from published results
-  const governorshipResults = useMemo(
-    () => publishedResults.filter((r) => resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID)),
-    [publishedResults]
-  );
+  const electionResults = publishedResults.filter((r) => resultBelongsToElection(r, electionId));
 
-  const candidateSummary = useMemo(() => {
-    const pool = governorshipCandidates.map(c => ({ ...c }));
+  const summarise = () => {
+    const pool = candidates.map(c => ({ ...c }));
     const tally: Record<string, number> = {};
     pool.forEach(c => tally[c.partyAcronym.toUpperCase()] = 0);
 
-    governorshipResults.forEach(r => {
+    electionResults.forEach(r => {
       if (Array.isArray(r.entries)) {
         r.entries.forEach(e => {
           const party = normalizePartyAcronym(e.party?.abbreviation || e.party_id || '');
@@ -91,7 +89,8 @@ export function PublicPortalView() {
         share,
       };
     }).sort((a, b) => b.votes - a.votes).slice(0, 5);
-  }, [governorshipCandidates, governorshipResults]);
+  };
+  const candidateSummary = summarise();
 
   const totalPublishedVotes = candidateSummary.reduce((s, c) => s + c.votes, 0);
 
@@ -147,10 +146,10 @@ export function PublicPortalView() {
               CURRENT ELECTION SUMMARY
             </div>
             <h2 style={{ fontSize: '1.5rem', fontWeight: 700, marginTop: 2 }}>
-              Governorship Election — Oyo State 2027
+              {getElectionTitle(scope)} — Oyo State 2027
             </h2>
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: 2 }}>
-              Audited Returns: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{governorshipResults.length} Units Published</strong> • Total Valid Votes: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{totalPublishedVotes.toLocaleString()}</strong>
+              Audited Returns: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{electionResults.length} Units Published</strong> • Total Valid Votes: <strong className="font-mono" style={{ color: 'var(--text-primary)' }}>{totalPublishedVotes.toLocaleString()}</strong>
             </div>
           </div>
           <span className="badge badge-verified" style={{ fontSize: '11px' }}>

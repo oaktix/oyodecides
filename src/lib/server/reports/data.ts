@@ -1,6 +1,6 @@
 import { AUTHORITATIVE_PARTIES, ELECTION_CANDIDATES_MAP, normalizePartyAcronym } from '@/data/authoritative-candidates';
 import { OYO_LGAS, OYO_POLLING_UNITS, OYO_WARDS, PUBLIC_ELECTIONS, type PublicElectionEvent } from '@/data/oyo-data';
-import { GOVERNORSHIP_ELECTION_ID, getElectionMode, getLgaIdForElection, type ElectionModes } from '@/lib/results/active-election';
+import { PRESIDENTIAL_ELECTION_ID, getElectionMode, type ElectionModes } from '@/lib/results/active-election';
 import { listResults } from '@/lib/server/results-repo';
 import { supabaseAdmin } from '@/lib/server/settings-store';
 import type { LGA, PollingUnit, Result, Ward } from '@/types';
@@ -41,10 +41,9 @@ export function readScope(query: URLSearchParams, modes: ElectionModes): ReportS
   };
   const pu = pick('pu', (id) => OYO_POLLING_UNITS.find((p) => p.id === id));
   const ward = pick('ward', (id) => wardById.get(id)) ?? (pu && wardById.get(pu.ward_id));
-  const electionLga = getLgaIdForElection(election.id);
-  const lga = pick('lga', (id) => lgaById.get(id)) ?? lgaById.get(ward?.lga_id ?? electionLga ?? '');
+  const lga = pick('lga', (id) => lgaById.get(id)) ?? lgaById.get(ward?.lga_id ?? '');
   const mixed = (pu && ward && pu.ward_id !== ward.id) || (ward && lga && ward.lga_id !== lga.id);
-  if (mixed || (electionLga && lga?.id !== electionLga)) throw new ReportError('That area is not part of this election.', 400);
+  if (mixed) throw new ReportError('That area is not part of this election.', 400);
 
   const units = OYO_POLLING_UNITS.filter(
     (p) => (!lga || p.lga_id === lga.id) && (!ward || p.ward_id === ward.id) && (!pu || p.id === pu.id),
@@ -89,15 +88,17 @@ export const STATE_NAMES: Record<ResultState, string> = {
   rejected: 'Rejected',
 };
 
-export type Channel = 'whatsapp' | 'web' | 'staff';
+export type Channel = 'whatsapp' | 'web' | 'staff' | 'partner';
 export function channelOf(r: Result): Channel {
+  if (r.source === 'PARTNER') return 'partner';
   if (r.source === 'WHATSAPP') return 'whatsapp';
   return /^(agent|trainee)-/.test(r.agent_id) ? 'web' : 'staff';
 }
 export const CHANNEL_NAMES: Record<Channel, string> = {
   whatsapp: 'WhatsApp',
   web: 'Web portal',
-  staff: 'Reviewer or partner feed',
+  staff: 'Reviewer',
+  partner: 'Partner platform',
 };
 
 /** Results in the area, in polling unit code order, with the staff filters applied. */
@@ -120,28 +121,24 @@ export async function loadResults(scope: ReportScope, query?: URLSearchParams): 
 export interface Contestant {
   party: string;
   partyName: string;
-  /** Governorship only: LGA results are recorded by party */
   candidate: string | null;
 }
 
 /** Everyone on the ballot, plus any other party that was given votes. */
 export async function loadContestants(electionId: string, results: Result[]): Promise<Contestant[]> {
-  const isGovernorship = electionId === GOVERNORSHIP_ELECTION_ID;
   const list: Contestant[] = ELECTION_CANDIDATES_MAP[electionId].map((c) => ({
     party: normalizePartyAcronym(c.partyAcronym),
     partyName: c.partyName,
-    candidate: isGovernorship ? c.candidateName : null,
+    candidate: c.candidateName,
   }));
-  if (isGovernorship) {
-    // Names edited in Admin, as shown on the results page
-    const { data } = await supabaseAdmin
-      .from('candidates')
-      .select('full_name, party:parties(abbreviation)')
-      .eq('election_id', electionId);
-    for (const row of (data ?? []) as unknown as Array<{ full_name: string; party: { abbreviation: string } | null }>) {
-      const match = list.find((c) => c.party === normalizePartyAcronym(row.party?.abbreviation ?? ''));
-      if (match && row.full_name) match.candidate = row.full_name;
-    }
+  // Names edited in Admin, as shown on the results page
+  const { data } = await supabaseAdmin
+    .from('candidates')
+    .select('full_name, party:parties(abbreviation)')
+    .eq('election_id', electionId);
+  for (const row of (data ?? []) as unknown as Array<{ full_name: string; party: { abbreviation: string } | null }>) {
+    const match = list.find((c) => c.party === normalizePartyAcronym(row.party?.abbreviation ?? ''));
+    if (match && row.full_name) match.candidate = row.full_name;
   }
   const voted = new Set(results.flatMap((r) => Object.entries(votesOf(r)).filter(([, v]) => v > 0).map(([p]) => p)));
   for (const party of voted) {
@@ -170,7 +167,7 @@ export interface Tally {
   counted: number;
 }
 
-/** Totals as on the results pages: every result except those a reviewer rejected. */
+/** Totals of the results given, except those a reviewer rejected. Public reports pass approved results only. */
 export function tally(results: Result[]): Tally {
   const total: Tally = { votes: {}, valid: 0, rejected: 0, accredited: 0, counted: 0 };
   for (const r of results) {
@@ -231,9 +228,9 @@ export const plain = (text: string) =>
 const slug = (text: string) => plain(text).replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 50);
 
 export const electionLabel = (electionId: string) =>
-  electionId === GOVERNORSHIP_ELECTION_ID ? 'Governorship' : 'LGA-Election';
+  electionId === PRESIDENTIAL_ELECTION_ID ? 'Presidential' : 'Governorship';
 
-/** Election type, LGA, ward and polling unit, e.g. LGA-Election_Saki-East_Sepeteri-II_Town-Hall_30-31-09-001 */
+/** Election type, LGA, ward and polling unit, e.g. Governorship_Saki-East_Sepeteri-II_Town-Hall_30-31-09-001 */
 export function unitFileName(scope: ReportScope, unit: PollingUnit): string {
   return [
     ...(scope.training ? ['TRAINING'] : []),

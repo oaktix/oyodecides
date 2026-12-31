@@ -138,7 +138,15 @@ export default function LgaAllocationRoulettePage() {
         setResultModal(null);
         setErrorMsg(null);
         setRotation(0);
+      } else {
+        setErrorMsg(
+          res.status === 401 || res.status === 403
+            ? 'Only a signed-in Super Admin can reset the allocations.'
+            : 'The allocations could not be reset. Please try again.',
+        );
       }
+    } catch {
+      setErrorMsg('Network error. Please check your connection and try again.');
     } finally {
       setIsResetting(false);
     }

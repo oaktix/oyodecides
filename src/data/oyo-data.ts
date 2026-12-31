@@ -109,6 +109,7 @@ export const DEFAULT_LGA: LGA = OYO_LGAS.find((l) => l.id === 'lga-ibadan-north'
 
 // Complete Authoritative INEC Wards across all 33 Oyo State LGAs (351 Wards)
 // and Polling Units (6,390 Polling Units) sourced from Supabase & oyo-hierarchy
+import { AUTHORITATIVE_PARTIES } from './authoritative-candidates';
 import { ALL_OYO_WARDS, ALL_OYO_POLLING_UNITS } from './oyo-hierarchy';
 export const OYO_WARDS: Ward[] = ALL_OYO_WARDS;
 export const OYO_POLLING_UNITS: PollingUnit[] = ALL_OYO_POLLING_UNITS;
@@ -117,28 +118,7 @@ export const OYO_POLLING_UNITS: PollingUnit[] = ALL_OYO_POLLING_UNITS;
 // 2. PARTIES & CANDIDATES (Neutral representation)
 // ============================================================
 
-export const MOCK_PARTIES: Party[] = [
-  { id: 'party-apm', name: "Allied Peoples Movement", abbreviation: "APM", logo_url: null, colour: "#1e40af", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-apc', name: "All Progressives Congress", abbreviation: "APC", logo_url: null, colour: "#0284c7", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-pdp', name: "Peoples Democratic Party", abbreviation: "PDP", logo_url: null, colour: "#15803d", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-a', name: "Accord", abbreviation: "A", logo_url: null, colour: "#d97706", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-accord', name: "Accord", abbreviation: "A", logo_url: null, colour: "#d97706", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-lp', name: "Labour Party", abbreviation: "LP", logo_url: null, colour: "#dc2626", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-adc', name: "African Democratic Congress", abbreviation: "ADC", logo_url: null, colour: "#0891b2", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-adp', name: "Action Democratic Party", abbreviation: "ADP", logo_url: null, colour: "#4a148c", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-apga', name: "All Progressives Grand Alliance", abbreviation: "APGA", logo_url: null, colour: "#2e7d32", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-aac', name: "African Action Congress", abbreviation: "AAC", logo_url: null, colour: "#d32f2f", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-app', name: "Action Peoples Party", abbreviation: "APP", logo_url: null, colour: "#6a1b9a", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-sdp', name: "Social Democratic Party", abbreviation: "SDP", logo_url: null, colour: "#ea580c", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-nnpp', name: "New Nigeria Peoples Party", abbreviation: "NNPP", logo_url: null, colour: "#7c3aed", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-prp', name: "Peoples Redemption Party", abbreviation: "PRP", logo_url: null, colour: "#c62828", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-ypp', name: "Young Progressives Party", abbreviation: "YPP", logo_url: null, colour: "#f57c00", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-zlp', name: "Zenith Labour Party", abbreviation: "ZLP", logo_url: null, colour: "#37474f", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-aa', name: "Action Alliance", abbreviation: "AA", logo_url: null, colour: "#e11d48", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-ndc', name: "National Democratic Congress", abbreviation: "NDC", logo_url: null, colour: "#0d9488", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-ndp', name: "National Democratic Party", abbreviation: "NDP", logo_url: null, colour: "#ca8a04", is_active: true, created_at: '2026-01-01' },
-  { id: 'party-nrm', name: "National Rescue Movement", abbreviation: "NRM", logo_url: null, colour: "#9333ea", is_active: true, created_at: '2026-01-01' },
-];
+export const MOCK_PARTIES: Party[] = AUTHORITATIVE_PARTIES;
 
 // ------------------------------------------------------------
 // INEC Delimitation Search & Electoral Hierarchy Helpers
@@ -346,6 +326,26 @@ export interface PublicElectionEvent {
 
 export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
   {
+    id: 'elec-president-2027',
+    name: 'Presidential Election 2027 (Oyo State votes)',
+    type: 'PRESIDENTIAL',
+    scope: 'Statewide (33 LGAs)',
+    constituencyCode: 'ST/30/PRES',
+    date: 'Saturday, 16 January 2027',
+    isoDate: '2027-01-16T08:00:00Z',
+    status: 'ACTIVE',
+    isLive: true,
+    totalEligiblePUs: 6390,
+    pusReporting: 0,
+    coveragePercentage: 0,
+    organisationVerifiedResults: 0,
+    underReviewCount: 0,
+    openDiscrepancies: 0,
+    lastUpdated: 'Awaiting returns',
+    description: 'Votes cast in Oyo State only, across all 33 Local Government Areas and 351 Wards. This is not the national result.',
+    candidatesCount: 19,
+  },
+  {
     id: 'elec-oyo-gov-2027',
     name: 'Oyo State Governorship Election 2027',
     type: 'GOVERNORSHIP',
@@ -365,50 +365,10 @@ export const PUBLIC_ELECTIONS: PublicElectionEvent[] = [
     description: 'Executive office of the Governor of Oyo State across all 33 Local Government Areas and 351 Wards.',
     candidatesCount: 16,
   },
-  {
-    id: 'elec-oyo-lg-ibadan-north-2027',
-    name: 'Ibadan North Local Government Election',
-    type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
-    scope: 'Ibadan North LGA',
-    constituencyCode: '30/06',
-    date: 'Tuesday, 29 December 2026',
-    isoDate: '2026-12-29T08:00:00Z',
-    status: 'ACTIVE',
-    isLive: true,
-    totalEligiblePUs: 512,
-    pusReporting: 0,
-    coveragePercentage: 0,
-    organisationVerifiedResults: 0,
-    underReviewCount: 0,
-    openDiscrepancies: 0,
-    lastUpdated: 'Awaiting returns',
-    description: 'Local Government Council Chairmanship & Councillorship election in Ibadan North LGA.',
-    candidatesCount: 19,
-  },
-  {
-    id: 'elec-oyo-lg-saki-east-2027',
-    name: 'Saki East Local Government Election',
-    type: 'LOCAL_GOVERNMENT_CHAIRMANSHIP',
-    scope: 'Saki East LGA',
-    constituencyCode: '30/31',
-    date: 'Tuesday, 29 December 2026',
-    isoDate: '2026-12-29T08:00:00Z',
-    status: 'ACTIVE',
-    isLive: true,
-    totalEligiblePUs: 105,
-    pusReporting: 0,
-    coveragePercentage: 0,
-    organisationVerifiedResults: 0,
-    underReviewCount: 0,
-    openDiscrepancies: 0,
-    lastUpdated: 'Awaiting returns',
-    description: 'Local Government Council Chairmanship & Councillorship election in Saki East LGA.',
-    candidatesCount: 19,
-  },
 ];
 
 /**
- * Reduces any stored or remote election list to the three official elections.
+ * Reduces any stored or remote election list to the official elections.
  * Identity, date and polling unit scope come from the catalog above; only the
  * editable and declaration fields are taken from the stored record.
  */
@@ -441,7 +401,7 @@ export type { CandidateStanding } from './authoritative-candidates';
 export {
   AUTHORITATIVE_PARTIES,
   GUBERNATORIAL_CANDIDATES,
-  LGA_PARTY_STANDINGS,
+  PRESIDENTIAL_CANDIDATES,
   ELECTION_CANDIDATES_MAP,
   getCandidatesForElectionType,
   resolvePartyAndCandidate,

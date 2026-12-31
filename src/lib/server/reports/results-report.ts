@@ -80,6 +80,7 @@ export async function resultsPdf(
       [CHANNEL_NAMES.web, byChannel.web],
       [CHANNEL_NAMES.whatsapp, byChannel.whatsapp],
       [CHANNEL_NAMES.staff, byChannel.staff],
+      [CHANNEL_NAMES.partner, byChannel.partner],
     ],
     { size: 9 },
   );
@@ -121,7 +122,7 @@ type Row = Record<string, string | number | null>;
 export function breakdownOf(results: Result[]) {
   const counted = results.filter((r) => stateOf(r) !== 'rejected');
   const byState = { approved: 0, review: 0, correction: 0 };
-  const byChannel: Record<Channel, number> = { web: 0, whatsapp: 0, staff: 0 };
+  const byChannel: Record<Channel, number> = { web: 0, whatsapp: 0, staff: 0, partner: 0 };
   for (const r of counted) {
     const state = stateOf(r);
     if (state !== 'rejected') byState[state] += 1;
@@ -180,7 +181,8 @@ export async function resultsWorkbook(scope: ReportScope, results: Result[], fil
         'Correction requested PUs': b.byState.correction,
         'Via web': b.byChannel.web,
         'Via WhatsApp': b.byChannel.whatsapp,
-        'Via staff feed': b.byChannel.staff,
+        'Via reviewer': b.byChannel.staff,
+        'Via partner': b.byChannel.partner,
       };
     });
   const overall = breakdownOf(results);
@@ -200,7 +202,8 @@ export async function resultsWorkbook(scope: ReportScope, results: Result[], fil
       { Candidate: '', Party: 'Correction requested polling units', Code: '', Votes: overall.byState.correction },
       { Candidate: '', Party: 'Sent via web', Code: '', Votes: overall.byChannel.web },
       { Candidate: '', Party: 'Sent via WhatsApp', Code: '', Votes: overall.byChannel.whatsapp },
-      { Candidate: '', Party: 'Sent via reviewer or partner feed', Code: '', Votes: overall.byChannel.staff },
+      { Candidate: '', Party: 'Sent via reviewer', Code: '', Votes: overall.byChannel.staff },
+      { Candidate: '', Party: 'Sent via partner', Code: '', Votes: overall.byChannel.partner },
     ],
     'By LGA': areaSheet('lga'),
     'By ward': areaSheet('ward'),

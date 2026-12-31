@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import type { DemoAccount } from '@/data/oyo-data';
-import type { ElectionModes } from '@/lib/results/active-election';
+import { ELECTION_SCOPES, getLiveScope, type ElectionModes } from '@/lib/results/active-election';
 import type { UserRole } from '@/types';
 import { agentAccount, findAccountByPhone, isSuspended, puById } from './accounts';
 import {
@@ -39,8 +39,9 @@ export async function getSession(req: NextRequest, modes: ElectionModes): Promis
   return { account: agentAccount(token.uid, 'Training Agent', token.phone, pu), registered: false };
 }
 
+/** Whether anyone may practise. Practice stops everywhere while an election is live. */
 export function hasTraining(modes: ElectionModes): boolean {
-  return modes.lga === 'training' || modes.governorship === 'training';
+  return !getLiveScope(modes) && ELECTION_SCOPES.some((scope) => modes[scope] === 'training');
 }
 
 export function hasRole(session: Session | null, ...roles: UserRole[]): session is Session {

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@supabase/supabase-js';
+import { getElectionModes } from '@/lib/server/election-modes';
+import { denied, getSession, hasRole } from '@/lib/server/session';
 
 export const dynamic = 'force-dynamic';
 export const revalidate = 0;
@@ -165,8 +167,10 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   try {
+    const session = await getSession(request, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
     await writeAllocations([]);
     return NextResponse.json(
       { ok: true, remaining: [...ALLOCATION_LGAS], allocations: [] },

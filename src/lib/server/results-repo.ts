@@ -5,7 +5,9 @@ import {
   type ElectionModes,
 } from '@/lib/results/active-election';
 import type { Result } from '@/types';
+import { isPartnerResult } from '@/lib/results/status';
 import { logEvidence, type EvidenceActor } from './evidence';
+import { deliverSoon } from './partner-sync';
 import {
   deleteSettings,
   findSettingsByField,
@@ -95,8 +97,10 @@ export const needsCorrection = (r: Result) =>
  */
 export async function saveResult(
   input: Result,
-  { overwrite = false, correcting = null, actor = null }: {
+  { overwrite = false, correcting = null, actor = null, fromAgent = false }: {
     overwrite?: boolean;
+    /** Agents can never replace a result the partner sent, not even in training */
+    fromAgent?: boolean;
     correcting?: string | null;
     actor?: EvidenceActor | null;
   } = {},
@@ -109,12 +113,14 @@ export async function saveResult(
   if (!existing) {
     if (await insertSetting(key, result)) {
       await logEvidence('RESULT_SUBMITTED', key, by, { result });
+      deliverSoon();
       return { saved: result };
     }
     existing = await getSetting<Result>(key); // someone else got there first
   }
   if (existing?.idempotency_key === result.idempotency_key) return { saved: existing };
-  if (existing && !overwrite && !(needsCorrection(existing) && correcting === existing.id)) {
+  const partnerFirst = Boolean(existing) && fromAgent && isPartnerResult(existing!);
+  if (existing && (partnerFirst || (!overwrite && !(needsCorrection(existing) && correcting === existing.id)))) {
     await logEvidence('RESULT_REFUSED_DUPLICATE', key, by, { result });
     return { conflict: existing };
   }
@@ -124,6 +130,7 @@ export async function saveResult(
     : result;
   await setSetting(key, saved);
   await logEvidence('RESULT_CORRECTED', key, by, { result: saved });
+  deliverSoon();
   return { saved };
 }
 
@@ -150,6 +157,7 @@ export async function updateStoredResult(
   });
   await setSetting(keyFor(updated), updated);
   await logEvidence('RESULT_REVIEWED', keyFor(updated), actor, { changes: updates, result: updated });
+  deliverSoon();
   return updated;
 }
 
@@ -161,6 +169,7 @@ export async function deleteStoredResult(current: Result, actor: EvidenceActor):
   const key = keyFor(current);
   await logEvidence('RESULT_DELETED', key, actor, { result: current });
   await deleteSettings([key]);
+  deliverSoon();
 }
 
 /** Removes personal details before a result is shown to anyone but responsible staff. */
@@ -173,6 +182,9 @@ export function redactResult(result: Result): Result {
     agent_id: '',
     idempotency_key: '',
     assignment_id: '',
+    reviewer_notes: null,
+    reviewed_by: null,
+    published_by: null,
     selfie_url: null,
     morning_selfie_url: null,
     ai_analysis: null,

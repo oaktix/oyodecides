@@ -1,8 +1,8 @@
 // ============================================================
 // AUTHORITATIVE INEC 2027 ELECTION CANDIDATES FOR OYO STATE
 // Verified from:
-// - FINAL LIST - OYO STATE GOVERNORSHIP.pdf (16 Candidates)
-// Local Government elections are recorded by party only (no candidate list).
+// - FINAL LIST - OYO STATE GOVERNORSHIP.pdf (16 candidates)
+// - presidential candidate list.pdf (19 parties; Accord has no names because of a court order)
 // ============================================================
 
 import { Party, Candidate } from '@/types';
@@ -25,7 +25,7 @@ export interface CandidateStanding {
   photoUrl?: string;
 }
 
-// 19 Authoritative INEC Political Parties Contesting in Oyo State
+// Authoritative INEC Political Parties Contesting in Oyo State
 export const AUTHORITATIVE_PARTIES: Party[] = [
   { id: "party-apm", name: "Allied Peoples Movement", abbreviation: "APM", logo_url: null, colour: "#1e40af", is_active: true, created_at: '2026-01-01' },
   { id: "party-apc", name: "All Progressives Congress", abbreviation: "APC", logo_url: null, colour: "#0284c7", is_active: true, created_at: '2026-01-01' },
@@ -43,7 +43,9 @@ export const AUTHORITATIVE_PARTIES: Party[] = [
   { id: "party-ypp", name: "Young Progressives Party", abbreviation: "YPP", logo_url: null, colour: "#f57c00", is_active: true, created_at: '2026-01-01' },
   { id: "party-zlp", name: "Zenith Labour Party", abbreviation: "ZLP", logo_url: null, colour: "#37474f", is_active: true, created_at: '2026-01-01' },
   { id: "party-aa", name: "Action Alliance", abbreviation: "AA", logo_url: null, colour: "#e11d48", is_active: true, created_at: '2026-01-01' },
-  { id: "party-ndc", name: "National Democratic Congress", abbreviation: "NDC", logo_url: null, colour: "#0d9488", is_active: true, created_at: '2026-01-01' },
+  { id: "party-bp", name: "Boot Party", abbreviation: "BP", logo_url: null, colour: "#be185d", is_active: true, created_at: '2026-01-01' },
+  { id: "party-dla", name: "Democratic Leadership Alliance", abbreviation: "DLA", logo_url: null, colour: "#4d7c0f", is_active: true, created_at: '2026-01-01' },
+  { id: "party-ndc", name: "Nigeria Democratic Congress", abbreviation: "NDC", logo_url: null, colour: "#0d9488", is_active: true, created_at: '2026-01-01' },
   { id: "party-ndp", name: "National Democratic Party", abbreviation: "NDP", logo_url: null, colour: "#ca8a04", is_active: true, created_at: '2026-01-01' },
   { id: "party-nrm", name: "National Rescue Movement", abbreviation: "NRM", logo_url: null, colour: "#9333ea", is_active: true, created_at: '2026-01-01' },
 ];
@@ -214,7 +216,7 @@ export const GUBERNATORIAL_CANDIDATES: CandidateStanding[] = [
     id: "gov-ndc",
     candidateName: "YUSUF AKIM ADEBOLA",
     runningMate: "OLOWOOKERE MONSURAT AYOADE",
-    partyName: "National Democratic Congress",
+    partyName: "Nigeria Democratic Congress",
     partyAcronym: "NDC",
     age: 57,
     gender: "M",
@@ -308,27 +310,63 @@ export const GUBERNATORIAL_CANDIDATES: CandidateStanding[] = [
   }
 ];
 
-// 2. Local Government elections: standings are by party, with no candidate names
-export const LGA_PARTY_STANDINGS: CandidateStanding[] = AUTHORITATIVE_PARTIES.map((party) => ({
-  id: `lg-${party.abbreviation.toLowerCase()}`,
-  candidateName: party.name,
-  partyName: party.name,
-  partyAcronym: party.abbreviation,
+// 2. Presidential (19 parties). Votes are collected in Oyo State only.
+const presidential = (
+  partyAcronym: string,
+  candidateName: string,
+  runningMate?: string,
+  age?: number,
+  gender?: 'M' | 'F',
+  qualifications?: string,
+): CandidateStanding => ({
+  id: `pres-${partyAcronym.toLowerCase()}`,
+  candidateName,
+  runningMate,
+  partyName: AUTHORITATIVE_PARTIES.find((p) => p.abbreviation === partyAcronym)!.name,
+  partyAcronym,
+  age,
+  gender,
+  qualifications,
   verifiedVotes: 0,
   percentageShare: 0,
   lgasLeadingCount: 0,
-  verificationStatus: "VERIFIED_INDEPENDENT_TALLY",
+  verificationStatus: 'VERIFIED_INDEPENDENT_TALLY',
   evidenceSheetsCount: 0,
-  lastUpdated: "Awaiting returns",
-}));
+  lastUpdated: 'Awaiting returns',
+});
 
-// Standings pool for each of the three elections (plus the old governorship alias)
+export const PRESIDENTIAL_CANDIDATES: CandidateStanding[] = [
+  presidential("APC", "TINUBU BOLA AHMED", "SHETTIMA KASHIM", 74, "M", "B.Sc"),
+  presidential("APM", "MAKINDE OLUSEYI ABIODUN", "MUSA LAWAL DAURA", 58, "M", "BISHOP PHILIPS ACADEMY IBADAN UNIVERSITY OF LAGOS, AKOKA"),
+  presidential("PDP", "ONOR SANDY OJANG", "UMARU BABANGIDA", 60, "M", "FSLC W.A.S.C. PH.D"),
+  presidential("A", "Candidate not listed (court order)"),
+  presidential("LP", "OKEREKE SUNDAY CHIBUZO", "KONTO HAJJA BINTU", 43, "M", "FSLC NABTEC Ph.D., MLS (Distinction), MSC (Distinction) & BSC (Hons) (Nig)"),
+  presidential("ADC", "ABUBAKAR ATIKU", "AMAECHI CHIBUIKE ROTIMI", 79, "M", "F.S.L.C. WASC MA. (INT. RELATIONS"),
+  presidential("NDC", "OBI PETER GREGORY", "MUSA MOHAMMED RABIU KWANKWASO", 65, "M", "ST. AUGUSTINES PRIMARY SCHOOL ANAMBRA CHRIST THE KING COLLEGE (C.K.C) WASC UNN B.A."),
+  presidential("AA", "RUFAI ADEKUNLE OMO-AJE", "SHEHU HUSSAINI", 71, "M", "FLSC WAEC"),
+  presidential("AAC", "SOWORE OMOYELE", "MAGASHI HARUNA GARBA", 55, "M", "FSLC WAEC MASTERS DEGREE"),
+  presidential("ADP", "ABBAS-BIN ALIYU", "IKE CHINAZAM", 44, "M", "FSLC SSCE BSC"),
+  presidential("APP", "YUSUF KABIRU", "OFORDILE PEACE EGOBIA", 54, "M", "FSLC SSCE NATIONAL DIPLOMA"),
+  presidential("BP", "ADENUGA SUNDAY", "MUSTAPHA USMAN TURAKI", 52, "M", "FSLC SSCE Masters"),
+  presidential("DLA", "ADEBISI MOSES OLUSOJI", "ABUBAKAR NAFISAT USAKU", 35, "M", "FSLC SSCE BSc"),
+  presidential("NDP", "OKWORI ADA ELIZABETH FREDRICK", "CHUKWUEMEKA UCHENNA ANTHONY", 48, "F", "FSLC SSCE HND ACCOUNTANCY"),
+  presidential("NRM", "OKEREKE NKEM ESTHER", "SULAIMAN NASIR MUHAMMED", 43, "F", "FSLC SSCE Bsc, MSC, Phd"),
+  presidential("PRP", "DUKE DONALD", "MOHAMMED SULE", 64, "M", "FSLC WASC LLB"),
+  presidential("SDP", "ADEBAYO ADEWOLE EBENEZER", "BUGAJE USMAN MUHAMMED", 54, "M", "FSLC WASCE LLB"),
+  presidential("YPP", "AGADA PETER ADA", "KEY PATIENCE NDIDI", 54, "M", "WAEC BSc, & MBA"),
+  presidential("ZLP", "NWANYANWU DANIEL DABERECHUKWU", "HASSAN KHALID", 66, "M", "FSLC WAEC LLB, LLM"),
+];
+
+// Standings pool for each election (plus the old governorship alias)
 export const ELECTION_CANDIDATES_MAP: Record<string, CandidateStanding[]> = {
+  'elec-president-2027': PRESIDENTIAL_CANDIDATES,
   'elec-oyo-gov-2027': GUBERNATORIAL_CANDIDATES,
   'elec-oyo-2027': GUBERNATORIAL_CANDIDATES,
-  'elec-oyo-lg-ibadan-north-2027': LGA_PARTY_STANDINGS,
-  'elec-oyo-lg-saki-east-2027': LGA_PARTY_STANDINGS,
 };
+
+/** Acronyms of every party contesting an election, in the order they are listed to agents. */
+export const contestingParties = (electionId: string): string[] =>
+  (ELECTION_CANDIDATES_MAP[electionId] ?? []).map((c) => c.partyAcronym);
 
 /**
  * Normalizes any party string (e.g. 'party-apc', 'APC', 'All Progressives Congress', 'Accord', 'party-accord')
@@ -379,7 +417,12 @@ export function normalizePartyAcronym(input: string): string {
     'ZLP': 'ZLP',
     'ACTION ALLIANCE': 'AA',
     'AA': 'AA',
+    'NIGERIA DEMOCRATIC CONGRESS': 'NDC',
     'NATIONAL DEMOCRATIC CONGRESS': 'NDC',
+    'BOOT PARTY': 'BP',
+    'BP': 'BP',
+    'DEMOCRATIC LEADERSHIP ALLIANCE': 'DLA',
+    'DLA': 'DLA',
     'NDC': 'NDC',
     'NATIONAL DEMOCRATIC PARTY': 'NDP',
     'NDP': 'NDP',
@@ -391,8 +434,7 @@ export function normalizePartyAcronym(input: string): string {
 }
 
 /**
- * Returns the standings pool for an election: candidates for the governorship,
- * parties for a Local Government election.
+ * Returns the candidates contesting an election.
  */
 export function getCandidatesForElectionType(
   electionType?: string,
@@ -400,9 +442,7 @@ export function getCandidatesForElectionType(
 ): CandidateStanding[] {
   const byId = context?.electionId ? ELECTION_CANDIDATES_MAP[context.electionId] : undefined;
   if (byId) return byId;
-  return (electionType || '').toUpperCase().includes('LOCAL_GOVERNMENT')
-    ? LGA_PARTY_STANDINGS
-    : GUBERNATORIAL_CANDIDATES;
+  return electionType === 'PRESIDENTIAL' ? PRESIDENTIAL_CANDIDATES : GUBERNATORIAL_CANDIDATES;
 }
 
 /**
@@ -450,14 +490,12 @@ export function resolvePartyAndCandidate(
   const fullName = candidateNameOverride?.trim() || matchedStanding?.candidateName || `${partyAcronym} Flagbearer`;
   const candId = matchedStanding?.id || `cand-${partyAcronym.toLowerCase()}`;
 
-  const isLgaRace = electionType.includes('LOCAL_GOVERNMENT');
-
   const resolvedCandidate: Candidate = {
     id: candId,
     election_id: electionId,
     party_id: partyId,
-    full_name: isLgaRace ? partyName : fullName,
-    position: isLgaRace ? 'Chairman' : 'Governor',
+    full_name: fullName,
+    position: electionType === 'PRESIDENTIAL' ? 'President' : 'Governor',
     photo_url: matchedStanding?.photoUrl || null,
     is_active: true,
     created_at: '2026-01-01',

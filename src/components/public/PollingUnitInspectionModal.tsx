@@ -11,7 +11,6 @@ import {
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
 import { AUTHORITATIVE_PARTIES, normalizePartyAcronym } from '@/data/authoritative-candidates';
-import { isLgaElection } from '@/lib/results/active-election';
 
 interface PollingUnitInspectionModalProps {
   result: Result | null;
@@ -38,8 +37,6 @@ export function PollingUnitInspectionModal({
 
   const pu = result.polling_unit;
   const entries = result.entries || [];
-  // LGA elections have no candidate list, so returns are shown by party name
-  const isPartyOnly = isLgaElection(result.election_id);
   const totalVotes = result.total_votes_cast || (result.valid_votes || 0) + (result.invalid_votes || 0);
 
   return (
@@ -336,7 +333,7 @@ export function PollingUnitInspectionModal({
                       }}
                     >
                       <th style={{ padding: '10px 16px', textAlign: 'left' }}>Party</th>
-                      <th style={{ padding: '10px 16px', textAlign: 'left' }}>{isPartyOnly ? 'Party Name' : 'Candidate'}</th>
+                      <th style={{ padding: '10px 16px', textAlign: 'left' }}>Candidate</th>
                       <th style={{ padding: '10px 16px', textAlign: 'right' }}>Votes Recorded</th>
                       <th style={{ padding: '10px 16px', textAlign: 'right' }}>Share of PU Votes</th>
                     </tr>
@@ -360,7 +357,7 @@ export function PollingUnitInspectionModal({
                             {acronym}
                           </td>
                           <td style={{ padding: '10px 16px', color: 'var(--text-primary, #24211F)' }}>
-                            {(!isPartyOnly && entry.candidate?.full_name) || party?.name || acronym}
+                            {entry.candidate?.full_name || party?.name || acronym}
                           </td>
                           <td
                             style={{
@@ -405,7 +402,9 @@ export function PollingUnitInspectionModal({
                 <div>
                   <h4 style={{ fontSize: '14px', fontWeight: 700, color: 'var(--text-primary, #24211F)', margin: 0 }}>
                     {result.status === 'PUBLISHED' || result.status === 'APPROVED' || result.verification_level === 'PUBLISHED'
-                      ? 'Approved & Certified Form EC8A Photographic Return'
+                      ? result.result_sheet_url
+                        ? 'Approved & Certified Form EC8A Photographic Return'
+                        : 'Approved result. Form EC8A not added yet'
                       : 'Submitted Form EC8A (Pending Reviewer Approval)'}
                   </h4>
                   <p style={{ fontSize: '12px', color: 'var(--text-secondary, #5A534D)', margin: '2px 0 0 0' }}>

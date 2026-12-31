@@ -4,7 +4,8 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { OYO_LGAS, LGA } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { GOVERNORSHIP_ELECTION_ID, resultBelongsToElection } from '@/lib/results/active-election';
+import { isApprovedResult } from '@/lib/results/status';
+import { getCurrentScope, getElectionId, resultBelongsToElection } from '@/lib/results/active-election';
 import { calculateLgaVotes, getPartyColour } from '@/lib/results/pu-vote-calculator';
 import {
   IconMapPin,
@@ -91,11 +92,13 @@ export const OYO_MAP_HOTSPOTS: LgaMapHotspot[] = [
 export function OyoStateMap({
   onSelectLga,
   selectedLgaId = null,
-  electionId = GOVERNORSHIP_ELECTION_ID,
+  electionId: chosenElectionId,
   allowedLgaIds,
   electionName,
 }: OyoStateMapProps) {
-  const { candidatesMap, currentElection, results, pollingUnits } = useElectionData();
+  const { candidatesMap, currentElection, results: allResults, pollingUnits, modes } = useElectionData();
+  const electionId = chosenElectionId ?? getElectionId(getCurrentScope(modes));
+  const results = useMemo(() => allResults.filter(isApprovedResult), [allResults]);
   const electionCandidates = candidatesMap[electionId];
 
   const [activeSelectedId, setActiveSelectedId] = useState<string | null>(selectedLgaId || null);
@@ -128,8 +131,7 @@ export function OyoStateMap({
       const puIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
         (r) => (puIds.has(r.polling_unit_id) || puIds.has((r.polling_unit as any)?.id || '')) &&
-               resultBelongsToElection(r, electionId) &&
-               (r.status !== 'REJECTED')
+               resultBelongsToElection(r, electionId)
       );
 
       const reportingPUs = new Set(lgaResults.map((r) => r.polling_unit_id)).size;

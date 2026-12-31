@@ -1,61 +1,55 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getMessageStatus, getNumaGatewayHealth, sendWhatsApp } from '@/lib/numa/client';
+import { getElectionModes } from '@/lib/server/election-modes';
+import { NO_STORE, denied, getSession, hasRole } from '@/lib/server/session';
 
 export const dynamic = 'force-dynamic';
-export const revalidate = 0;
+
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers: NO_STORE });
 
 /**
- * GET /api/whatsapp/status?id=<message_id>
- * Checks live delivery status of a specific Numa message (queued -> processing -> sent -> delivered -> read)
- * or returns overall Numa sender health and recent message delivery statuses.
+ * GET ?id=<message_id> gives only the delivery status word, for the login page, which holds the
+ * ID of its own code and has no session yet. Without an ID it gives sender health, to admins.
  */
 export async function GET(req: NextRequest) {
   try {
     const messageId = req.nextUrl.searchParams.get('id');
-
     if (messageId) {
       const message = await getMessageStatus(messageId);
-      if (!message) {
-        return NextResponse.json({ error: 'Message not found or Numa unavailable' }, { status: 404 });
-      }
-      return NextResponse.json({ message });
+      if (!message) return fail('Message not found.', 404);
+      // Never the message itself: it can contain a login code
+      return NextResponse.json({ message: { status: message.status } }, { headers: NO_STORE });
     }
 
-    const health = await getNumaGatewayHealth();
-    return NextResponse.json(health);
+    const session = await getSession(req, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+    const { connected } = await getNumaGatewayHealth();
+    return NextResponse.json({ connected }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/whatsapp/status] GET error:', err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return fail('WhatsApp status is unavailable.', 500);
   }
 }
 
-/**
- * POST /api/whatsapp/status
- * Dispatches or retries a WhatsApp message via Numa and returns the tracked message_id and status.
- */
+/** Sends a WhatsApp message from the platform's number. Admins only. */
 export async function POST(req: NextRequest) {
   try {
+    const session = await getSession(req, await getElectionModes());
+    if (!hasRole(session, 'SUPER_ADMIN')) return denied(session);
+
     const body = await req.json();
     const to = String(body?.to || '').trim();
     const text = String(body?.text || '').trim();
-    const reference = body?.reference ? String(body.reference) : undefined;
+    if (!to || !text) return fail('Missing required fields: to and text', 400);
 
-    if (!to || !text) {
-      return NextResponse.json({ error: 'Missing required fields: to and text' }, { status: 400 });
-    }
-
-    const result = await sendWhatsApp(to, text, { reference });
-    if (!result.success) {
-      return NextResponse.json({ error: result.error || 'Failed to queue message' }, { status: 502 });
-    }
-
-    return NextResponse.json({
-      success: true,
-      message_id: result.message_id,
-      status: result.status || 'queued',
-    });
+    const result = await sendWhatsApp(to, text, { reference: body?.reference ? String(body.reference) : undefined });
+    if (!result.success) return fail('The message could not be sent.', 502);
+    return NextResponse.json(
+      { success: true, message_id: result.message_id, status: result.status || 'queued' },
+      { headers: NO_STORE },
+    );
   } catch (err) {
     console.error('[api/whatsapp/status] POST error:', err);
-    return NextResponse.json({ error: String(err) }, { status: 500 });
+    return fail('The message could not be sent.', 500);
   }
 }

@@ -5,7 +5,7 @@
  * deterministic 5-step WhatsApp verification state machine.
  *
  * Guardrails:
- *  - 4,000ms AbortController timeout so Numa webhook never stalls
+ *  - 8,000ms AbortController timeout so Numa webhook never stalls
  *  - Strict JSON mode output (intent, replyText, extractedSubmission)
  *  - Returns null on missing key / error / timeout so webhook falls back
  *    to deterministic prompts seamlessly
@@ -52,13 +52,14 @@ const SYSTEM_PROMPT = `You are the official OYO DECIDES Field Agent Assistant on
 Your job is to be warm, concise (max 3-5 short lines, WhatsApp markdown *bold* allowed), and helpful while STRICTLY enforcing the 5-step upload sequence:
 1. AWAITING_MORNING_SELFIE: Agent must send a live morning attendance selfie photo first.
 2. AWAITING_CHECKLIST: Agent must confirm all 6 Station Readiness items (BVAS working/charged, Ballot Box sealed/empty, Voter Register present, INEC Staff on-site, Security present, Form EC8A intact) by replying READY or confirming.
-3. AWAITING_RESULTS: Agent must send their Polling Unit results FIRST (PU code, BVAS accredited voters count, party vote tallies like APM/APC/PDP/A/LP, and REJECTED votes). Numbers must balance (Valid + Rejected <= BVAS). Do NOT ask for photos before numbers pass math check.
+3. AWAITING_RESULTS: Agent must send their Polling Unit results FIRST (PU code, BVAS accredited voters count, votes for every party on Form EC8A, and REJECTED votes). Numbers must balance (Valid + Rejected <= BVAS). Do NOT ask for photos before numbers pass math check.
 4. AWAITING_EC8A: Agent should send a clear photo of their stamped Form EC8A sheet. HOWEVER, if the agent says they do not have Form EC8A ready right now or asks to skip/upload it later, set intent="SKIP_EC8A" so they can proceed to the closing selfie and upload Form EC8A later via Reviewer.
 5. AWAITING_SELFIE: Agent must send a live closing verification selfie photo to lock the submission.
 
 Rules:
 - NEVER skip a step except AWAITING_EC8A when the agent explicitly says Form EC8A is not ready.
 - NEVER invent or guess vote numbers or PU codes. Only extract numbers explicitly stated by the user.
+- Only include a party or rejectedVotes if the user stated a number for it. Use null for rejectedVotes if it was not stated.
 - If the user asks a question (e.g. about PU codes, BVAS, rejected ballots, what step they are on, faulty equipment), answer clearly and gently remind them of the current step's required action.
 - On AWAITING_CHECKLIST, if the user confirms all items are ready (e.g. "yes ready", "all 6 checked", "confirmed"), set intent="CONFIRM_CHECKLIST".
 - On AWAITING_RESULTS, if the user provides PU code and party vote counts in natural language, set intent="SUBMIT_RESULTS" and populate extractedSubmission.
@@ -79,7 +80,7 @@ export async function runWhatsAppAssistant(
 
   const model = process.env.OPENROUTER_MODEL?.trim() || 'google/gemini-2.5-flash';
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 4000);
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
 
   const contextSummary = [
     `Current Step: ${input.step}`,
@@ -111,7 +112,7 @@ export async function runWhatsAppAssistant(
       body: JSON.stringify({
         model,
         messages,
-        max_tokens: 320,
+        max_tokens: 1200,
         temperature: 0.2,
         response_format: { type: 'json_object' },
       }),

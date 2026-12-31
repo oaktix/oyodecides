@@ -28,7 +28,7 @@ function buildAlert(kind: FieldAlert['kind'], reporter: Reporter): FieldAlert {
   return {
     id: `${kind === 'SOS' ? 'sos' : 'report'}:${phoneKey(reporter.phone) ?? 'unknown'}:${now}`,
     kind,
-    drill: !isElectionDay(lgaId, electionNow()),
+    drill: !isElectionDay(electionNow()),
     location_confirmed: reporter.registered && Boolean(pu),
     agent_name: reporter.name,
     agent_phone: formatPhone(reporter.phone) || reporter.phone,

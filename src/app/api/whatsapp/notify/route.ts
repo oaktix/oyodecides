@@ -30,7 +30,7 @@ export async function POST(req: NextRequest) {
 
     const electionId = normalizeElectionId(result.election_id);
     const training = Boolean(result.is_training);
-    const status = getSubmissionStatus(pu.lga_id, modes, true, electionNow());
+    const status = getSubmissionStatus(modes, true, electionNow());
     if (!status.open || status.electionId !== electionId || status.training !== training) {
       return fail('Submissions are closed, so the agent cannot send it again. Enter the correction yourself.', 409);
     }

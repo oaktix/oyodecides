@@ -26,7 +26,6 @@ import { broadcastLiveEvent, subscribeToLiveEvents, LiveSyncEvent } from '@/lib/
 import {
   GOVERNORSHIP_ELECTION_ID,
   getElectionMode,
-  isLgaElection,
   type ElectionModes,
 } from '@/lib/results/active-election';
 import {
@@ -169,7 +168,7 @@ const ElectionDataContext = createContext<ElectionDataContextType | undefined>(u
 const STORAGE_KEYS = {
   ELECTIONS: 'oyo_election_monitor_elections_v3',
   CANDIDATES_MAP: 'oyo_election_monitor_candidates_map_v3',
-  PARTIES: 'oyo_election_monitor_parties_v3',
+  PARTIES: 'oyo_election_monitor_parties_v4',
   LGA_STATUSES: 'oyo_election_monitor_lga_statuses_v3',
   RESULTS: 'oyo_election_monitor_results_v4',
   SITE_CONTENT: 'oyo_election_monitor_site_content_v3',
@@ -178,14 +177,14 @@ const STORAGE_KEYS = {
   SELECTED_ELECTION: 'oyo_election_monitor_selected_election_v3',
 };
 
-// LGA elections always use the party list; only governorship candidates are editable data.
+// Edited candidates replace the built-in list for their election.
 function normalizeCandidatesMap(
   stored: Record<string, CandidateStanding[]> | null | undefined
 ): Record<string, CandidateStanding[]> {
-  const governorship = stored?.[GOVERNORSHIP_ELECTION_ID];
-  return Array.isArray(governorship) && governorship.length > 0
-    ? { ...ELECTION_CANDIDATES_MAP, [GOVERNORSHIP_ELECTION_ID]: governorship }
-    : ELECTION_CANDIDATES_MAP;
+  const edited = Object.entries(stored ?? {}).filter(
+    ([electionId, list]) => electionId in ELECTION_CANDIDATES_MAP && Array.isArray(list) && list.length > 0,
+  );
+  return { ...ELECTION_CANDIDATES_MAP, ...Object.fromEntries(edited) };
 }
 
 export function ElectionDataProvider({ children }: { children: ReactNode }) {
@@ -304,7 +303,9 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
 
       SupabaseDataService.fetchParties().then((remoteParties) => {
         if (remoteParties && remoteParties.length > 0) {
-          setParties(remoteParties);
+          // Keep built-in parties the database does not have yet
+          const known = new Set(remoteParties.map((p) => p.abbreviation));
+          setParties([...remoteParties, ...MOCK_PARTIES.filter((p) => !known.has(p.abbreviation))]);
           saveToStorage(STORAGE_KEYS.PARTIES, remoteParties);
         }
       });
@@ -514,6 +515,16 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
             } else if (data.type === 'RESULTS_UPDATED') {
               applyDeltaResults(data.payload);
               reloadForStaff();
+            } else if (data.type === 'RESULTS_PENDING' && Array.isArray(data.payload)) {
+              const role = localStorage.getItem('oyo_session_role');
+              if (!role) {
+                // No longer approved, or not yet: visitors do not see it
+                const units = new Set(
+                  (data.payload as Array<Pick<Result, 'election_id' | 'polling_unit_id'>>).map((r) => `${r.election_id}|${r.polling_unit_id}`),
+                );
+                setResults((prev) => prev.filter((r) => !units.has(`${r.election_id}|${r.polling_unit_id}`)));
+              }
+              reloadForStaff();
             } else if (data.type === 'RESULT_DELETED' && data.payload?.id) {
               const removedId: string = data.payload.id;
               setResults((prev) => prev.filter((r) => r.id !== removedId));
@@ -654,7 +665,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   // CANDIDATES CRUD
   // ------------------------------------------------------------
   const addCandidate = useCallback((electionId: string, candidate: CandidateStanding) => {
-    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const next = { ...prev, [electionId]: [candidate, ...currentList] };
@@ -666,7 +676,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const updateCandidate = useCallback((electionId: string, candidateId: string, updates: Partial<CandidateStanding>) => {
-    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const updatedList = currentList.map((c) => (c.id === candidateId ? { ...c, ...updates } : c));
@@ -680,7 +689,6 @@ export function ElectionDataProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const deleteCandidate = useCallback((electionId: string, candidateId: string) => {
-    if (isLgaElection(electionId)) return;
     setCandidatesMap((prev) => {
       const currentList = prev[electionId] || [];
       const next = { ...prev, [electionId]: currentList.filter((c) => c.id !== candidateId) };

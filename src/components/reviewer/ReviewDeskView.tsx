@@ -5,7 +5,8 @@ import { createPortal } from 'react-dom';
 import { Result, UserRole } from '@/types';
 import { DEFAULT_LGA, OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { useElectionData } from '@/contexts/ElectionDataContext';
-import { GOVERNORSHIP_ELECTION_ID, getElectionForLga, normalizeElectionId } from '@/lib/results/active-election';
+import { contestingParties } from '@/data/authoritative-candidates';
+import { ELECTION_SCOPES, getCurrentScope, getElectionId, getElectionTitle, normalizeElectionId } from '@/lib/results/active-election';
 import { SupabaseDataService } from '@/lib/supabase/data-service';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import {
@@ -28,6 +29,7 @@ import {
 } from '@/components/common/Icons';
 import { EmptyState } from '@/components/common/EmptyState';
 import { EvidencePanel } from './EvidencePanel';
+import { InputterReviews } from './InputterReviews';
 
 const COMMON_REJECTION_REASONS = [
   'Form EC8A photograph is blurry or illegible',
@@ -66,9 +68,10 @@ export function ReviewDeskView({
   assignedLgaId?: string;
   currentRole?: UserRole;
 } = {}) {
-  const { results, updateResult, addResult, parties, candidatesMap, refreshResults } = useElectionData();
+  const { results, updateResult, addResult, parties, candidatesMap, modes, refreshResults } = useElectionData();
   const fileInputId = useId();
-  const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId);
+  // A reviewer covering 'all' LGAs is not limited to one
+  const isLgaLockedReviewer = currentRole === 'REVIEWER' && Boolean(assignedLgaId) && assignedLgaId !== 'all';
   const assignedLgaName = assignedLgaId ? OYO_LGAS.find((l) => l.id === assignedLgaId)?.name : undefined;
 
   // Lookup helpers for party/candidate names on result entries (joined fields are
@@ -87,15 +90,14 @@ export function ReviewDeskView({
       if (byId) return byId;
     }
     if (partyAbbreviation) {
-      // Each party has exactly one candidate in the gubernatorial race; match by acronym
-      // (LGA elections resolve to the party name)
+      // Each party has exactly one candidate in an election; match by acronym
       return electionCandidates.find((c) => c.partyAcronym?.toLowerCase() === partyAbbreviation.toLowerCase());
     }
     return undefined;
   };
 
   // Tab State
-  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CLARIFICATION' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED'>('ALL');
+  const [activeTab, setActiveTab] = useState<'ALL' | 'PENDING' | 'CLARIFICATION' | 'DISCREPANCY' | 'REJECTED' | 'CERTIFIED' | 'NO_FORM'>('ALL');
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedLgaFilter, setSelectedLgaFilter] = useState('ALL');
   const [expandedResultId, setExpandedResultId] = useState<string | null>(null);
@@ -119,25 +121,22 @@ export function ReviewDeskView({
 
   // Manual Result Entry modal state (for results reported manually, with optional/deferred Form EC8A)
   const [isManualEntryOpen, setIsManualEntryOpen] = useState(false);
-  const [manualLgaId, setManualLgaId] = useState<string>(assignedLgaId || DEFAULT_LGA.id);
+  const [manualLgaId, setManualLgaId] = useState<string>(isLgaLockedReviewer ? assignedLgaId! : DEFAULT_LGA.id);
   const [manualWardId, setManualWardId] = useState<string>(() => {
-    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || DEFAULT_LGA.id));
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (isLgaLockedReviewer ? assignedLgaId : DEFAULT_LGA.id));
     return firstWard?.id || OYO_WARDS[0].id;
   });
   const [manualPuId, setManualPuId] = useState<string>(() => {
-    const firstWard = OYO_WARDS.find((w) => w.lga_id === (assignedLgaId || DEFAULT_LGA.id));
+    const firstWard = OYO_WARDS.find((w) => w.lga_id === (isLgaLockedReviewer ? assignedLgaId : DEFAULT_LGA.id));
     const firstPu = OYO_POLLING_UNITS.find((p) => p.ward_id === firstWard?.id);
     return firstPu?.id || OYO_POLLING_UNITS[0].id;
   });
   const [manualBvas, setManualBvas] = useState<string>('');
   const [manualRejected, setManualRejected] = useState<string>('0');
-  const [manualPartyVotes, setManualPartyVotes] = useState<Record<string, string>>({
-    APM: '0',
-    APC: '0',
-    PDP: '0',
-    A: '0',
-    LP: '0',
-  });
+  const [manualPartyVotes, setManualPartyVotes] = useState<Record<string, string>>({});
+  const [manualElection, setManualElection] = useState<string | null>(null);
+  const manualElectionId = manualElection ?? getElectionId(getCurrentScope(modes));
+  const manualParties = contestingParties(manualElectionId);
   const [manualEc8aUrl, setManualEc8aUrl] = useState<string>('');
 
   const manualWards = React.useMemo(
@@ -154,8 +153,8 @@ export function ReviewDeskView({
     const pu = OYO_POLLING_UNITS.find((p) => p.id === manualPuId);
     if (!pu) return;
 
-    const electionId = getElectionForLga(pu.lga_id)?.electionId ?? GOVERNORSHIP_ELECTION_ID;
-    const validVotes = Object.values(manualPartyVotes).reduce((sum, v) => sum + (parseInt(v, 10) || 0), 0);
+    const electionId = manualElectionId;
+    const validVotes = manualParties.reduce((sum, party) => sum + (parseInt(manualPartyVotes[party], 10) || 0), 0);
     const invalidVotes = parseInt(manualRejected, 10) || 0;
     const totalVotesCast = validVotes + invalidVotes;
     const accreditedVoters = parseInt(manualBvas, 10) || 0;
@@ -163,7 +162,7 @@ export function ReviewDeskView({
     const id = `manual-rev-${Date.now()}-${pu.id}`;
     const now = new Date().toISOString();
 
-    const entries = Object.entries(manualPartyVotes).map(([acronym, val], idx) => {
+    const entries = manualParties.map((acronym, idx) => {
       const partyObj = findParty(`party-${acronym.toLowerCase()}`);
       const candObj = findCandidate(electionId, undefined, acronym);
       return {
@@ -171,7 +170,7 @@ export function ReviewDeskView({
         result_id: id,
         party_id: partyObj?.id || `party-${acronym.toLowerCase()}`,
         candidate_id: candObj?.id || `cand-${acronym.toLowerCase()}`,
-        votes: parseInt(val, 10) || 0,
+        votes: parseInt(manualPartyVotes[acronym], 10) || 0,
         created_at: now,
         party: partyObj,
       };
@@ -235,7 +234,7 @@ export function ReviewDeskView({
     setManualBvas('');
     setManualRejected('0');
     setManualEc8aUrl('');
-    setManualPartyVotes({ APM: '0', APC: '0', PDP: '0', A: '0', LP: '0' });
+    setManualPartyVotes({});
     showToast(`✓ Manual result saved for ${pu.name}${manualEc8aUrl.trim() ? '' : ' (Form EC8A can be uploaded later)'}.`);
   };
 
@@ -248,6 +247,15 @@ export function ReviewDeskView({
   const handleApproveResult = (resultId: string) => {
     const target = results.find((r) => r.id === resultId);
     if (!target) return;
+    const withoutForm = !target.result_sheet_url;
+    if (
+      withoutForm &&
+      !window.confirm(
+        `There is no Form EC8A photo for ${target.polling_unit?.name || 'this polling unit'}.\n\nPublish the figures without it? You can add the form later from the "No Form EC8A" tab.`,
+      )
+    ) {
+      return;
+    }
 
     updateResult(resultId, {
       verification_level: 'PUBLISHED',
@@ -255,7 +263,8 @@ export function ReviewDeskView({
       has_mathematical_discrepancy: false,
       reviewed_at: new Date().toISOString(),
       published_at: new Date().toISOString(),
-      reviewer_notes: target.reviewer_notes || 'Form EC8A photographic returns verified and certified by Review Desk.',
+      reviewer_notes: target.reviewer_notes ||
+        (withoutForm ? 'Approved without Form EC8A. The form will be added later.' : 'Form EC8A photographic returns verified and certified by Review Desk.'),
     });
 
     broadcastLiveEvent('AUDIT_APPROVED', {
@@ -351,6 +360,12 @@ export function ReviewDeskView({
     setRejectionNotes('');
   };
 
+  const openForm = (r: Result) => {
+    setCustomImageUrl(''); // a photo chosen for another polling unit must not be saved here
+    setImageZoom(1);
+    setViewImageResult(r);
+  };
+
   // 3. Attach / Update Form EC8A image (e.g. higher-res scan)
   const handleSaveEc8aImage = (resultId: string, url: string) => {
     if (!url.trim()) return;
@@ -358,10 +373,10 @@ export function ReviewDeskView({
     updateResult(resultId, {
       result_sheet_url: url.trim(),
       updated_at: new Date().toISOString(),
-      reviewer_notes: 'High-resolution Form EC8A verified and attached by Review Desk.',
+      reviewer_notes: 'Form EC8A added by Review Desk.',
     });
 
-    showToast('✓ Form EC8A document scan updated.');
+    showToast('✓ Form EC8A saved.');
     setViewImageResult(null);
     setCustomImageUrl('');
     setImageZoom(1);
@@ -405,11 +420,12 @@ export function ReviewDeskView({
   const discrepancyCount = scopedResults.filter(
     (r) => hasMathMismatch(r) && r.status !== 'REJECTED' && r.status !== 'CLARIFICATION_REQUIRED'
   ).length;
+  const noFormCount = scopedResults.filter((r) => !r.result_sheet_url && r.status !== 'REJECTED').length;
   const rejectedCount = scopedResults.filter((r) => r.status === 'REJECTED').length;
   const clarificationCount = scopedResults.filter((r) => r.status === 'CLARIFICATION_REQUIRED').length;
 
   // PU coverage: how many PUs in the reviewer's LGA have at least one return
-  const totalPUsInLga = OYO_POLLING_UNITS.filter((pu) => pu.lga_id === assignedLgaId).length;
+  const totalPUsInLga = OYO_POLLING_UNITS.filter((pu) => !isLgaLockedReviewer || pu.lga_id === assignedLgaId).length;
   const returnedPUs = new Set(scopedResults.map((r) => r.polling_unit_id).filter(Boolean)).size;
   const coveragePercent = totalPUsInLga > 0 ? Math.round((returnedPUs / totalPUsInLga) * 100) : 0;
 
@@ -426,6 +442,8 @@ export function ReviewDeskView({
       if (r.verification_level !== 'PUBLISHED' && r.status !== 'PUBLISHED') return false;
     } else if (activeTab === 'DISCREPANCY') {
       if (!hasMathMismatch(r) || r.status === 'REJECTED' || r.status === 'CLARIFICATION_REQUIRED') return false;
+    } else if (activeTab === 'NO_FORM') {
+      if (r.result_sheet_url || r.status === 'REJECTED') return false;
     } else if (activeTab === 'REJECTED') {
       if (r.status !== 'REJECTED') return false;
     }
@@ -481,6 +499,14 @@ export function ReviewDeskView({
           <span>{toastMessage}</span>
         </div>
       )}
+
+      <InputterReviews
+        results={results}
+        onDecided={(message) => {
+          showToast(message);
+          refreshResults();
+        }}
+      />
 
       {/* 1. EDITORIAL HEADER */}
       <div className="flex items-start justify-between flex-wrap gap-4" style={{ marginBottom: 'var(--space-6)' }}>
@@ -700,6 +726,7 @@ export function ReviewDeskView({
           { id: 'PENDING', label: `Awaiting Audit (${pendingCount})` },
           { id: 'CLARIFICATION', label: `Clarification Sent (${clarificationCount})` },
           { id: 'DISCREPANCY', label: `Math Discrepancies (${discrepancyCount})` },
+          { id: 'NO_FORM', label: `No Form EC8A (${noFormCount})` },
           { id: 'REJECTED', label: `Rejected (${rejectedCount})` },
           { id: 'CERTIFIED', label: `Certified & Published (${certifiedCount})` },
         ].map((tab) => {
@@ -942,6 +969,7 @@ export function ReviewDeskView({
                             <span style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                               {r.polling_unit?.name || 'Polling Unit'}
                             </span>
+                            {r.source === 'PARTNER' && <span className="badge badge-mustard">Partner</span>}
                             {(r.source === 'WHATSAPP' || r.ai_analysis?.source_platform === 'WhatsApp (via Numa)' || String(r.ai_analysis?.source_platform || '').startsWith('WhatsApp')) && (
                               <span
                                 style={{
@@ -1019,8 +1047,7 @@ export function ReviewDeskView({
                             <button
                               type="button"
                               onClick={() => {
-                                setViewImageResult(r);
-                                setImageZoom(1);
+                                openForm(r);
                               }}
                               style={{
                                 display: 'inline-flex',
@@ -1040,21 +1067,25 @@ export function ReviewDeskView({
                               View Form EC8A
                             </button>
                           ) : (
-                            <span
+                            <button
+                              type="button"
+                              onClick={() => openForm(r)}
                               style={{
                                 display: 'inline-flex',
                                 alignItems: 'center',
                                 gap: 4,
                                 padding: '4px 10px',
                                 borderRadius: 9999,
-                                backgroundColor: '#F1F5F9',
-                                color: '#64748B',
-                                fontSize: 11,
+                                backgroundColor: '#FFFBEB',
+                                border: '1px solid #FDE68A',
+                                color: '#92400E',
+                                fontSize: 11.5,
                                 fontWeight: 600,
+                                cursor: 'pointer',
                               }}
                             >
-                              Pending Upload
-                            </span>
+                              Add Form EC8A
+                            </button>
                           )}
                         </td>
 
@@ -1241,27 +1272,24 @@ export function ReviewDeskView({
                           </button>
                         )}
 
-                        {hasImage && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setViewImageResult(r);
-                              setImageZoom(1);
-                            }}
-                            style={{
-                              flex: 1,
-                              height: 38,
-                              borderRadius: 9999,
-                              backgroundColor: '#F0FDF4',
-                              border: '1px solid #ECE6DC',
-                              color: '#166534',
-                              fontSize: 12,
-                              fontWeight: 600,
-                            }}
-                          >
-                            View Form EC8A
-                          </button>
-                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            openForm(r);
+                          }}
+                          style={{
+                            flex: 1,
+                            height: 38,
+                            borderRadius: 9999,
+                            backgroundColor: hasImage ? '#F0FDF4' : '#FFFBEB',
+                            border: '1px solid #ECE6DC',
+                            color: hasImage ? '#166534' : '#92400E',
+                            fontSize: 12,
+                            fontWeight: 600,
+                          }}
+                        >
+                          {hasImage ? 'View Form EC8A' : 'Add Form EC8A'}
+                        </button>
 
                         <button
                           type="button"
@@ -1403,19 +1431,23 @@ export function ReviewDeskView({
               </div>
 
               <div style={{ overflow: 'auto', maxHeight: 420, padding: 12 }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={viewImageResult.result_sheet_url || ''}
-                  alt="Form EC8A Sheet"
-                  style={{
-                    transform: `scale(${imageZoom})`,
-                    transformOrigin: 'top center',
-                    transition: 'transform 0.15s ease',
-                    maxWidth: '100%',
-                    borderRadius: 8,
-                    boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
-                  }}
-                />
+                {viewImageResult.result_sheet_url ? (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={viewImageResult.result_sheet_url}
+                    alt="Form EC8A Sheet"
+                    style={{
+                      transform: `scale(${imageZoom})`,
+                      transformOrigin: 'top center',
+                      transition: 'transform 0.15s ease',
+                      maxWidth: '100%',
+                      borderRadius: 8,
+                      boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                    }}
+                  />
+                ) : (
+                  <p style={{ margin: 0, padding: 32, fontSize: 13, color: 'var(--text-secondary)' }}>No Form EC8A yet. Add the photo below.</p>
+                )}
               </div>
             </div>
 
@@ -1475,7 +1507,7 @@ export function ReviewDeskView({
             {/* Re-upload / Enhance scan section */}
             <div style={{ borderTop: '1px solid #ECE6DC', paddingTop: 14, marginTop: 10 }}>
               <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
-                Optional: Upload High-Resolution Replacement Scan
+                {viewImageResult.result_sheet_url ? 'Replace this photo' : 'Add the Form EC8A photo'}
               </div>
               <div style={{ display: 'flex', gap: 8 }}>
                 <input
@@ -1536,7 +1568,7 @@ export function ReviewDeskView({
                       cursor: 'pointer',
                     }}
                   >
-                    Save Scan
+                    Save photo
                   </button>
                 )}
               </div>
@@ -1726,8 +1758,7 @@ export function ReviewDeskView({
                     <button
                       type="button"
                       onClick={() => {
-                        setViewImageResult(inspectedResult);
-                        setImageZoom(1);
+                        openForm(inspectedResult);
                       }}
                       style={{
                         border: 'none',
@@ -1755,8 +1786,7 @@ export function ReviewDeskView({
                       cursor: 'pointer',
                     }}
                     onClick={() => {
-                      setViewImageResult(inspectedResult);
-                      setImageZoom(1);
+                      openForm(inspectedResult);
                     }}
                   >
                     {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1788,7 +1818,9 @@ export function ReviewDeskView({
                       justifyContent: 'center',
                     }}
                   >
-                    No Form EC8A sheet attached. Waiting for agent upload.
+                    <button type="button" className="btn btn-secondary" onClick={() => openForm(inspectedResult)}>
+                      Add Form EC8A
+                    </button>
                   </div>
                 )}
               </div>
@@ -2193,6 +2225,23 @@ export function ReviewDeskView({
               </button>
             </div>
 
+            <div>
+              <label htmlFor="manual-election" style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>Election</label>
+              <select
+                id="manual-election"
+                value={manualElectionId}
+                onChange={(e) => {
+                  setManualElection(e.target.value);
+                  setManualPartyVotes({});
+                }}
+                style={{ width: '100%', height: 40, borderRadius: 10, border: '1px solid #ECE6DC', padding: '0 10px' }}
+              >
+                {ELECTION_SCOPES.map((s) => (
+                  <option key={s} value={getElectionId(s)}>{getElectionTitle(s)}</option>
+                ))}
+              </select>
+            </div>
+
             {!isLgaLockedReviewer && (
               <div>
                 <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 4 }}>LGA</label>
@@ -2280,13 +2329,14 @@ export function ReviewDeskView({
             <div>
               <label style={{ display: 'block', fontSize: 12, fontWeight: 700, marginBottom: 6 }}>Party Votes</label>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8 }}>
-                {Object.entries(manualPartyVotes).map(([acronym, val]) => (
+                {manualParties.map((acronym) => (
                   <div key={acronym}>
                     <span style={{ fontSize: 11.5, fontWeight: 700, color: 'var(--text-secondary)' }}>{acronym}</span>
                     <input
                       type="number"
                       min={0}
-                      value={val}
+                      placeholder="0"
+                      value={manualPartyVotes[acronym] ?? ''}
                       onChange={(e) => setManualPartyVotes((prev) => ({ ...prev, [acronym]: e.target.value }))}
                       style={{ width: '100%', height: 38, borderRadius: 8, border: '1px solid #ECE6DC', padding: '0 8px', boxSizing: 'border-box' }}
                     />

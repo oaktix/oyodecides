@@ -1,8 +1,8 @@
-import { GUBERNATORIAL_CANDIDATES } from '@/data/authoritative-candidates';
+import { ELECTION_CANDIDATES_MAP } from '@/data/authoritative-candidates';
 import { MOCK_PARTIES, OYO_POLLING_UNITS } from '@/data/oyo-data';
 import { takeStamp } from '@/lib/evidence/geo';
 import type { PollingUnit, Result } from '@/types';
-import { getElectionMode, isLgaElection, normalizeElectionId, type ElectionModes } from './active-election';
+import { PRESIDENTIAL_ELECTION_ID, getElectionMode, normalizeElectionId, type ElectionModes } from './active-election';
 
 // Browser side of /api/results/store.
 
@@ -149,7 +149,8 @@ let pollingUnits: Map<string, PollingUnit> | null = null;
 /** Adds back the polling unit, party and candidate details that are not sent over the network. */
 function hydrate(result: Result): Result {
   pollingUnits ??= new Map(OYO_POLLING_UNITS.map((p) => [p.id, p]));
-  const partyOnly = isLgaElection(result.election_id);
+  const electionId = normalizeElectionId(result.election_id);
+  const candidates = ELECTION_CANDIDATES_MAP[electionId] ?? [];
   return {
     ...result,
     polling_unit: result.polling_unit ?? pollingUnits.get(result.polling_unit_id),
@@ -159,9 +160,7 @@ function hydrate(result: Result): Result {
         MOCK_PARTIES.find(
           (p) => p.id === entry.party_id || `party-${p.abbreviation.toLowerCase()}` === entry.party_id,
         );
-      const standing = partyOnly
-        ? undefined
-        : GUBERNATORIAL_CANDIDATES.find((c) => c.partyAcronym === party?.abbreviation);
+      const standing = candidates.find((c) => c.partyAcronym === party?.abbreviation);
       return {
         ...entry,
         party,
@@ -173,7 +172,7 @@ function hydrate(result: Result): Result {
                 election_id: result.election_id,
                 party_id: party.id,
                 full_name: standing.candidateName,
-                position: 'Governor',
+                position: electionId === PRESIDENTIAL_ELECTION_ID ? 'President' : 'Governor',
                 photo_url: null,
                 is_active: true,
                 created_at: result.created_at,

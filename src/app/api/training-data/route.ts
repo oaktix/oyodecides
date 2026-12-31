@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { getElectionModes } from '@/lib/server/election-modes';
+import { dropTrainingReviews } from '@/lib/server/partner-submissions';
+import { deliverSoon } from '@/lib/server/partner-sync';
 import { NO_STORE, denied, getSession, hasRole } from '@/lib/server/session';
 import { deleteSettings, listSettings } from '@/lib/server/settings-store';
 import { trainingActivityKeys } from '@/lib/server/staff-activity';
@@ -41,6 +43,8 @@ export async function DELETE(req: NextRequest) {
       ...[...sos, ...reports].filter((r) => r.value.drill).map((r) => r.key),
       ...photos.map((r) => r.key),
     ]);
+    await dropTrainingReviews();
+    deliverSoon(); // tells the partner to drop them too
     return NextResponse.json({ results: results.length }, { headers: NO_STORE });
   } catch (err) {
     console.error('[api/training-data] DELETE error:', err);

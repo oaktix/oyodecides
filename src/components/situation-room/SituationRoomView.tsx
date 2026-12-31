@@ -18,14 +18,13 @@ import {
   PuVoteBreakdown,
   CandidateVoteShare,
 } from '@/lib/results/pu-vote-calculator';
-import { AUTHORITATIVE_PARTIES, CandidateStanding, getCandidatesForElectionType } from '@/data/authoritative-candidates';
+import { CandidateStanding, getCandidatesForElectionType, contestingParties } from '@/data/authoritative-candidates';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 
 // Every party's acronym once, in the order used across the app (for the override form)
-const OVERRIDE_PARTIES = Array.from(new Set(AUTHORITATIVE_PARTIES.map((p) => p.abbreviation)));
 import { CandidateBarGraph } from '@/components/collation/CandidateBarGraph';
 import { TrainingBanner } from '@/components/common/TrainingBanner';
-import { GOVERNORSHIP_ELECTION_ID, getLgaIdForElection, resultBelongsToElection } from '@/lib/results/active-election';
+import { getCurrentScope, getElectionId, resultBelongsToElection } from '@/lib/results/active-election';
 import {
   IconBarChart2,
   IconCheckCircle,
@@ -46,7 +45,7 @@ interface SituationRoomViewProps {
 export function SituationRoomView({
   initialLevel = 'EC8D',
 }: SituationRoomViewProps) {
-  const { results: allResults, elections, candidatesMap, overrideResult, deleteResult } = useElectionData();
+  const { results: allResults, elections, candidatesMap, modes, overrideResult, deleteResult } = useElectionData();
   const containerRef = useRef<HTMLDivElement>(null);
 
   // Master admin controls on the polling unit ledger. The server checks the role again on every save.
@@ -81,8 +80,10 @@ export function SituationRoomView({
     return () => clearInterval(timer);
   }, []);
 
-  // 2. Election being displayed (governorship or one of the two LGA elections)
-  const [electionId, setElectionId] = useState<string>(GOVERNORSHIP_ELECTION_ID);
+  // 2. Election being displayed: the current one until another is chosen
+  const [chosenElectionId, setElectionId] = useState<string | null>(null);
+  const electionId = chosenElectionId ?? getElectionId(getCurrentScope(modes));
+  const ballotParties = contestingParties(electionId);
 
   // 3. Collation Hierarchy State (Lookalike at each tier)
   const [activeLevel, setActiveLevel] = useState<CollationLevel>(initialLevel);
@@ -90,20 +91,10 @@ export function SituationRoomView({
   const [selectedWard, setSelectedWard] = useState<Ward>(OYO_WARDS[0]);
   const [selectedPu, setSelectedPu] = useState<PollingUnit>(OYO_POLLING_UNITS[0]);
 
-  const electionLgaId = getLgaIdForElection(electionId);
-  const isLgaRace = electionLgaId !== null;
-
   const handleElectionChange = (nextId: string) => {
-    const nextLga = OYO_LGAS.find((l) => l.id === getLgaIdForElection(nextId));
     setElectionId(nextId);
-    if (nextLga) {
-      const firstWard = OYO_WARDS.find((w) => w.lga_id === nextLga.id);
-      const firstPu = OYO_POLLING_UNITS.find((p) => p.ward_id === firstWard?.id);
-      setSelectedLga(nextLga);
-      if (firstWard) setSelectedWard(firstWard);
-      if (firstPu) setSelectedPu(firstPu);
-    }
-    setActiveLevel(nextLga ? 'EC8C' : initialLevel);
+    setOverrideOpen(false);
+    setActiveLevel(initialLevel);
   };
 
   // 4. TV Wall Fullscreen Presentation Mode
@@ -143,7 +134,7 @@ export function SituationRoomView({
   const electionName = election.name;
   const candidatePool: CandidateStanding[] =
     candidatesMap[electionId] ?? getCandidatesForElectionType(election.type, { electionId });
-  const scopedLgas = isLgaRace ? OYO_LGAS.filter((l) => l.id === electionLgaId) : OYO_LGAS;
+  const scopedLgas = OYO_LGAS;
   const results = React.useMemo(
     () => allResults.filter((r) => r.status !== 'REJECTED' && resultBelongsToElection(r, electionId)),
     [allResults, electionId]
@@ -251,7 +242,7 @@ export function SituationRoomView({
       accredited_voters: String(puResult.accredited_voters),
       invalid_votes: String(puResult.invalid_votes),
     };
-    OVERRIDE_PARTIES.forEach((party) => {
+    ballotParties.forEach((party) => {
       draft[party] = String(activePuBreakdown.candidateVotes.find((c) => c.partyAcronym === party)?.votes ?? 0);
     });
     setOverrideDraft(draft);
@@ -268,7 +259,7 @@ export function SituationRoomView({
       {
         accredited_voters: whole(overrideDraft.accredited_voters),
         invalid_votes: whole(overrideDraft.invalid_votes),
-        party_votes: Object.fromEntries(OVERRIDE_PARTIES.map((party) => [party, whole(overrideDraft[party])])),
+        party_votes: Object.fromEntries(ballotParties.map((party) => [party, whole(overrideDraft[party])])),
       },
       overrideReason,
     );
@@ -848,32 +839,28 @@ export function SituationRoomView({
               gap: 8,
             }}
           >
-            {!isLgaRace ? (
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveLevel('EC8D');
-                  scrollToTop();
-                }}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  padding: '6px 14px',
-                  borderRadius: 9999,
-                  backgroundColor: 'var(--color-primary, #2A1C16)',
-                  color: '#FAF8F2',
-                  border: 'none',
-                  fontSize: 12,
-                  fontWeight: 700,
-                  cursor: 'pointer',
-                }}
-              >
-                ← Back to Statewide EC8D
-              </button>
-            ) : (
-              <span />
-            )}
+            <button
+              type="button"
+              onClick={() => {
+                setActiveLevel('EC8D');
+                scrollToTop();
+              }}
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: 6,
+                padding: '6px 14px',
+                borderRadius: 9999,
+                backgroundColor: 'var(--color-primary, #2A1C16)',
+                color: '#FAF8F2',
+                border: 'none',
+                fontSize: 12,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              ← Back to Statewide EC8D
+            </button>
             <span style={{ fontSize: 12, color: 'var(--text-secondary)' }}>
               {selectedLga.name} LGA • {activeLgaWards.length} Wards • {activeLgaBreakdown.totalPUs} Polling Units
             </span>
@@ -1644,7 +1631,7 @@ export function SituationRoomView({
                     {[
                       { key: 'accredited_voters', label: 'Accredited (BVAS)' },
                       { key: 'invalid_votes', label: 'Rejected votes' },
-                      ...OVERRIDE_PARTIES.map((party) => ({ key: party, label: party })),
+                      ...ballotParties.map((party) => ({ key: party, label: party })),
                     ].map((field) => (
                       <label
                         key={field.key}

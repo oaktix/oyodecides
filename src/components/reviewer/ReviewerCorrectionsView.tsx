@@ -3,7 +3,8 @@
 import React, { useState, useMemo } from 'react';
 import { Result, UserRole } from '@/types';
 import { OYO_LGAS, OYO_WARDS, OYO_POLLING_UNITS, MOCK_PARTIES } from '@/data/oyo-data';
-import { AUTHORITATIVE_PARTIES } from '@/data/authoritative-candidates';
+import { AUTHORITATIVE_PARTIES, contestingParties } from '@/data/authoritative-candidates';
+import { normalizeElectionId } from '@/lib/results/active-election';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import { broadcastLiveEvent } from '@/lib/sync/live-sync';
 import { CameraUpload } from '@/components/common/CameraUpload';
@@ -746,7 +747,11 @@ export function ReviewerCorrectionsView({
               {/* Add a party whose count was never submitted */}
               {(() => {
                 const present = new Set(Object.keys(formValues.party_votes).map(acronymForPartyId));
-                const missing = PARTY_CHOICES.filter((p) => !present.has(p.abbreviation));
+                const missing = PARTY_CHOICES.filter(
+                  (p) =>
+                    !present.has(p.abbreviation) &&
+                    contestingParties(normalizeElectionId(selectedResult.election_id)).includes(p.abbreviation),
+                );
                 if (missing.length === 0) return null;
                 return (
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 12, flexWrap: 'wrap' }}>

@@ -59,7 +59,7 @@ export type AccountStatus =
 
 export type ElectionType =
   | 'GOVERNORSHIP'
-  | 'LOCAL_GOVERNMENT_CHAIRMANSHIP';
+  | 'PRESIDENTIAL';
 
 export type ElectionStatus =
   | 'DRAFT'
@@ -571,7 +571,7 @@ export interface Emergency {
   updated_at: string;
 }
 
-export type ResultSource = 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API';
+export type ResultSource = 'WEBAPP' | 'MOBILE_APP' | 'WHATSAPP' | 'API' | 'PARTNER';
 
 export interface Result {
   id: string;

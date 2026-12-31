@@ -2,7 +2,7 @@
 
 import React, { useState, useRef, useMemo } from 'react';
 import { PollingUnit, Ward, LGA } from '@/types';
-import { MOCK_PARTIES } from '@/data/oyo-data';
+import { AUTHORITATIVE_PARTIES, contestingParties } from '@/data/authoritative-candidates';
 import { CameraUpload } from '@/components/common/CameraUpload';
 import { takeStamp } from '@/lib/evidence/geo';
 import { keepOriginal } from '@/lib/evidence/photos';
@@ -35,6 +35,7 @@ export interface PuSubmissionReceipt {
 }
 
 export interface PuMobileResultWizardProps {
+  electionId: string;
   activePu: PollingUnit;
   activeWard?: Ward;
   activeLga?: LGA;
@@ -72,6 +73,7 @@ const BIG_FOUR_PARTIES = [
 ];
 
 export function PuMobileResultWizard({
+  electionId,
   activePu,
   activeWard,
   activeLga,
@@ -101,7 +103,8 @@ export function PuMobileResultWizard({
   const [currentStep, setCurrentStep] = useState<1 | 2 | 3 | 4>(
     ec8aPhotoUploaded ? (submissionSelfieTaken ? 3 : 2) : 1
   );
-  const [isOtherPartiesOpen, setIsOtherPartiesOpen] = useState(false);
+  // Open from the start, so votes for smaller parties are not missed
+  const [isOtherPartiesOpen, setIsOtherPartiesOpen] = useState(true);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const selfieInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -114,16 +117,19 @@ export function PuMobileResultWizard({
   // Fewer votes than accredited is normal (voters can leave without voting); only more is an error
   const isBalanced = accreditedVoters > 0 && totalVotesCast <= accreditedVoters;
   const isOverAccredited = totalVotesCast > accreditedVoters && accreditedVoters > 0;
+  // A result can be sent without the form, except when the Review Desk asked for it again
+  const formMissing = !ec8aPhotoUrl && Boolean(rejectionNotice);
+  const cannotSend = isSubmitting || formMissing || !submissionSelfieUrl || totalVotesCast > accreditedVoters;
   const discrepancy = Math.abs(totalVotesCast - accreditedVoters);
 
-  // Separate Big 4 from remaining minor parties
-  const bigFourAcronyms = new Set(BIG_FOUR_PARTIES.map((p) => p.acronym.toUpperCase()));
-  const minorParties = useMemo(() => {
-    return MOCK_PARTIES.filter((p) => {
-      const acr = p.abbreviation.toUpperCase();
-      return !bigFourAcronyms.has(acr) && acr !== 'ACCORD';
-    });
-  }, [bigFourAcronyms]);
+  // Everyone else on this election's ballot
+  const minorParties = useMemo(
+    () =>
+      contestingParties(electionId)
+        .filter((acronym) => !BIG_FOUR_PARTIES.some((p) => p.acronym === acronym))
+        .map((acronym) => AUTHORITATIVE_PARTIES.find((p) => p.abbreviation === acronym)!),
+    [electionId],
+  );
 
   // Handle direct phone camera photo capture (Form EC8A)
   const handlePhotoCapture = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -216,7 +222,7 @@ export function PuMobileResultWizard({
               ? 'Not sent yet. It will be sent when you are back online. Keep this app open until the queue shows 0.'
               : submittedReceipt.training
                 ? 'This was practice. It is not counted as a real result.'
-                : 'Your Form EC8A return, verification selfie, and vote tallies have been received.'}
+                : 'Your vote figures and verification selfie have been received.'}
           </p>
         </div>
 
@@ -656,6 +662,26 @@ export function PuMobileResultWizard({
                   <IconCamera size={20} style={{ color: '#C99A27' }} />
                   <span>TAP TO OPEN CAMERA</span>
                 </button>
+
+                {!rejectionNotice && (
+                  <button
+                    type="button"
+                    onClick={() => setCurrentStep(2)}
+                    style={{
+                      minHeight: 44,
+                      padding: '10px 16px',
+                      borderRadius: 12,
+                      backgroundColor: 'transparent',
+                      color: 'var(--text-secondary)',
+                      border: '1px solid #ECE6DC',
+                      fontSize: '13.5px',
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                    }}
+                  >
+                    Form EC8A is not available. Continue without it
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1195,7 +1221,7 @@ export function PuMobileResultWizard({
                     {isBalanced
                       ? (totalVotesCast === accreditedVoters ? '✓ PERFECT BALANCE: All Numbers Reconcile!' : `OK: ${discrepancy} accredited voter${discrepancy === 1 ? '' : 's'} did not vote`)
                       : isOverAccredited
-                        ? `⚠️ ARITHMETIC MISMATCH (+${discrepancy} Votes Exceeded)`
+                        ? `⚠️ CANNOT SEND: ${discrepancy} more vote${discrepancy === 1 ? '' : 's'} than BVAS. Recheck Form EC8A.`
                         : accreditedVoters <= 0
                           ? '⚠️ ARITHMETIC MISMATCH: BVAS Count Required'
                           : `⚠️ ARITHMETIC MISMATCH (${discrepancy} Votes Short of BVAS)`}
@@ -1223,8 +1249,8 @@ export function PuMobileResultWizard({
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: 10, fontSize: '13px' }}>
                 <div style={{ padding: '8px 10px', background: '#FFFFFF', borderRadius: 8, border: '1px solid #ECE6DC' }}>
                   <span style={{ color: 'var(--text-muted)', fontSize: '12px', display: 'block' }}>Form EC8A Sheet</span>
-                  <strong style={{ color: ec8aPhotoUrl ? '#16A34A' : '#EF4444' }}>
-                    {ec8aPhotoUrl ? '✓ Photo Attached' : '✕ Missing Photo'}
+                  <strong style={{ color: ec8aPhotoUrl ? '#16A34A' : formMissing ? '#EF4444' : '#B45309' }}>
+                    {ec8aPhotoUrl ? '✓ Photo Attached' : formMissing ? 'Missing photo' : 'Not available'}
                   </strong>
                 </div>
 
@@ -1260,7 +1286,7 @@ export function PuMobileResultWizard({
             {/* STICKY BOTTOM SUBMIT ACTION BUTTON */}
             <button
               type="submit"
-              disabled={isSubmitting || !ec8aPhotoUrl || !submissionSelfieUrl}
+              disabled={cannotSend}
               style={{
                 height: 56,
                 width: '100%',
@@ -1270,7 +1296,7 @@ export function PuMobileResultWizard({
                 border: 'none',
                 fontSize: '16px',
                 fontWeight: 800,
-                cursor: isSubmitting || !ec8aPhotoUrl || !submissionSelfieUrl ? 'not-allowed' : 'pointer',
+                cursor: cannotSend ? 'not-allowed' : 'pointer',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -1289,8 +1315,10 @@ export function PuMobileResultWizard({
             )}
 
             {!ec8aPhotoUrl && (
-              <div style={{ textAlign: 'center', fontSize: '12px', color: '#B91C1C', fontWeight: 600 }}>
-                âš ï¸ Official Form EC8A photograph is required before transmission
+              <div style={{ textAlign: 'center', fontSize: '12px', color: formMissing ? '#B91C1C' : '#92400E', fontWeight: 600 }}>
+                {formMissing
+                  ? 'The Review Desk needs a new Form EC8A photo before you can send this again.'
+                  : 'You are sending this without Form EC8A. Your Reviewer can add it later.'}
               </div>
             )}
           </form>

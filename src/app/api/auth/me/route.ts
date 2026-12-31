@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     );
     // The agent's own LGA supervisor if there is one, otherwise the State Field Supervisor
     const supervisor = supervisors.find((a) => !isStateSupervisor(a)) ?? supervisors[0];
-    const submission = getSubmissionStatus(account.assigned_lga_id, modes, registered, electionNow());
+    const submission = getSubmissionStatus(modes, registered, electionNow());
     const puId = account.assigned_polling_unit_id;
     const [checkIn, stored] = await Promise.all([
       getCheckIn(account.id),

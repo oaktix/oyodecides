@@ -112,11 +112,10 @@ export function ReportsView() {
             {PUBLIC_ELECTIONS.map((e) => <option key={e.id} value={e.id}>{e.name}</option>)}
           </Choice>
           <AreaPicker
-            electionId={electionId}
             area={area}
             onChange={(next) => {
               setArea(next);
-              setBy(validBreakdown(electionId, next, by));
+              setBy(validBreakdown(next, by));
             }}
           />
           <Choice label="Review status" value={status} onChange={setStatus}>
@@ -130,10 +129,11 @@ export function ReportsView() {
             <option value="">Any channel</option>
             <option value="web">Web portal</option>
             <option value="whatsapp">WhatsApp</option>
-            <option value="staff">Reviewer or partner feed</option>
+            <option value="staff">Reviewer</option>
+            <option value="partner">Partner platform</option>
           </Choice>
           <Choice label="Data" value={data} onChange={setData}>
-            <option value="">Current mode{mode ? ` (${mode === 'live' ? 'Live' : 'Training'})` : ''}</option>
+            <option value="">Current mode{mode ? ` (${{ live: 'Live', training: 'Training', closed: 'Closed' }[mode]})` : ''}</option>
             <option value="live">Live results</option>
             <option value="training">Training results</option>
           </Choice>
@@ -162,7 +162,7 @@ export function ReportsView() {
           {isFiltered && ' With a status or channel filter on, the totals cover only matching results.'}
         </p>
         <div style={{ ...GRID, marginTop: 14 }}>
-          <BreakdownChoice electionId={electionId} area={area} value={by} onChange={setBy} />
+          <BreakdownChoice area={area} value={by} onChange={setBy} />
           {button('results-pdf', 'Download PDF', { extra: by ? `&by=${by}` : '', primary: true })}
           {button('results-xlsx', 'Download Excel', { primary: true })}
         </div>

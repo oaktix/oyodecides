@@ -1,16 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server';
 import type { Result } from '@/types';
-import { AUTHORITATIVE_PARTIES, normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { AUTHORITATIVE_PARTIES, contestingParties, normalizePartyAcronym } from '@/data/authoritative-candidates';
 import {
-  GOVERNORSHIP_ELECTION_ID,
-  LGA_ELECTION_IDS,
   getElectionMode,
-  getElectionScope,
+  getEntryBlock,
   getSubmissionStatus,
-  getSubmissionWindow,
   normalizeElectionId,
   type ElectionModes,
 } from '@/lib/results/active-election';
+import { isApprovedResult, isPartnerResult } from '@/lib/results/status';
 import { coversLga, puById } from '@/lib/server/accounts';
 import { electionNow, getElectionModes } from '@/lib/server/election-modes';
 import { actorFrom, cleanEvidence, type EvidenceActor } from '@/lib/server/evidence';
@@ -32,14 +30,18 @@ export const dynamic = 'force-dynamic';
 const fail = (error: string, status: number) =>
   NextResponse.json({ error }, { status, headers: NO_STORE });
 
-/** Full details go only to the submitting agent and to staff responsible for that LGA. */
-function visibleTo(session: Session | null, result: Result): Result {
+/**
+ * Full details go only to the submitting agent and to staff responsible for that LGA. Everyone
+ * else sees approved results only. Agents also see that their own polling unit has a result.
+ */
+function visibleTo(session: Session | null, result: Result): Result | null {
   if (session) {
     const own = result.agent_id === session.account.id;
     const isStaff = session.account.role !== 'FIELD_AGENT';
     if (own || (isStaff && coversLga(session.account, puById.get(result.polling_unit_id)?.lga_id))) return result;
+    if (isStaff || result.polling_unit_id === session.account.assigned_polling_unit_id) return redactResult(result);
   }
-  return redactResult(result);
+  return isApprovedResult(result) ? redactResult(result) : null;
 }
 
 export async function GET(req: NextRequest) {
@@ -53,7 +55,7 @@ export async function GET(req: NextRequest) {
       readResultsPage(modes, searchParams.get('cursor')),
     ]);
     return NextResponse.json(
-      { results: page.results.map((r) => visibleTo(session, r)), next: page.next, modes },
+      { results: page.results.map((r) => visibleTo(session, r)).filter((r) => r !== null), next: page.next, modes },
       { headers: isPublic ? { 'Cache-Control': 'public, max-age=0, s-maxage=15, stale-while-revalidate=30' } : NO_STORE },
     );
   } catch (err) {
@@ -87,6 +89,10 @@ const count = (value: unknown) => {
   return Number.isInteger(n) && n >= 0 ? n : NaN;
 };
 
+/** Only the partner platform can send over-voting; everyone here has to recheck the form. */
+const overVoting = (total: number, accredited: number) =>
+  `Total votes cast (${total}) is more than BVAS accredited voters (${accredited}). Check the figures against Form EC8A.`;
+
 async function submit(session: Session, modes: ElectionModes, input: Partial<Result>, actor: EvidenceActor) {
   const { account } = session;
   const isAgent = account.role === 'FIELD_AGENT';
@@ -102,16 +108,13 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     if (pu.id !== account.assigned_polling_unit_id) {
       return fail('You can only submit results for your assigned polling unit.', 403);
     }
-    const status = getSubmissionStatus(pu.lga_id, modes, session.registered, electionNow());
+    const status = getSubmissionStatus(modes, session.registered, electionNow());
     if (!status.open) return fail(status.message, 409);
     if (status.electionId !== electionId) return fail('This election is not open for your polling unit now.', 409);
   } else {
     if (!coversLga(account, pu.lga_id)) return fail('This polling unit is outside your assigned LGA.', 403);
-    if (electionId !== GOVERNORSHIP_ELECTION_ID && LGA_ELECTION_IDS[pu.lga_id] !== electionId) {
-      return fail('This polling unit is not part of that election.', 422);
-    }
-    const { opensAt, label } = getSubmissionWindow(getElectionScope(electionId));
-    if (!training && electionNow() < opensAt) return fail(`This election opens on ${label}.`, 409);
+    const blocked = getEntryBlock(electionId, modes, electionNow());
+    if (blocked) return fail(blocked, 409);
   }
   const correcting = isAgent && input.previous_revision_id ? String(input.previous_revision_id) : null;
   if (correcting && !input.result_sheet_url) return fail('Take a new Form EC8A photo to send a correction.', 422);
@@ -125,29 +128,29 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     );
   }
 
-  const votes = new Map<string, number>();
+  // Every party on the ballot is recorded, including those with no votes
+  const votes = new Map(contestingParties(electionId).map((party) => [party, 0]));
   for (const entry of input.entries ?? []) {
     const acronym = normalizePartyAcronym(entry.party_id || '');
-    if (!AUTHORITATIVE_PARTIES.some((p) => p.abbreviation === acronym)) return fail(`Unknown party: ${entry.party_id}`, 422);
     const n = count(entry.votes);
     if (Number.isNaN(n)) return fail(`Invalid vote count for ${acronym}.`, 422);
-    votes.set(acronym, (votes.get(acronym) ?? 0) + n);
+    if (!votes.has(acronym)) {
+      if (n === 0) continue; // older forms list every party, contesting or not
+      return fail(`${acronym} is not a party in this election.`, 422);
+    }
+    votes.set(acronym, votes.get(acronym)! + n);
   }
   const accredited = count(input.accredited_voters);
   const invalid = count(input.invalid_votes ?? 0);
-  if (votes.size === 0 || Number.isNaN(accredited) || Number.isNaN(invalid)) {
+  if (!input.entries?.length || Number.isNaN(accredited) || Number.isNaN(invalid)) {
     return fail('Enter the accredited voters, party votes and rejected votes.', 422);
   }
 
   // Totals are recalculated here rather than trusted from the browser
   const valid = [...votes.values()].reduce((sum, v) => sum + v, 0);
   const total = valid + invalid;
-  const problem =
-    accredited <= 0
-      ? 'BVAS accredited voters count is 0 or missing.'
-      : total > accredited
-        ? `Total votes cast (${total}) is more than BVAS accredited voters (${accredited}).`
-        : null;
+  if (total > accredited) return fail(overVoting(total, accredited), 422);
+  const problem = accredited === 0 ? 'BVAS accredited voters count is 0.' : null;
 
   // Only the agent's own phone can say where the agent was
   const evidence = isAgent ? cleanEvidence(input.evidence) : null;
@@ -208,10 +211,12 @@ async function submit(session: Session, modes: ElectionModes, input: Partial<Res
     })),
   };
 
-  const outcome = await saveResult(result, { overwrite: training || !isAgent, correcting, actor });
+  const outcome = await saveResult(result, { overwrite: training || !isAgent, correcting, actor, fromAgent: isAgent });
   if (outcome.conflict) {
     return fail(
-      needsCorrection(outcome.conflict)
+      isPartnerResult(outcome.conflict)
+        ? 'Results have already been submitted for this polling unit.'
+        : needsCorrection(outcome.conflict)
         ? 'The Review Desk asked for a correction after this was entered. Open Form EC8A and enter it again.'
         : 'A result has already been submitted for this polling unit. Contact your LGA Reviewer to correct it.',
       409,
@@ -257,18 +262,22 @@ async function override(
   const invalid = count(figures.invalid_votes);
   if (Number.isNaN(accredited) || Number.isNaN(invalid)) return fail('Enter whole numbers for accredited and rejected votes.', 422);
 
-  const votes = new Map<string, number>();
+  const votes = new Map(contestingParties(normalizeElectionId(current.election_id)).map((party) => [party, 0]));
   for (const [party, raw] of Object.entries(figures.party_votes ?? {})) {
     const acronym = normalizePartyAcronym(party);
-    if (!AUTHORITATIVE_PARTIES.some((p) => p.abbreviation === acronym)) return fail(`Unknown party: ${party}`, 422);
     const n = count(raw);
     if (Number.isNaN(n)) return fail(`Invalid vote count for ${acronym}.`, 422);
+    if (!votes.has(acronym)) {
+      if (n === 0) continue;
+      return fail(`${acronym} is not a party in this election.`, 422);
+    }
     votes.set(acronym, n);
   }
 
   const valid = [...votes.values()].reduce((sum, v) => sum + v, 0);
   const total = valid + invalid;
-  const balanced = accredited > 0 && total <= accredited;
+  if (total > accredited) return fail(overVoting(total, accredited), 422);
+  const balanced = accredited > 0;
   const now = new Date().toISOString();
   const { name } = session.account;
 
@@ -290,7 +299,7 @@ async function override(
       has_mathematical_discrepancy: !balanced,
       discrepancy_explanation: balanced
         ? null
-        : `Overridden figures: total votes cast (${total}) is more than accredited voters (${accredited}).`,
+        : 'Overridden figures: BVAS accredited voters count is 0.',
       reviewer_notes: `Overridden by ${name}: ${note}`,
       reviewed_by: name,
       reviewed_at: now,
@@ -309,6 +318,8 @@ const REVIEW_FIELDS = [
   'clarification_requested_at', 'clarification_requested_by', 'clarification_response',
   'clarification_responded_at', 'clarification_escalated_at', 'clarification_escalated_to',
 ] as const;
+
+const REVIEW_STATUSES: Result['status'][] = ['SUBMITTED', 'UNDER_REVIEW', 'CLARIFICATION_REQUIRED', 'REJECTED', 'PUBLISHED'];
 
 function describeUpdate(updates: Partial<Result>): string {
   if (updates.clarification_escalated_at) return 'Got no answer to a correction after 10 minutes';
@@ -335,6 +346,7 @@ async function update(session: Session, id: string, updates: Partial<Result>, ac
   const allowed: Partial<Result> = Object.fromEntries(
     REVIEW_FIELDS.filter((field) => field in updates).map((field) => [field, updates[field]]),
   );
+  if (allowed.status && !REVIEW_STATUSES.includes(allowed.status)) return fail('Unknown status.', 422);
   // Record who actually did it, not a name supplied by the browser
   const { name } = session.account;
   allowed.reviewed_by = name;

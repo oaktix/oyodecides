@@ -19,22 +19,24 @@ import {
   OYO_WARDS,
   OYO_POLLING_UNITS,
   OYO_SENATORIAL_DISTRICTS,
-  GUBERNATORIAL_CANDIDATES,
 } from '@/data/oyo-data';
 import { Result, PollingUnit } from '@/types';
 import { useElectionData } from '@/contexts/ElectionDataContext';
 import {
-  GOVERNORSHIP_ELECTION_ID,
+  getCurrentScope,
+  getElectionId,
   getElectionResultsHref,
+  getElectionScope,
   resultBelongsToElection,
 } from '@/lib/results/active-election';
-import { normalizePartyAcronym } from '@/data/authoritative-candidates';
+import { ELECTION_CANDIDATES_MAP, normalizePartyAcronym } from '@/data/authoritative-candidates';
 import {
   calculatePuVotes,
   calculateWardVotes,
   calculateLgaVotes,
   getPuResultForInspection,
 } from '@/lib/results/pu-vote-calculator';
+import { isApprovedResult } from '@/lib/results/status';
 import { computeDeclarationStatus } from '@/lib/results/declaration-engine';
 import {
   IconSearch,
@@ -45,12 +47,14 @@ import {
 function ResultsExplorerContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { elections, candidatesMap, wards, pollingUnits, results: allResults, declareElectionWinner, revokeElectionDeclaration } = useElectionData();
+  const { elections, candidatesMap, wards, pollingUnits, results: allResults, modes, declareElectionWinner, revokeElectionDeclaration } = useElectionData();
 
-  // This page is the governorship election only. LGA elections live at /results/lga/[electionId].
+  // The election in the address, or the current one
+  const requestedElection = getElectionScope(searchParams.get('election') ?? 'none');
+  const electionId = getElectionId(requestedElection ?? getCurrentScope(modes));
   const results = useMemo(
-    () => allResults.filter((r) => resultBelongsToElection(r, GOVERNORSHIP_ELECTION_ID)),
-    [allResults]
+    () => allResults.filter((r) => isApprovedResult(r) && resultBelongsToElection(r, electionId)),
+    [allResults, electionId]
   );
 
   // Geographic drill-down state
@@ -62,7 +66,7 @@ function ResultsExplorerContent() {
   const [inspectedResult, setInspectedResult] = useState<Result | null>(null);
 
   const currentElection =
-    elections.find((e) => e.id === GOVERNORSHIP_ELECTION_ID) || PUBLIC_ELECTIONS[0];
+    elections.find((e) => e.id === electionId) || PUBLIC_ELECTIONS[0];
 
   // Countdown to current election date
   const electionTargetDate = currentElection.isoDate || currentElection.date;
@@ -107,13 +111,11 @@ function ResultsExplorerContent() {
   // Dynamic calculation of verified votes per candidate directly from live submitted results
   const activeElectionCandidates = useMemo(() => {
     const baseCandidates = (
-      candidatesMap[GOVERNORSHIP_ELECTION_ID] ?? GUBERNATORIAL_CANDIDATES
+      candidatesMap[electionId] ?? ELECTION_CANDIDATES_MAP[electionId]
     ).map(c => ({ ...c }));
 
     // Find all results matching current election scope
-    const electionResults = results.filter(
-      (r) => r.status !== 'REJECTED'
-    );
+    const electionResults = results;
 
     // If there are real submitted results in the live store, aggregate dynamically
     if (electionResults.length > 0) {
@@ -164,7 +166,7 @@ function ResultsExplorerContent() {
       evidenceSheetsCount: 0,
       lastUpdated: 'Awaiting returns',
     }));
-  }, [candidatesMap, results]);
+  }, [candidatesMap, electionId, results]);
 
   // Dynamic Live Metrics (Eligible PUs, PUs Reporting, Coverage %, Verified Returns)
   const liveElectionMetrics = useMemo(() => {
@@ -173,8 +175,7 @@ function ResultsExplorerContent() {
 
     const eligiblePuIds = new Set(eligiblePus.map(p => p.id).concat(eligiblePus.map(p => p.code || '')));
     const reportingResults = results.filter(
-      r => (eligiblePuIds.has(r.polling_unit_id) || eligiblePuIds.size === 0) &&
-           (r.status !== 'REJECTED')
+      r => (eligiblePuIds.has(r.polling_unit_id) || eligiblePuIds.size === 0) 
     );
 
     const distinctReportingPuIds = new Set(reportingResults.map(r => r.polling_unit_id));
@@ -186,31 +187,19 @@ function ResultsExplorerContent() {
            r.status === 'APPROVED' ||
            r.status === 'SYSTEM_VERIFIED'
     ).length;
-    const underReview = reportingResults.filter(
-      r => r.status === 'UNDER_REVIEW' ||
-           r.status === 'SUBMITTED' ||
-           r.status === 'QUEUED' ||
-           r.verification_level === 'AGENT_REPORTED'
-    ).length;
-    const openDiscrepancies = reportingResults.filter(
-      r => r.status === 'CLARIFICATION_REQUIRED' ||
-           r.status === 'REJECTED' ||
-           Boolean(r.has_mathematical_discrepancy)
-    ).length;
 
     return {
       totalEligible,
       pusReporting,
       coveragePercentage,
       verifiedReturns,
-      underReview,
-      openDiscrepancies,
     };
   }, [allCurrentPus, currentElection, results]);
 
   // Declaration status computed dynamically from active live election & candidates
   const declarationAnalysis = useMemo(() => {
-    if (!activeElectionCandidates || activeElectionCandidates.length === 0) return null;
+    // Oyo State votes alone cannot decide the presidential election
+    if (currentElection.type !== 'GOVERNORSHIP' || activeElectionCandidates.length === 0) return null;
     const totalValidVotes = activeElectionCandidates.reduce((sum, c) => sum + c.verifiedVotes, 0);
     const dynamicElection = {
       ...currentElection,
@@ -228,8 +217,7 @@ function ResultsExplorerContent() {
       const lgaVotes = calculateLgaVotes(lga, currentElection.id, lgaPUs, activeElectionCandidates, results);
       const lgaPuIds = new Set(lgaPUs.map((p) => p.id).concat(lgaPUs.map((p) => p.code || '')));
       const lgaResults = results.filter(
-        (r) => (lgaPuIds.has(r.polling_unit_id) || lgaPuIds.has((r.polling_unit as any)?.id || '')) &&
-               (r.status !== 'REJECTED')
+        (r) => (lgaPuIds.has(r.polling_unit_id) || lgaPuIds.has((r.polling_unit as any)?.id || ''))
       );
       const reportingPUsCount = new Set(lgaResults.map((r) => r.polling_unit_id)).size;
       const verifiedCount = lgaResults.filter(
@@ -318,7 +306,7 @@ function ResultsExplorerContent() {
       }}
     >
       <PublicHeader />
-      <TrainingBanner electionId={GOVERNORSHIP_ELECTION_ID} />
+      <TrainingBanner electionId={electionId} />
 
       {electionTargetDate && (
         <div style={{ padding: '0 clamp(20px, 3vw, 40px) 20px 60px', marginBottom: 16 }}>
@@ -514,7 +502,7 @@ function ResultsExplorerContent() {
           )}
 
           <div style={{ marginBottom: 24 }}>
-            <DownloadResults electionId={GOVERNORSHIP_ELECTION_ID} />
+            <DownloadResults electionId={electionId} />
           </div>
 
           {/* B. RESULTS SUMMARY METRICS TILES */}
@@ -613,67 +601,7 @@ function ResultsExplorerContent() {
                 {liveElectionMetrics.verifiedReturns.toLocaleString()}
               </div>
               <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                Form EC8A &amp; math passed
-              </div>
-            </div>
-
-            {/* Tile 4: Under Review */}
-            <div
-              style={{
-                padding: '20px 22px',
-                borderRadius: 'var(--radius-xl, 24px)',
-                backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                border: '1px solid var(--border-subtle, #ECE6DC)',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted, #8C8278)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                Reports Under Review
-              </div>
-              <div
-                style={{
-                  fontSize: '26px',
-                  fontWeight: 600,
-                  fontFamily: 'var(--font-mono, monospace)',
-                  color: 'var(--color-status-review, #B45309)',
-                  marginTop: 6,
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                {liveElectionMetrics.underReview.toLocaleString()}
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--text-secondary, #5A534D)', marginTop: 4 }}>
-                Verification queue
-              </div>
-            </div>
-
-            {/* Tile 5: Open Discrepancies */}
-            <div
-              style={{
-                padding: '20px 22px',
-                borderRadius: 'var(--radius-xl, 24px)',
-                backgroundColor: 'var(--bg-surface, #FFFFFF)',
-                border: '1px solid var(--border-subtle, #ECE6DC)',
-                boxShadow: '0 1px 3px rgba(42, 28, 22, 0.03), 0 6px 16px -8px rgba(42, 28, 22, 0.05)',
-              }}
-            >
-              <div style={{ fontSize: '11px', fontWeight: 600, color: 'var(--text-muted, #8C8278)', letterSpacing: '0.02em', textTransform: 'uppercase' }}>
-                Open Discrepancies
-              </div>
-              <div
-                style={{
-                  fontSize: '26px',
-                  fontWeight: 600,
-                  fontFamily: 'var(--font-mono, monospace)',
-                  color: liveElectionMetrics.openDiscrepancies > 0 ? 'var(--color-status-critical, #9E2A2B)' : 'var(--text-primary, #24211F)',
-                  marginTop: 6,
-                  letterSpacing: '-0.02em',
-                }}
-              >
-                {liveElectionMetrics.openDiscrepancies}
-              </div>
-              <div style={{ fontSize: '11px', color: 'var(--color-status-critical, #9E2A2B)', fontWeight: 600, marginTop: 4 }}>
-                Publicly flagged &amp; quarantined
+                Approved by a reviewer
               </div>
             </div>
           </div>
@@ -775,7 +703,7 @@ function ResultsExplorerContent() {
               {/* Filter and Search Bar Cluster */}
               <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                 {/* Senatorial District Filter (if statewide) */}
-                {currentElection.type === 'GOVERNORSHIP' && (
+                {(
                   <select
                     value={districtFilter}
                     onChange={(e) => setDistrictFilter(e.target.value)}
@@ -816,7 +744,6 @@ function ResultsExplorerContent() {
                 >
                   <option value="all">All Verification Statuses</option>
                   <option value="verified">Verified Returns Only</option>
-                  <option value="discrepancy">Flagged Discrepancies</option>
                 </select>
 
                 {/* Search query input */}
