@@ -135,7 +135,6 @@ export function Sidebar({
                 { id: 'incidents', label: 'SOS & Incidents', icon: IconAlertTriangle },
                 { id: 'supervisor', label: 'All Field Agents', icon: IconUsers },
                 { id: 'lga-desks', label: 'LGA Desks', icon: IconMapPin, badge: '33', badgeType: 'neutral' },
-                { id: 'situation-room', label: 'Election Results', icon: IconBarChart2 },
                 { id: 'reports', label: 'Reports & Downloads', icon: IconFileText },
               ],
             },
@@ -148,7 +147,6 @@ export function Sidebar({
               { id: 'supervisor', label: 'Field Team Roster', icon: IconUsers },
               { id: 'lga-desks', label: `My Desk (${activeLgaName})`, icon: IconMapPin, badge: 'Scoped', badgeType: 'verified' },
               { id: 'incidents', label: `${activeLgaName} Incidents`, icon: IconAlertTriangle },
-              { id: 'situation-room', label: 'Sector Overview', icon: IconBarChart2 },
             ],
           },
         ];

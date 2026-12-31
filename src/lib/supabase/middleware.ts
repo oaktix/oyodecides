@@ -104,7 +104,7 @@ export async function updateSession(request: NextRequest) {
       if (isAuthRoute && !pathname.startsWith('/auth/suspended')) {
         const portalRedirectMap: Record<string, string> = {
           'SUPER_ADMIN': '/admin',
-          'OWNER': '/situation-room',
+          'OWNER': '/portal',
           'SUPERVISOR': '/supervisor',
           'REVIEWER': '/review',
           'FIELD_AGENT': '/agent',
@@ -117,8 +117,8 @@ export async function updateSession(request: NextRequest) {
 
       // Role authorization per portal
       const roleRoutes: Record<string, string[]> = {
-        'SUPER_ADMIN': ['/admin', '/situation-room', '/review', '/supervisor', '/agent'],
-        'OWNER': ['/situation-room', '/review', '/supervisor'],
+        'SUPER_ADMIN': ['/admin', '/review', '/supervisor', '/agent'],
+        'OWNER': ['/review', '/supervisor'],
         'SUPERVISOR': ['/supervisor'],
         'REVIEWER': ['/review'],
         'FIELD_AGENT': ['/agent'],
@@ -126,7 +126,6 @@ export async function updateSession(request: NextRequest) {
 
       const allowedPrefixes = roleRoutes[profile.role] || [];
       const isProtectedPortal = pathname.startsWith('/admin') || 
-                                 pathname.startsWith('/situation-room') || 
                                  pathname.startsWith('/supervisor') || 
                                  pathname.startsWith('/review') || 
                                  pathname.startsWith('/agent');
@@ -136,7 +135,7 @@ export async function updateSession(request: NextRequest) {
         if (!hasAccess) {
           const portalRedirectMap: Record<string, string> = {
             'SUPER_ADMIN': '/admin',
-            'OWNER': '/situation-room',
+            'OWNER': '/portal',
             'SUPERVISOR': '/supervisor',
             'REVIEWER': '/review',
             'FIELD_AGENT': '/agent',

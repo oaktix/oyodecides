@@ -52,6 +52,9 @@ function getDefaultTab(user: DemoAccount): MainTab {
   }
 }
 
+/** The Situation Room is for the Super Admin and the Situation Room owner only. */
+const canOpenSituationRoom = (role: UserRole) => role === 'SUPER_ADMIN' || role === 'OWNER';
+
 interface SignedIn {
   user: DemoAccount;
   submission?: SubmissionStatus;
@@ -232,7 +235,9 @@ export default function SituationRoomPortal() {
     }
   };
 
-  const handleTabSelect = (tab: MainTab) => {
+  const handleTabSelect = (requested: MainTab) => {
+    const tab =
+      requested === 'situation-room' && signedIn && !canOpenSituationRoom(currentRole) ? getDefaultTab(signedIn.user) : requested;
     if (tab !== activeTab) {
       setNavHistory((prev) => [...prev, activeTab]);
     }
@@ -369,29 +374,19 @@ export default function SituationRoomPortal() {
       switch (activeTab) {
         case 'oversight':
           return <OversightView onOpenIncidents={() => handleTabSelect('incidents')} />;
-        case 'supervisor':
-          return <ReviewerAgentManagementView assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
         case 'incidents':
           return <IncidentsView />;
         case 'lga-desks':
           return <LGADesksView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
-        case 'situation-room':
+        case 'supervisor':
         default:
-          return <SituationRoomView key="situation-room" />;
+          return <ReviewerAgentManagementView assignedLgaId={assignedLgaId} assignedLgaName={assignedLgaName} />;
       }
     }
 
     // 3. Reviewer: Audit and verification capabilities
     if (currentRole === 'REVIEWER') {
       switch (activeTab) {
-        case 'reviewer-desk':
-        case 'evidence':
-          return (
-            <ReviewDeskView
-              currentRole={currentRole}
-              assignedLgaId={assignedLgaId}
-            />
-          );
         case 'agent-management':
           return (
             <ReviewerAgentManagementView
@@ -414,9 +409,10 @@ export default function SituationRoomPortal() {
           return <DiscrepancyWorkspaceView />;
         case 'incidents':
           return <IncidentsView />;
-        case 'situation-room':
+        case 'reviewer-desk':
+        case 'evidence':
         default:
-          return <SituationRoomView key="situation-room" />;
+          return <ReviewDeskView currentRole={currentRole} assignedLgaId={assignedLgaId} />;
       }
     }
 
